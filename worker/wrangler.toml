@@ -1,0 +1,14 @@
+name = "freefire-rooms-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-14"
+workers_dev = true
+
+[vars]
+FIREBASE_PROJECT_ID = "REPLACE_WITH_FIREBASE_PROJECT_ID"
+APP_ORIGIN = "https://REPLACE_WITH_FIREBASE_PROJECT_ID.web.app"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "freefire-rooms-db"
+database_id = "REPLACE_AFTER_RUNNING_WRANGLER_D1_CREATE"
+migrations_dir = "migrations"
