@@ -1,0 +1,13 @@
+{
+  "id": "/",
+  "name": "FreeFire Rooms",
+  "short_name": "FF Rooms",
+  "description": "Inscripción y administración de salas privadas de Free Fire.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "background_color": "#080d18",
+  "theme_color": "#080d18",
+  "icons": [{"src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}]
+}
