@@ -91,16 +91,19 @@ Para notificaciones en desarrollo, creá `worker/.dev.vars` (archivo ignorado po
 
 1. Instalá Firebase CLI: `npm install -g firebase-tools`.
 2. Ejecutá `firebase login`.
-3. Desde la raíz del repo ejecutá `firebase use --add` y elegí el proyecto.
-4. Creá `apps/web/.env.production.local` con la configuración Firebase y URL workers.dev. No uses un `.env.local` compartido entre modos, porque puede pisar la URL de API de producción.
-5. Construí y desplegá:
+3. En Firebase Console, abrí **Build > Hosting > Get started** para aprovisionar el sitio predeterminado si todavía no aparece.
+4. Desde la raíz del repo ejecutá `firebase use --add` y elegí el proyecto.
+5. Creá `apps/web/.env.production.local` con la configuración Firebase y URL workers.dev. No uses un `.env.local` compartido entre modos, porque puede pisar la URL de API de producción.
+6. Construí y desplegá:
 
    ```bash
    npm run build
    firebase deploy --only hosting
    ```
 
-6. Abrí `https://<PROJECT_ID>.web.app`.
+7. Abrí `https://<PROJECT_ID>.web.app`.
+
+No ejecutes `firebase init hosting` sobre este repositorio en esta etapa: `firebase.json` ya está configurado y la inicialización podría sobrescribir la ruta pública y los headers de caché.
 
 ## 6. Comprobaciones
 
