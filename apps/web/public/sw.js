@@ -12,7 +12,15 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).catch(async () => (await caches.match("/")) || Response.error()));
+    event.respondWith(
+      fetch(request).then((response) => {
+        if (response.ok) {
+          const copy = response.clone();
+          void caches.open(CACHE).then((cache) => cache.put("/", copy));
+        }
+        return response;
+      }).catch(async () => (await caches.match("/")) || Response.error())
+    );
     return;
   }
   if (url.pathname.startsWith("/assets/") || SHELL.includes(url.pathname)) {
