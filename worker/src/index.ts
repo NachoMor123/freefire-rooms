@@ -1,4 +1,5 @@
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
+import { notifyPlayerRegistered } from "./telegram";
 
 interface Env {
   DB: D1Database;
@@ -81,49 +82,6 @@ async function authenticate(request: Request, env: Env): Promise<FirebaseClaims 
   }
 }
 
-function escapeHtml(value: string): string {
-  const replacements: Record<string, string> = {
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  };
-  return value.replace(/[&<>"']/g, (character) => replacements[character] ?? character);
-}
-
-async function sendTelegram(env: Env, text: string): Promise<void> {
-  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) {
-    console.info("Telegram no configurado; se omite el aviso.");
-    return;
-  }
-
-  const response = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      chat_id: env.TELEGRAM_CHAT_ID,
-      text,
-      parse_mode: "HTML",
-      disable_web_page_preview: true
-    })
-  });
-
-  if (!response.ok) throw new Error(`Telegram API respondió HTTP ${response.status}`);
-}
-
-function playerRegisteredMessage(email: string, nickname: string, gameId: string): string {
-  return [
-    "🟢 <b>Nuevo jugador registrado</b>",
-    "",
-    `📧 Correo: ${escapeHtml(email)}`,
-    `🎮 Nickname: ${escapeHtml(nickname)}`,
-    `🆔 ID Free Fire: <code>${escapeHtml(gameId)}</code>`,
-    "",
-    "El perfil quedó guardado correctamente."
-  ].join("\n");
-}
-
 async function handleGetProfile(env: Env, claims: FirebaseClaims): Promise<Response> {
   const player = await env.DB.prepare(
     "SELECT nickname, game_id, created_at FROM players WHERE firebase_uid = ?"
@@ -194,7 +152,7 @@ async function handleCreateProfile(
     }
 
     // The database write is authoritative. Telegram is a best-effort, one-off side effect.
-    ctx.waitUntil(sendTelegram(env, playerRegisteredMessage(email, nickname, gameId)).catch((error: unknown) => {
+    ctx.waitUntil(notifyPlayerRegistered(env, { email, nickname, gameId }).catch((error: unknown) => {
       console.error("No se pudo enviar la notificación de registro a Telegram:", error);
     }));
 
