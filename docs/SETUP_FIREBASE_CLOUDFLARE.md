@@ -68,9 +68,9 @@ npx wrangler deploy --config worker/wrangler.toml
 
 ## 4. Frontend local
 
-1. Copiá `apps/web/.env.example` a `apps/web/.env.local`.
+1. Copiá `apps/web/.env.example` a `apps/web/.env.development.local` para desarrollo.
 2. Completá los cuatro valores de Firebase.
-3. En `VITE_API_BASE_URL`, pegá la URL workers.dev.
+3. En `VITE_API_BASE_URL`, dejá el valor vacío en desarrollo local: Vite redirige `/api` a `http://127.0.0.1:8787`.
 4. Iniciá el Worker y Vite en dos terminales:
 
    Terminal 1:
@@ -92,7 +92,7 @@ Para notificaciones en desarrollo, creá `worker/.dev.vars` (archivo ignorado po
 1. Instalá Firebase CLI: `npm install -g firebase-tools`.
 2. Ejecutá `firebase login`.
 3. Desde la raíz del repo ejecutá `firebase use --add` y elegí el proyecto.
-4. Creá `apps/web/.env.production` con la configuración Firebase y URL workers.dev.
+4. Creá `apps/web/.env.production.local` con la configuración Firebase y URL workers.dev. No uses un `.env.local` compartido entre modos, porque puede pisar la URL de API de producción.
 5. Construí y desplegá:
 
    ```bash
@@ -110,5 +110,7 @@ Para notificaciones en desarrollo, creá `worker/.dev.vars` (archivo ignorado po
 - Completar nickname e ID crea una fila en D1.
 - Telegram recibe una notificación una sola vez tras la primera inserción del perfil.
 - La contraseña no aparece en D1, Telegram, logs del Worker ni llamadas a la API.
+
+El archivo `.env.development.local` se usa en `npm run dev`; `.env.production.local` se usa al ejecutar `npm run build`. El `.gitignore` evita que esos archivos se suban a GitHub.
 
 El checkout todavía no está implementado. Antes de activarlo debe existir un flujo completo con creación de pago, webhook verificado, consulta al proveedor, idempotencia y conciliación.
