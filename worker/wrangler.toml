@@ -10,5 +10,5 @@ APP_ORIGIN = "https://REPLACE_WITH_FIREBASE_PROJECT_ID.web.app"
 [[d1_databases]]
 binding = "DB"
 database_name = "freefire-rooms-db"
-database_id = "REPLACE_AFTER_RUNNING_WRANGLER_D1_CREATE"
+database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
