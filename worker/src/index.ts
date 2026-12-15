@@ -87,7 +87,7 @@ function withCors(response: Response, cors: Headers): Response {
 }
 
 async function authenticate(request: Request, env: Env): Promise<FirebaseClaims | null> {
-  const match = (request.headers.get("Authorization") ?? "").match(/^Bearer\\s+(.+)$/i);
+  const match = (request.headers.get("Authorization") ?? "").match(/^Bearer\s+(.+)$/i);
   const projectId = env.FIREBASE_PROJECT_ID;
   if (!match || !projectId || projectId.startsWith("REPLACE_")) return null;
 
