@@ -8,7 +8,7 @@ let activeRoom = null, currentProfile = null, claimText = "", toastTimer = null;
 function toast(message) { const element=$("toast"); element.textContent=message; element.classList.add("show"); clearTimeout(toastTimer); toastTimer=setTimeout(()=>element.classList.remove("show"),2600); }
 function go(view) { document.querySelectorAll(".view").forEach(item=>item.classList.remove("active")); const target=$("view-"+view); if(target)target.classList.add("active"); window.scrollTo({top:0,behavior:"smooth"}); if(view==="room")refreshRoomView(); if(view==="claim")refreshClaimView(); if(view==="admin")refreshAdminView(); }
 function escapeHtml(value) { return String(value).replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[character])); }
-function nicknameIsUsable(value) { return Array.from(value).some(character=>!(/[\p{White_Space}\p{Cf}\p{Zs}\p{Zl}\p{Zp}]/u.test(character))); }
+function nicknameIsUsable(value) { return typeof value === "string" && value.length > 0; }
 function nicknameMarkup(value) { return '<span class="player-nickname" dir="auto">'+escapeHtml(value)+"</span>"; }
 
 async function refreshHome() {
