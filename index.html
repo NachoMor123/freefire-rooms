@@ -1,141 +1,26 @@
 <!doctype html>
 <html lang="es-AR">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#07100c">
-  <meta name="description" content="Salas Argentina. Free Fire en modo solitario. Bermuda, competencia y salas durante el día.">
-  <title>Salas Argentina — Free Fire Solo</title>
-  <link rel="preconnect" href="https://gamecoach.gg">
-  <link rel="stylesheet" href="./styles.css">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090d18"><meta name="description" content="Salas Argentina · Free Fire Solo">
+<title>Salas Argentina</title><link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <div class="map-backdrop" aria-hidden="true"></div>
-  <div class="ambient ambient-one" aria-hidden="true"></div>
-  <div class="ambient ambient-two" aria-hidden="true"></div>
-
-  <header class="topbar">
-    <a class="brand" href="#inicio" aria-label="Salas Argentina, inicio">
-      <span class="brand-mark">SA<span>•</span></span>
-      <span class="brand-copy"><strong>SALAS</strong><small>ARGENTINA</small></span>
-    </a>
-    <div class="topbar-center">
-      <span class="status-dot"></span>
-      <span>FREE FIRE <b>·</b> SOLO MODE</span>
-    </div>
-    <button class="icon-button admin-trigger" type="button" data-open-admin aria-label="Abrir administración" title="Administración">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1a1.8 1.8 0 0 1-2.5 2.5l-.1-.1a1.8 1.8 0 0 0-3 .9v.2a1.8 1.8 0 0 1-3.6 0v-.2a1.8 1.8 0 0 0-3-.9l-.1.1a1.8 1.8 0 1 1-2.5-2.5l.1-.1a1.8 1.8 0 0 0-.9-3H3.7a1.8 1.8 0 0 1 0-3.6h.2a1.8 1.8 0 0 0 .9-3l-.1-.1a1.8 1.8 0 0 1 2.5-2.5l.1.1a1.8 1.8 0 0 0 3-.9v-.2a1.8 1.8 0 0 1 3.6 0v.2a1.8 1.8 0 0 0 3 .9l.1-.1a1.8 1.8 0 0 1 2.5 2.5l-.1.1a1.8 1.8 0 0 0 .9 3h.2a1.8 1.8 0 0 1 0 3.6h-.2a1.8 1.8 0 0 0-.9 3Z"/></svg>
-    </button>
-  </header>
-
-  <main class="app-main">
-    <section class="screen home-screen is-active" id="home-screen" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <div class="country-kicker"><span class="argentina-flag" aria-hidden="true"><i></i><i></i><i></i></span><span>SALAS ARGENTINA</span><span class="kicker-line"></span><span class="kicker-index">01 / BERMUDA</span></div>
-        <div class="mode-label"><span class="mode-pulse"></span> 100% MODO SOLITARIO</div>
-        <h1 id="hero-title">BERMUDA<span class="hero-period">.</span><br><span class="hero-outline">SOLO</span><span class="hero-period">.</span></h1>
-        <p class="hero-description">Muchas salas por día.<br><strong>Solo modo solitario.</strong></p>
-        <div class="feature-tags" aria-label="Características">
-          <span><b>01</b> SOLO VS TODOS</span>
-          <span><b>02</b> MAPA BERMUDA</span>
-          <span><b>03</b> ARGENTINA</span>
-        </div>
-        <div class="hero-actions">
-          <button class="primary-button" id="join-room-button" type="button">
-            <span>INSCRIBIRME / PAGAR</span>
-            <span class="button-arrow" aria-hidden="true">↗</span>
-          </button>
-          <span class="action-caption"><span class="action-caption-dot"></span> Entrás directo a la sala</span>
-        </div>
-        <div class="micro-note">Versión de prueba · el botón todavía no realiza cobros.</div>
-      </div>
-
-      <aside class="next-room-card" aria-labelledby="next-room-title">
-        <div class="card-topline"><span class="card-live"><i></i> PRÓXIMA SALA</span><span class="card-code">SA / 001</span></div>
-        <div class="card-heading">
-          <div>
-            <p class="card-eyebrow">PREPARÁ TU DROP</p>
-            <h2 id="next-room-title">La próxima<br><em>partida.</em></h2>
-          </div>
-          <div class="bermuda-stamp" aria-label="Mapa Bermuda"><span>FF</span><small>MAPA</small></div>
-        </div>
-        <div class="countdown" role="timer" aria-live="off" aria-label="Cuenta regresiva para la próxima sala">
-          <div class="time-unit"><strong id="count-hours">--</strong><span>HORAS</span></div>
-          <div class="time-separator">:</div>
-          <div class="time-unit"><strong id="count-minutes">--</strong><span>MIN</span></div>
-          <div class="time-separator">:</div>
-          <div class="time-unit"><strong id="count-seconds">--</strong><span>SEG</span></div>
-        </div>
-        <div class="card-divider"></div>
-        <div class="room-meta-row"><span>INICIO PROGRAMADO</span><strong id="next-room-date">CARGANDO...</strong></div>
-        <div class="room-meta-row"><span>MODALIDAD</span><strong class="green-text">SOLO · BERMUDA</strong></div>
-        <div class="card-bottom"><span class="map-coordinates">ARG <b>·</b> SOLO QUEUE</span><span class="card-status" id="card-status">SALA ABIERTA</span></div>
-      </aside>
-
-      <div class="bottom-signal"><span>NO HAY DÚOS.</span><span>NO HAY ESCUADRAS.</span><strong>SOLO VOS.</strong></div>
-      <div class="hero-side-index" aria-hidden="true">B<br>E<br>R<br>M<br>U<br>D<br>A</div>
-    </section>
-
-    <section class="screen room-screen" id="room-screen" aria-labelledby="room-title" hidden>
-      <div class="room-view-header">
-        <button class="back-button" id="back-home-button" type="button"><span aria-hidden="true">←</span> VOLVER AL INICIO</button>
-        <span class="room-view-tag"><i></i> SALA ARGENTINA</span>
-      </div>
-      <div class="room-layout">
-        <div class="room-intro">
-          <div class="country-kicker"><span class="argentina-flag" aria-hidden="true"><i></i><i></i><i></i></span><span>BERMUDA · ARGENTINA</span></div>
-          <p class="card-eyebrow">TU PARTIDA COMIENZA ACÁ</p>
-          <h1 id="room-title">ESTÁS<br><span>EN SALA.</span></h1>
-          <p class="room-subtitle">Modo solitario. Sin equipo. Cada jugador por su cuenta.</p>
-          <div class="room-mini-badges"><span>SOLO MODE</span><span>BERMUDA</span><span>FREE FIRE</span></div>
-        </div>
-        <div class="room-access-card">
-          <div class="card-topline"><span class="card-live"><i></i> DATOS DE ACCESO</span><span class="card-code">ROOM / INFO</span></div>
-          <div class="access-field">
-            <div><span class="access-label">ID DE LA SALA</span><strong class="access-value" id="room-id-value">A CONFIRMAR</strong></div>
-            <button class="copy-button" type="button" data-copy="roomId" aria-label="Copiar ID de sala" disabled>⧉</button>
-          </div>
-          <div class="access-field">
-            <div><span class="access-label">CONTRASEÑA</span><strong class="access-value" id="room-password-value">A CONFIRMAR</strong></div>
-            <button class="copy-button" type="button" data-copy="roomPassword" aria-label="Copiar contraseña" disabled>⧉</button>
-          </div>
-          <div class="room-pending" id="room-pending-message"><span class="pending-icon">⌁</span><span>Los datos de acceso se mostrarán acá cuando la sala esté configurada.</span></div>
-          <div class="room-access-footer"><span>ENTRADA DIRECTA</span><strong>SOLO · BERMUDA</strong></div>
-        </div>
-      </div>
-      <div class="room-test-notice"><span>i</span> Prototipo: todavía no se procesa ningún pago. Esta pantalla es una vista previa del acceso a la sala.</div>
-    </section>
-  </main>
-
-  <footer class="site-footer">
-    <span>© <span id="current-year"></span> SALAS ARGENTINA <b>·</b> PROYECTO INDEPENDIENTE</span>
-    <div class="footer-right">
-      <a href="https://gamecoach.gg/games/free-fire/bermuda" target="_blank" rel="noopener noreferrer">MAPA BERMUDA: GAMECOACH ↗</a>
-      <button type="button" data-open-admin>ADMINISTRACIÓN</button>
-    </div>
-  </footer>
-
-  <dialog class="admin-dialog" id="admin-dialog" aria-labelledby="admin-title">
-    <form class="admin-panel" id="admin-form">
-      <div class="admin-header">
-        <div><span class="card-eyebrow">CONFIGURACIÓN INTERNA</span><h2 id="admin-title">ADMINISTRACIÓN<span>.</span></h2></div>
-        <button class="dialog-close" id="close-admin-button" type="button" aria-label="Cerrar">×</button>
-      </div>
-      <div class="prototype-warning"><strong>MODO PROTOTIPO</strong><span>Los cambios se guardan solamente en este navegador. La sincronización real para todos los jugadores y el acceso privado del administrador se conectarán con Firebase.</span></div>
-      <label class="admin-label" for="admin-start-at">PRÓXIMA SALA · FECHA Y HORA</label>
-      <input class="admin-input" id="admin-start-at" name="startAt" type="datetime-local" required>
-      <div class="admin-fields">
-        <div><label class="admin-label" for="admin-room-id">ID DE LA SALA</label><input class="admin-input" id="admin-room-id" name="roomId" type="text" maxlength="32" placeholder="Ingresar ID"></div>
-        <div><label class="admin-label" for="admin-room-password">CONTRASEÑA</label><input class="admin-input" id="admin-room-password" name="roomPassword" type="text" maxlength="32" placeholder="Ingresar contraseña"></div>
-      </div>
-      <div class="admin-actions">
-        <button class="secondary-button" id="reset-admin-button" type="button">RESTABLECER</button>
-        <button class="primary-button admin-save" type="submit"><span>GUARDAR CAMBIOS</span><span class="button-arrow">✓</span></button>
-      </div>
-    </form>
-  </dialog>
-
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./app.js"></script>
-</body>
-</html>
+<div class="backdrop"></div>
+<header class="topbar"><a class="brand" href="#"><span class="flag">🇦🇷</span><span>SALAS <b>ARGENTINA</b></span></a><span class="mode">FREE FIRE <i> / </i> SOLO</span><button class="admin-icon" data-admin aria-label="Administración">⚙</button></header>
+<main>
+<section class="hero">
+<div class="hero-title"><span class="eyebrow">BERMUDA · MODO SOLITARIO</span><h1>ENTRÁ.<br><em>COMPETÍ.</em></h1><button class="join" id="join">VER SALA ACTIVA <span>↗</span></button></div>
+<aside class="room-card"><div class="card-top"><span class="live-dot"></span><span id="room-status">SIN SALA ACTIVA</span><span class="room-number">SA / LIVE</span></div><div class="map-name">BERMUDA</div><div class="timer" id="timer">--:--:--</div><div class="card-bottom"><span id="room-date">ESPERANDO CONFIGURACIÓN</span><b>SOLO</b></div></aside>
+</section>
+<section class="daily"><div class="section-head"><div><span class="eyebrow">CLASIFICACIÓN</span><h2>RESULTADOS DEL DÍA</h2></div><span class="day-label" id="today"></span></div><div class="table-wrap"><table><thead><tr><th>#</th><th>JUGADOR</th><th>ID FREE FIRE</th><th>KILLS</th></tr></thead><tbody id="ranking"><tr><td colspan="4" class="empty">Todavía no hay resultados cargados.</td></tr></tbody></table></div></section>
+</main>
+<footer><span>SALAS ARGENTINA · BERMUDA SOLO</span><button data-admin>ADMIN</button></footer>
+<dialog id="access-dialog" class="dialog"><button class="x" data-close="access-dialog">×</button><span class="eyebrow">ACCESO A LA PARTIDA</span><h2 id="access-title">NO HAY SALA ACTIVA</h2><div id="access-data" class="access-data"></div><p id="access-note"></p></dialog>
+<dialog id="login-dialog" class="dialog small"><button class="x" data-close="login-dialog">×</button><span class="eyebrow">ACCESO RESTRINGIDO</span><h2>ADMIN</h2><form id="login-form"><input id="admin-password" type="password" placeholder="Contraseña" autocomplete="current-password" required><button class="join" type="submit">ENTRAR <span>→</span></button><p class="error" id="login-error"></p></form></dialog>
+<dialog id="admin-dialog" class="dialog admin"><button class="x" data-close="admin-dialog">×</button><span class="eyebrow">PANEL DE CONTROL</span><h2>ADMINISTRACIÓN</h2><section class="admin-block"><h3 id="admin-room-heading">CREAR SALA</h3><form id="room-form"><label>FECHA Y HORA<input type="datetime-local" id="start-at" required></label><label>ID DE SALA<input id="room-id" maxlength="40" placeholder="ID de Free Fire" required></label><label>CONTRASEÑA DE SALA<input id="room-pass" maxlength="40" placeholder="Contraseña" required></label><button class="join" type="submit" id="room-save">PUBLICAR SALA <span>→</span></button></form><button class="danger" id="close-room">CERRAR SALA ACTIVA</button><p class="hint" id="room-hint">Solo puede existir una sala activa a la vez.</p></section>
+<section class="admin-block"><h3>CARGAR RESULTADO</h3><form id="kill-form"><label>JUGADOR<input id="player-name" placeholder="Nombre del jugador" required></label><label>ID FREE FIRE<input id="player-id" placeholder="ID del jugador" required></label><label>KILLS<input id="player-kills" type="number" min="0" max="47" step="1" placeholder="0" required></label><button class="join" type="submit">GUARDAR RESULTADO <span>＋</span></button></form></section>
+<section class="admin-block"><div class="section-head"><h3>REGISTRO DE HOY</h3><button class="text-button" id="clear-day">REINICIAR DÍA</button></div><p class="hint">Los resultados se guardan por fecha en este navegador.</p><div id="admin-totals" class="totals"></div></section>
+</dialog>
+<div class="toast" id="toast"></div><script type="module" src="./app.js"></script>
+</body></html>
