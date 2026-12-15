@@ -196,7 +196,7 @@ h1 { margin: 23px 0 0; font-size: clamp(76px, 10.4vw, 152px); line-height: .79; 
   .room-intro h1 { font-size: clamp(65px, 15vw, 90px); }
   .room-test-notice { line-height: 1.5; align-items: flex-start; }
 }
-@media (max-width: 480px) {
+@media (max-width: 760px) {\n  .map-backdrop { background-size: min(700px, 145vw) auto; background-position: 70% 25%; opacity: .27; }\n}\n@media (max-width: 480px) {
   .brand-mark { width: 38px; height: 38px; }
   .topbar-center { gap: 7px; font-size: 7px; }
   .icon-button { width: 38px; height: 38px; }
