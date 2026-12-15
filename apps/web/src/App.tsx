@@ -7,9 +7,23 @@ import {
   type User
 } from "firebase/auth";
 import { auth, firebaseConfigured, firebaseConfigIssues } from "./firebase";
-import { createMyProfile, getMyProfile, type PlayerProfile } from "./api";
+import {
+  createAdminRoom,
+  createMyProfile,
+  getAdminAccess,
+  getAdminOverview,
+  getAdminPlayers,
+  getAdminRooms,
+  getMyProfile,
+  updateAdminRoomStatus,
+  type AdminOverview,
+  type AdminPlayer,
+  type AdminRoom,
+  type PlayerProfile
+} from "./api";
 
 type Mode = "signup" | "login";
+const isAdminRoute = window.location.pathname.replace(/\/+$/, "") === "/admin";
 
 function friendlyError(error: unknown): string {
   const code = typeof error === "object" && error !== null && "code" in error
@@ -26,13 +40,205 @@ function friendlyError(error: unknown): string {
   return messages[code] ?? (error instanceof Error ? error.message : "Ocurrió un error inesperado.");
 }
 
+function formatArs(value: number): string {
+  return "$" + value.toLocaleString("es-AR");
+}
+
+function formatDate(value: string): string {
+  return new Date(value).toLocaleString("es-AR", {
+    dateStyle: "short",
+    timeStyle: "short"
+  });
+}
+
+function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => Promise<void> }) {
+  const [overview, setOverview] = useState<AdminOverview | null>(null);
+  const [rooms, setRooms] = useState<AdminRoom[]>([]);
+  const [players, setPlayers] = useState<AdminPlayer[]>([]);
+  const [loadingData, setLoadingData] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [roomName, setRoomName] = useState("");
+  const [startsAt, setStartsAt] = useState("");
+  const [entryFee, setEntryFee] = useState("1400");
+  const [reward, setReward] = useState("1000");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  async function refresh() {
+    setLoadingData(true);
+    setError("");
+    try {
+      const [nextOverview, nextRooms, nextPlayers] = await Promise.all([
+        getAdminOverview(user),
+        getAdminRooms(user),
+        getAdminPlayers(user)
+      ]);
+      setOverview(nextOverview);
+      setRooms(nextRooms);
+      setPlayers(nextPlayers);
+    } catch (err) {
+      setError(friendlyError(err));
+    } finally {
+      setLoadingData(false);
+    }
+  }
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const [nextOverview, nextRooms, nextPlayers] = await Promise.all([
+          getAdminOverview(user),
+          getAdminRooms(user),
+          getAdminPlayers(user)
+        ]);
+        if (active) {
+          setOverview(nextOverview);
+          setRooms(nextRooms);
+          setPlayers(nextPlayers);
+        }
+      } catch (err) {
+        if (active) setError(friendlyError(err));
+      } finally {
+        if (active) setLoadingData(false);
+      }
+    }
+    void load();
+    return () => { active = false; };
+  }, [user]);
+
+  async function submitRoom(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const date = new Date(startsAt);
+      if (!Number.isFinite(date.getTime())) throw new Error("Ingresá una fecha y hora válidas.");
+      await createAdminRoom(user, {
+        name: roomName.trim(),
+        startsAt: date.toISOString(),
+        entryFeeArs: Number(entryFee),
+        rewardPerKillArs: Number(reward)
+      });
+      setRoomName("");
+      setStartsAt("");
+      setNotice("Sala creada con 48 lugares. Quedó en borrador; todavía no recibe inscripciones.");
+      await refresh();
+    } catch (err) {
+      setError(friendlyError(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function toggleRoom(room: AdminRoom) {
+    const nextStatus = room.status === "open" ? "closed" : "open";
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      await updateAdminRoomStatus(user, room.id, nextStatus);
+      setNotice(nextStatus === "open" ? "Inscripciones abiertas." : "Inscripciones cerradas.");
+      await refresh();
+    } catch (err) {
+      setError(friendlyError(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return <main className="shell admin-shell">
+    <header className="topbar">
+      <a className="brand" href="/"><span className="mark">FF</span><span>FREEFIRE <b>ROOMS</b></span></a>
+      <div className="admin-header-actions">
+        <span className="admin-user">{user.email}</span>
+        <button className="button quiet small" onClick={() => void onLogout()}>Cerrar sesión</button>
+      </div>
+    </header>
+
+    <section className="admin-heading">
+      <div>
+        <p className="eyebrow">CENTRO DE CONTROL</p>
+        <h1>Administración <span>de salas.</span></h1>
+        <p className="muted">Gestioná torneos, cupos y jugadores desde un solo lugar.</p>
+      </div>
+      <span className="admin-secure"><span /> Acceso administrativo verificado</span>
+    </section>
+
+    {error && <div className="alert error" role="alert">{error}</div>}
+    {notice && <div className="alert success" role="status">{notice}</div>}
+
+    <section className="admin-stats">
+      <article className="admin-stat"><span>Jugadores</span><strong>{overview?.players ?? "—"}</strong></article>
+      <article className="admin-stat"><span>Salas creadas</span><strong>{overview?.rooms ?? "—"}</strong></article>
+      <article className="admin-stat"><span>Salas abiertas</span><strong>{overview?.openRooms ?? "—"}</strong></article>
+      <article className="admin-stat"><span>Inscripciones</span><strong>{overview?.registrations ?? "—"}</strong></article>
+      <article className="admin-stat"><span>Pagos aprobados</span><strong>{overview?.paidRegistrations ?? "—"}</strong></article>
+    </section>
+
+    <section className="panel admin-panel">
+      <div className="heading">
+        <div><p className="eyebrow">CONFIGURACIÓN DEL TORNEO</p><h2>Crear una sala</h2></div>
+        <span className="step">48 LUGARES</span>
+      </div>
+      <form className="form admin-room-form" onSubmit={submitRoom}>
+        <label>Nombre de la sala<input required minLength={3} maxLength={80} value={roomName} onChange={(event) => setRoomName(event.target.value)} placeholder="Ej.: Torneo nocturno #01" /></label>
+        <label>Fecha y hora<input type="datetime-local" required value={startsAt} onChange={(event) => setStartsAt(event.target.value)} /></label>
+        <div className="admin-form-pair">
+          <label>Inscripción (ARS)<input type="number" min="0" max="100000000" step="1" required value={entryFee} onChange={(event) => setEntryFee(event.target.value)} /></label>
+          <label>Premio por kill (ARS)<input type="number" min="0" max="100000000" step="1" required value={reward} onChange={(event) => setReward(event.target.value)} /></label>
+        </div>
+        <button className="button primary" disabled={saving}>{saving ? "Guardando…" : "Crear sala y generar 48 lugares"}</button>
+      </form>
+      <p className="fine">La sala se crea en borrador. Crear la sala no cobra ni reserva jugadores; el sistema de inscripciones y pagos se implementará en etapas posteriores.</p>
+    </section>
+
+    <section className="panel admin-panel">
+      <div className="heading">
+        <div><p className="eyebrow">OPERACIÓN</p><h2>Salas</h2></div>
+        <button className="button quiet small" onClick={() => void refresh()} disabled={loadingData}>Actualizar</button>
+      </div>
+      {loadingData ? <p className="muted">Cargando salas…</p> : rooms.length === 0 ? <p className="muted">Todavía no hay salas creadas. Usá el formulario anterior para crear la primera.</p> :
+        <div className="admin-table-wrap"><table className="admin-table">
+          <thead><tr><th>Sala</th><th>Fecha</th><th>Estado</th><th>Lugares</th><th>Inscripción</th><th>Kill</th><th>Acción</th></tr></thead>
+          <tbody>{rooms.map((room) => <tr key={room.id}>
+            <td><strong>{room.name}</strong><small>{room.id.slice(0, 8)}</small></td>
+            <td>{formatDate(room.startsAt)}</td>
+            <td><span className={"room-status " + room.status}>{room.status}</span></td>
+            <td>{room.paidSeats}/48 pagos<br /><small>{room.availableSeats} disponibles</small></td>
+            <td>{formatArs(room.entryFeeArs)}</td>
+            <td>{formatArs(room.rewardPerKillArs)}</td>
+            <td>{room.status === "finished" || room.status === "cancelled" ? "Finalizada" :
+              <button className="button quiet small" disabled={saving} onClick={() => void toggleRoom(room)}>{room.status === "open" ? "Cerrar" : "Abrir"}</button>}</td>
+          </tr>)}</tbody>
+        </table></div>}
+    </section>
+
+    <section className="panel admin-panel">
+      <div className="heading"><div><p className="eyebrow">BASE DE JUGADORES</p><h2>Jugadores registrados</h2></div><span className="step">{players.length} MOSTRADOS</span></div>
+      {loadingData ? <p className="muted">Cargando jugadores…</p> : players.length === 0 ? <p className="muted">Todavía no hay jugadores registrados.</p> :
+        <div className="admin-table-wrap"><table className="admin-table">
+          <thead><tr><th>Jugador</th><th>Correo</th><th>ID Free Fire</th><th>Registro</th></tr></thead>
+          <tbody>{players.map((player) => <tr key={player.gameId}>
+            <td><strong>{player.nickname}</strong></td><td>{player.email}</td><td>{player.gameId}</td><td>{formatDate(player.createdAt)}</td>
+          </tr>)}</tbody>
+        </table></div>}
+    </section>
+
+    <footer className="footer"><a href="/">FREEFIRE ROOMS · VOLVER A JUGADORES</a><span>Panel protegido por autorización en D1</span></footer>
+  </main>;
+}
+
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
+  const [adminLoading, setAdminLoading] = useState(false);
+  const [adminAccess, setAdminAccess] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
-  const [mode, setMode] = useState<Mode>("signup");
+  const [mode, setMode] = useState<Mode>(isAdminRoute ? "login" : "signup");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [nickname, setNickname] = useState("");
@@ -45,6 +251,7 @@ export default function App() {
     return onAuthStateChanged(auth, (current) => {
       setUser(current);
       setProfile(null);
+      setAdminAccess(null);
       setLoading(false);
     });
   }, []);
@@ -52,7 +259,7 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      if (!user) { setProfile(null); return; }
+      if (!user || isAdminRoute) { setProfile(null); setProfileLoading(false); return; }
       setProfileLoading(true);
       try {
         const data = await getMyProfile(user);
@@ -67,15 +274,36 @@ export default function App() {
     return () => { cancelled = true; };
   }, [user]);
 
+  useEffect(() => {
+    let cancelled = false;
+    async function checkAdmin() {
+      if (!isAdminRoute || !user) { setAdminAccess(null); setAdminLoading(false); return; }
+      setAdminLoading(true);
+      try {
+        const result = await getAdminAccess(user);
+        if (!cancelled) setAdminAccess(result.admin);
+      } catch {
+        if (!cancelled) setAdminAccess(false);
+      } finally {
+        if (!cancelled) setAdminLoading(false);
+      }
+    }
+    void checkAdmin();
+    return () => { cancelled = true; };
+  }, [user]);
+
   async function authenticate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!auth) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      if (mode === "signup") await createUserWithEmailAndPassword(auth, email.trim(), password);
-      else await signInWithEmailAndPassword(auth, email.trim(), password);
+      if (mode === "signup" && !isAdminRoute) {
+        await createUserWithEmailAndPassword(auth, email.trim(), password);
+      } else {
+        await signInWithEmailAndPassword(auth, email.trim(), password);
+      }
       setPassword("");
-      setNotice("Cuenta autenticada. Ahora completá tus datos de Free Fire.");
+      setNotice(isAdminRoute ? "Sesión iniciada. Verificando permisos administrativos…" : "Cuenta autenticada. Ahora completá tus datos de Free Fire.");
     } catch (err) {
       setError(friendlyError(err));
     } finally { setBusy(false); }
@@ -107,8 +335,27 @@ export default function App() {
     </section></main>;
   }
 
-  if (loading || profileLoading) {
+  if (loading || (!isAdminRoute && profileLoading) || (isAdminRoute && user && adminLoading)) {
     return <main className="shell"><section className="panel loading"><div className="spinner" />Conectando con FreeFire Rooms…</section></main>;
+  }
+
+  if (isAdminRoute && user && adminAccess === true) {
+    return <AdminDashboard user={user} onLogout={logout} />;
+  }
+
+  if (isAdminRoute && user && adminAccess === false) {
+    return <main className="shell">
+      <header className="topbar"><a className="brand" href="/"><span className="mark">FF</span><span>FREEFIRE <b>ROOMS</b></span></a>
+        <button className="button quiet small" onClick={() => void logout()}>Cerrar sesión</button>
+      </header>
+      <section className="panel form-panel admin-denied">
+        <p className="eyebrow">ÁREA RESTRINGIDA</p>
+        <h2>Esta cuenta no es administradora.</h2>
+        <p className="muted">El acceso al panel se concede manualmente. Tu UID de Firebase es:</p>
+        <code className="uid-code">{user.uid}</code>
+        <p className="fine">No compartas tu contraseña ni tokens. El UID no es una contraseña; sirve para autorizar tu cuenta desde la base de datos.</p>
+      </section>
+    </main>;
   }
 
   return <main className="shell">
@@ -155,6 +402,6 @@ export default function App() {
       <p className="fine">Revisá que el ID y el nickname coincidan con tu perfil real de Free Fire.</p>
     </section>}
 
-    <footer className="footer"><span>FREEFIRE ROOMS</span><span>Acceso seguro · Datos protegidos</span></footer>
+    <footer className="footer"><span>FREEFIRE ROOMS</span><span><a href="/admin">Acceso administrativo</a> · Acceso seguro</span></footer>
   </main>;
 }
