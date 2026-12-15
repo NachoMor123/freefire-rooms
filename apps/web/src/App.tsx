@@ -6,7 +6,7 @@ import {
   signOut,
   type User
 } from "firebase/auth";
-import { auth, firebaseConfigured } from "./firebase";
+import { auth, firebaseConfigured, firebaseConfigIssues } from "./firebase";
 import { createMyProfile, getMyProfile, type PlayerProfile } from "./api";
 
 type Mode = "signup" | "login";
@@ -20,7 +20,8 @@ function friendlyError(error: unknown): string {
     "auth/weak-password": "La contraseña debe tener al menos 6 caracteres.",
     "auth/invalid-credential": "Correo o contraseña incorrectos.",
     "auth/too-many-requests": "Hubo demasiados intentos. Probá más tarde.",
-    "auth/network-request-failed": "No hay conexión con Firebase. Revisá internet."
+    "auth/network-request-failed": "No hay conexión con Firebase. Revisá internet.",
+    "auth/api-key-not-valid": "La API key incluida en el build no es válida. Revisá VITE_FIREBASE_API_KEY en apps/web/.env.production.local, reconstruí y volvé a desplegar Hosting."
   };
   return messages[code] ?? (error instanceof Error ? error.message : "Ocurrió un error inesperado.");
 }
@@ -102,7 +103,7 @@ export default function App() {
     return <main className="shell"><section className="panel setup">
       <div className="mark">FF</div><p className="eyebrow">CONFIGURACIÓN INICIAL</p>
       <h1>FreeFire Rooms</h1>
-      <p className="muted">Copiá <code>apps/web/.env.example</code> a <code>apps/web/.env.local</code> y completá los datos de Firebase.</p>
+      <p className="muted">La configuración Firebase del build no está completa o contiene valores de ejemplo.</p><ul className="config-issues">{firebaseConfigIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul><p className="fine">Para producción revisá <code>apps/web/.env.production.local</code>, luego ejecutá <code>npm run build</code> y desplegá Hosting nuevamente.</p>
     </section></main>;
   }
 
