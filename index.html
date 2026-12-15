@@ -1,26 +1,63 @@
 <!doctype html>
 <html lang="es-AR">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#090d18"><meta name="description" content="Salas Argentina · Free Fire Solo">
-<title>Salas Argentina</title><link rel="stylesheet" href="./styles.css">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080b12"><meta name="description" content="Salas Argentina · Free Fire SOLO">
+<title>Salas Argentina — Free Fire SOLO</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-<div class="backdrop"></div>
-<header class="topbar"><a class="brand" href="#"><span class="flag">🇦🇷</span><span>SALAS <b>ARGENTINA</b></span></a><span class="mode">FREE FIRE <i> / </i> SOLO</span><button class="admin-icon" data-admin aria-label="Administración">⚙</button></header>
-<main>
-<section class="hero">
-<div class="hero-title"><span class="eyebrow">BERMUDA · MODO SOLITARIO</span><h1>ENTRÁ.<br><em>COMPETÍ.</em></h1><button class="join" id="join">VER SALA ACTIVA <span>↗</span></button></div>
-<aside class="room-card"><div class="card-top"><span class="live-dot"></span><span id="room-status">SIN SALA ACTIVA</span><span class="room-number">SA / LIVE</span></div><div class="map-name">BERMUDA</div><div class="timer" id="timer">--:--:--</div><div class="card-bottom"><span id="room-date">ESPERANDO CONFIGURACIÓN</span><b>SOLO</b></div></aside>
+<div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+<header class="topbar">
+<a class="brand" href="#" data-home aria-label="Salas Argentina, inicio"><span class="brand-mark">SA<span>✦</span></span><span class="brand-name">SALAS <b>ARGENTINA</b><small>FREE FIRE · SOLO</small></span></a>
+<nav class="top-actions" aria-label="Acciones principales"><button class="quiet-link" type="button" data-view="profile">Completar tus datos</button><button class="admin-link" type="button" data-view="login">ADMIN <span>↗</span></button></nav>
+</header>
+<main id="app">
+<section class="view active" id="view-home" aria-labelledby="hero-title">
+<div class="home-shell">
+<div class="hero-grid">
+<div class="hero-copy"><div class="eyebrow"><span class="eyebrow-line"></span> COMPETENCIA · MODO SOLITARIO</div><h1 id="hero-title">UNA SALA.<br><span>48 JUGADORES.</span><br>UN GANADOR.</h1><p class="hero-description">Entrá a la partida, sumá kills y peleá por tu lugar en el ranking.</p><button class="primary-button" id="open-room" type="button">VER SALA ACTIVA <span>↗</span></button><div class="hero-footnote"><span class="pulse-dot"></span> UNA SOLA SALA ACTIVA A LA VEZ</div></div>
+<article class="featured-room panel"><div class="featured-top"><span class="status-chip" id="home-room-status"><i></i> SIN SALA ACTIVA</span><span class="micro-code">SA / 001</span></div><div class="featured-map"><span class="map-kicker">MAPA DE COMBATE</span><strong>BERMUDA</strong><span class="map-coordinate">SOLO · 48 SLOTS</span></div><div class="room-metrics"><div><span>INICIO PROGRAMADO</span><strong id="home-room-date">A CONFIRMAR</strong></div><div><span>JUGADORES</span><strong id="home-room-count">0 <small>/ 48</small></strong></div></div><div class="room-card-bottom"><span id="home-room-caption">Esperando la próxima sala</span><button class="icon-button" id="room-arrow" type="button" aria-label="Abrir sala">↗</button></div></article>
+</div>
+<section class="ranking-section"><div class="section-heading"><div><span class="section-kicker">EL MARCADOR</span><h2>RANKING <em>DIARIO</em></h2></div><div class="date-pill" id="ranking-date">HOY</div></div><div class="ranking-list" id="home-ranking"><div class="empty-state"><span class="empty-symbol">⌁</span><strong>El ranking todavía está vacío</strong><small>Cuando se carguen los resultados, vas a ver acá las posiciones del día.</small></div></div></section>
+<section class="claim-banner"><div><span class="section-kicker">¿TENÉS KILLS CARGADAS?</span><h2>Tu premio no se pierde de vista.</h2><p>Consultá el monto registrado y prepará tu reclamo.</p></div><button class="outline-button" type="button" data-view="claim">RECLAMAR MI DINERO <span>↗</span></button></section>
+</div>
 </section>
-<section class="daily"><div class="section-head"><div><span class="eyebrow">CLASIFICACIÓN</span><h2>RESULTADOS DEL DÍA</h2></div><span class="day-label" id="today"></span></div><div class="table-wrap"><table><thead><tr><th>#</th><th>JUGADOR</th><th>ID FREE FIRE</th><th>KILLS</th></tr></thead><tbody id="ranking"><tr><td colspan="4" class="empty">Todavía no hay resultados cargados.</td></tr></tbody></table></div></section>
+<section class="view subview" id="view-profile" aria-labelledby="profile-title"><div class="subview-shell narrow-shell">
+<button class="back-link" type="button" data-home>← VOLVER AL INICIO</button>
+<div class="subview-heading"><span class="section-kicker">IDENTIDAD DE JUEGO</span><h1 id="profile-title">TU PERFIL<br><em>DE JUGADOR.</em></h1><p>Guardá tus datos una sola vez. Los vamos a reutilizar en tus inscripciones y resultados.</p></div>
+<form id="profile-form" class="form-panel"><label for="nickname">NICKNAME DE FREE FIRE</label><input id="nickname" name="nickname" type="text" maxlength="160" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pegá tu nickname exactamente como aparece" required><p class="field-help">Entrá al juego → Perfil → copiá tu nickname y pegalo acá. Se aceptan símbolos, letras de cualquier idioma, espacios y caracteres invisibles. No lo modificamos.</p><label for="player-id">ID DE JUGADOR</label><input id="player-id" name="playerId" type="text" maxlength="32" inputmode="numeric" autocomplete="off" placeholder="Tu ID de Free Fire" required><div class="form-note" id="profile-status">Tus datos quedan guardados en este dispositivo durante esta prueba.</div><button class="primary-button full-button" type="submit">GUARDAR MI PERFIL <span>→</span></button></form>
+<div class="notice"><span>i</span><p>El nickname se guarda como texto Unicode original. No usamos filtros que eliminen letras, símbolos o espacios especiales.</p></div>
+</div></section>
+<section class="view subview" id="view-room" aria-labelledby="room-title"><div class="subview-shell">
+<button class="back-link" type="button" data-home>← VOLVER AL INICIO</button>
+<div class="room-view-heading"><div><span class="section-kicker">PARTIDA PROGRAMADA</span><h1 id="room-title">SALA <em>ACTIVA.</em></h1><p id="room-view-subtitle">Revisá los datos y la lista de participantes.</p></div><span class="status-chip" id="room-view-status"><i></i> ACTIVA</span></div>
+<div class="room-detail-grid">
+<article class="panel room-detail-card"><span class="section-kicker">BERMUDA · MODO SOLO</span><div class="detail-date" id="room-view-date">—</div><div class="detail-slots"><strong id="room-view-count">0</strong><span>/ 48<br>JUGADORES</span></div><div class="room-credentials" id="room-credentials"><div><span>ID DE SALA</span><strong id="room-game-id">Se muestra después de inscribirte</strong></div><div><span>CONTRASEÑA</span><strong id="room-game-password">••••••••</strong></div></div><button class="primary-button full-button" id="register-room" type="button">INSCRIBIRME · PRUEBA <span>→</span></button><p class="demo-disclaimer">Modo de prueba: esta acción no cobra ni procesa pagos. Mercado Pago todavía no está conectado.</p></article>
+<article class="panel roster-panel"><div class="roster-heading"><div><span class="section-kicker">LOBBY</span><h2>JUGADORES <em>INSCRIPTOS</em></h2></div><span class="count-chip" id="roster-count">0 / 48</span></div><div class="roster-list" id="room-roster"><div class="empty-state compact"><strong>La sala todavía no tiene jugadores</strong><small>Los participantes van a aparecer acá cuando se inscriban.</small></div></div></article>
+</div></div></section>
+<section class="view subview" id="view-claim" aria-labelledby="claim-title"><div class="subview-shell narrow-shell">
+<button class="back-link" type="button" data-home>← VOLVER AL INICIO</button>
+<div class="subview-heading"><span class="section-kicker">PREMIOS · RESULTADOS CONFIRMADOS</span><h1 id="claim-title">RECLAMÁ<br><em>TU PREMIO.</em></h1><p>Consultá lo que figura a tu nombre. La liquidación se coordina manualmente.</p></div>
+<div class="form-panel claim-panel"><div class="claim-profile" id="claim-profile">Completá tu perfil para consultar tus resultados.</div><div class="claim-amount"><span>PREMIO REGISTRADO</span><strong id="claim-amount">$0</strong><small id="claim-kills">0 kills confirmadas</small></div><div id="claim-message-wrap" hidden><label for="claim-message">MENSAJE PARA PRESENTAR TU RECLAMO</label><textarea id="claim-message" rows="5" readonly></textarea><button class="primary-button full-button" id="copy-claim" type="button">COPIAR MENSAJE <span>▣</span></button></div><p class="field-help" id="claim-status">El botón no transfiere dinero. Solo prepara el mensaje con los datos registrados.</p></div>
+</div></section>
+<section class="view subview" id="view-login" aria-labelledby="login-title"><div class="subview-shell narrow-shell">
+<button class="back-link" type="button" data-home>← VOLVER AL INICIO</button>
+<div class="subview-heading"><span class="section-kicker">ACCESO RESTRINGIDO</span><h1 id="login-title">PANEL DE<br><em>ADMIN.</em></h1><p>Herramientas internas para administrar la sala y cargar resultados.</p></div>
+<form id="login-form" class="form-panel"><label for="admin-pin">CLAVE DE PRUEBA</label><input id="admin-pin" type="password" autocomplete="current-password" placeholder="Ingresá la clave" required><p class="form-error" id="login-error"></p><button class="primary-button full-button" type="submit">INGRESAR <span>→</span></button><p class="demo-disclaimer">Acceso local de demostración. No constituye autenticación segura para producción.</p></form>
+</div></section>
+<section class="view subview" id="view-admin" aria-labelledby="admin-title"><div class="subview-shell admin-shell">
+<div class="admin-heading-row"><div><span class="section-kicker">CONTROL DE PARTIDA</span><h1 id="admin-title">ADMIN <em>CONSOLE.</em></h1></div><button class="back-link" type="button" data-home>← INICIO</button></div>
+<div class="admin-grid">
+<section class="panel admin-card"><div class="admin-card-heading"><span class="section-kicker">01 / SALA</span><h2 id="admin-room-heading">CREAR SALA</h2></div><form id="room-form" class="stack-form"><label>FECHA Y HORA<input id="start-at" type="datetime-local" required></label><label>ID DE SALA<input id="game-room-id" type="text" maxlength="40" placeholder="ID de Free Fire" required></label><label>CONTRASEÑA<input id="game-room-password" type="text" maxlength="40" placeholder="Contraseña de sala" required></label><button class="primary-button full-button" type="submit" id="save-room">PUBLICAR SALA <span>→</span></button></form><button class="danger-button full-button" id="close-room" type="button" hidden>CERRAR SALA ACTIVA</button><p class="demo-disclaimer">Regla del sistema: una única sala activa. Los resultados anteriores se conservan al cerrarla.</p></section>
+<section class="panel admin-card"><div class="admin-card-heading"><span class="section-kicker">02 / RESULTADOS</span><h2>CARGAR KILLS</h2></div><form id="kills-form" class="stack-form"><label>SALA<select id="result-room" required></select></label><label>JUGADOR INSCRIPTO<select id="result-player" required></select></label><label>KILLS CONFIRMADAS<input id="result-kills" type="number" min="0" max="47" step="1" placeholder="0" required></label><button class="primary-button full-button" type="submit">GUARDAR RESULTADO <span>＋</span></button></form><p class="demo-disclaimer">El jugador se selecciona del registro de inscriptos; no se vuelve a escribir el nickname ni el ID.</p></section>
+</div>
+<section class="panel admin-card admin-history"><div class="section-heading"><div><span class="section-kicker">03 / HISTORIAL</span><h2>SALAS Y <em>RESULTADOS</em></h2></div><span class="mode-tag">DEMO LOCAL</span></div><div id="admin-history-list" class="history-list"></div></section>
+</div></section>
 </main>
-<footer><span>SALAS ARGENTINA · BERMUDA SOLO</span><button data-admin>ADMIN</button></footer>
-<dialog id="access-dialog" class="dialog"><button class="x" data-close="access-dialog">×</button><span class="eyebrow">ACCESO A LA PARTIDA</span><h2 id="access-title">NO HAY SALA ACTIVA</h2><div id="access-data" class="access-data"></div><p id="access-note"></p></dialog>
-<dialog id="login-dialog" class="dialog small"><button class="x" data-close="login-dialog">×</button><span class="eyebrow">ACCESO RESTRINGIDO</span><h2>ADMIN</h2><form id="login-form"><input id="admin-password" type="password" placeholder="Contraseña" autocomplete="current-password" required><button class="join" type="submit">ENTRAR <span>→</span></button><p class="error" id="login-error"></p></form></dialog>
-<dialog id="admin-dialog" class="dialog admin"><button class="x" data-close="admin-dialog">×</button><span class="eyebrow">PANEL DE CONTROL</span><h2>ADMINISTRACIÓN</h2><section class="admin-block"><h3 id="admin-room-heading">CREAR SALA</h3><form id="room-form"><label>FECHA Y HORA<input type="datetime-local" id="start-at" required></label><label>ID DE SALA<input id="room-id" maxlength="40" placeholder="ID de Free Fire" required></label><label>CONTRASEÑA DE SALA<input id="room-pass" maxlength="40" placeholder="Contraseña" required></label><button class="join" type="submit" id="room-save">PUBLICAR SALA <span>→</span></button></form><button class="danger" id="close-room">CERRAR SALA ACTIVA</button><p class="hint" id="room-hint">Solo puede existir una sala activa a la vez.</p></section>
-<section class="admin-block"><h3>CARGAR RESULTADO</h3><form id="kill-form"><label>JUGADOR<input id="player-name" placeholder="Nombre del jugador" required></label><label>ID FREE FIRE<input id="player-id" placeholder="ID del jugador" required></label><label>KILLS<input id="player-kills" type="number" min="0" max="47" step="1" placeholder="0" required></label><button class="join" type="submit">GUARDAR RESULTADO <span>＋</span></button></form></section>
-<section class="admin-block"><div class="section-head"><h3>REGISTRO DE HOY</h3><button class="text-button" id="clear-day">REINICIAR DÍA</button></div><p class="hint">Los resultados se guardan por fecha en este navegador.</p><div id="admin-totals" class="totals"></div></section>
-</dialog>
-<div class="toast" id="toast"></div><script type="module" src="./app.js"></script>
+<footer class="site-footer"><span class="footer-brand">SALAS ARGENTINA <b>✦</b></span><span>FREE FIRE · SOLO</span><span>VERSIÓN DE PRUEBA</span></footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="./app.js"></script>
 </body></html>
