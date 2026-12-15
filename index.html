@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090d18">
+  <meta name="description" content="Free Fire Rooms — plataforma independiente de salas privadas. Proyecto en desarrollo.">
+  <title>Free Fire Rooms</title>
+  <style>
+    :root { color-scheme: dark; --bg:#090d18; --panel:#111a2c; --line:#273650; --muted:#9aabc4; --text:#f4f7ff; --cyan:#53e0e8; --violet:#9c7bff; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; color:var(--text); font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; background:radial-gradient(ellipse at 15% 10%,#18314a 0,transparent 38%),radial-gradient(ellipse at 90% 85%,#29204c 0,transparent 34%),var(--bg); display:grid; place-items:center; padding:28px; }
+    main { width:min(880px,100%); }
+    .top { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:54px; }
+    .brand { display:flex; align-items:center; gap:12px; font-weight:850; letter-spacing:.11em; font-size:14px; }
+    .mark { width:38px; height:38px; border:1px solid #4e647e; border-radius:12px; display:grid; place-items:center; color:var(--cyan); background:#142238; box-shadow:0 0 28px #53e0e822; font-size:20px; }
+    .status { color:#b9f8e9; background:#12382f88; border:1px solid #27745e; padding:8px 12px; border-radius:999px; font-size:11px; font-weight:750; letter-spacing:.12em; }
+    .hero { border:1px solid var(--line); border-radius:28px; padding:clamp(28px,7vw,64px); background:linear-gradient(145deg,#121e32ed,#101629ee); box-shadow:0 30px 100px #0008; position:relative; overflow:hidden; }
+    .hero:after { content:""; position:absolute; width:300px; height:300px; right:-130px; top:-150px; border-radius:50%; border:1px solid #53e0e822; box-shadow:0 0 0 32px #53e0e808,0 0 0 64px #53e0e805; pointer-events:none; }
+    .eyebrow { color:var(--cyan); font-size:12px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; }
+    h1 { font-size:clamp(42px,8vw,76px); line-height:.98; letter-spacing:-.055em; margin:22px 0; max-width:700px; }
+    h1 span { color:var(--cyan); }
+    .lead { color:#bdc9dc; font-size:clamp(16px,2.2vw,19px); line-height:1.7; max-width:590px; }
+    .rule { height:1px; background:linear-gradient(90deg,var(--cyan),#9c7bff55,transparent); margin:34px 0 24px; }
+    .bottom { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:14px; color:var(--muted); font-size:12px; }
+    .pill { border:1px solid #354765; border-radius:10px; padding:10px 13px; color:#d9e6f8; background:#18243a; font-weight:650; }
+    footer { text-align:center; color:#71819a; font-size:11px; line-height:1.7; margin-top:24px; }
+    @media(max-width:560px){ .top{margin-bottom:32px}.hero{border-radius:20px}.status{font-size:9px;padding:7px 9px}.brand{font-size:11px}.mark{width:34px;height:34px} }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="top">
+      <div class="brand"><div class="mark">⚡</div><span>FREE FIRE ROOMS</span></div>
+      <div class="status">● EN DESARROLLO</div>
+    </header>
+    <section class="hero">
+      <div class="eyebrow">Una nueva experiencia competitiva</div>
+      <h1>Las salas se están <span>preparando.</span></h1>
+      <p class="lead">Estamos construyendo una plataforma independiente para organizar salas privadas de Free Fire. Esta es la primera versión del sitio; pronto vas a poder conocer cómo funcionará el proyecto.</p>
+      <div class="rule"></div>
+      <div class="bottom">
+        <span class="pill">Proyecto en construcción</span>
+        <span>Volvé pronto para ver las novedades.</span>
+      </div>
+    </section>
+    <footer>Proyecto independiente. No está afiliado, patrocinado ni administrado por Garena.</footer>
+  </main>
+</body>
+</html>
