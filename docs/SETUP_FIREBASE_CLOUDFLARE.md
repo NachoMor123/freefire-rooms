@@ -28,7 +28,7 @@ Los dominios predeterminados de Firebase Hosting suelen agregarse automáticamen
 
    ```bash
    npx wrangler login
-   npx wrangler d1 create freefire-rooms-db --config worker/wrangler.toml --update-config
+   npx wrangler d1 create freefire-rooms-db --binding DB --config worker/wrangler.toml --update-config
    ```
 
 6. Con `--update-config`, Wrangler debe escribir automáticamente el UUID real en `worker/wrangler.toml`. Abrí el archivo y confirmá que `database_id` ya no sea `00000000-0000-0000-0000-000000000000`. Si tu versión de Wrangler no lo actualiza, copiá manualmente el UUID que devolvió el comando.
