@@ -3,6 +3,8 @@ import {repository} from "./repository.js";
 
 const $=id=>document.getElementById(id);
 const PAGE_SIZE=10;
+const ROSTER_CACHE_TTL=8000;
+const rosterCache=new Map();
 const formatDate=value=>value?new Intl.DateTimeFormat("es-AR",{weekday:"short",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}).format(new Date(value)):"Fecha a confirmar";
 let activeRoom=null,currentProfile=null,toastTimer=null,timerInterval=null,roomSavePending=false;
 let roomRosterState={roomId:null,items:[],total:0,nextCursor:null,loading:false};
@@ -94,12 +96,22 @@ function playerWhatsapp(value){
   return digits.length===10?"https://wa.me/549"+digits:"";
 }
 async function rosterPage(roomId,cursor){
+  const key=roomId+"|"+String(cursor??"0");
+  const cached=rosterCache.get(key);
+  if(cached&&Date.now()-cached.savedAt<ROSTER_CACHE_TTL)return cached.page;
   const result=await repository.getRoomRosterPage(roomId,{limit:PAGE_SIZE,cursor:cursor??null});
-  return {
+  const page={
     items:Array.isArray(result?.items)?result.items:[],
     total:Number.isFinite(Number(result?.total))?Number(result.total):0,
     nextCursor:result?.nextCursor??null
   };
+  rosterCache.set(key,{page,savedAt:Date.now()});
+  while(rosterCache.size>30)rosterCache.delete(rosterCache.keys().next().value);
+  return page;
+}
+function clearRosterCache(roomId){
+  const prefix=roomId+"|";
+  for(const key of rosterCache.keys())if(key.startsWith(prefix))rosterCache.delete(key);
 }
 async function refreshHome(){
   activeRoom=await repository.getActiveRoom();
@@ -207,8 +219,8 @@ async function refreshRoom(){
   $("game-room-password").textContent=isRegistered?activeRoom.gameRoomPassword:"••••••••";
   $("register-room").disabled=!!isRegistered||alreadyFull;
   $("register-room").innerHTML=isRegistered?"YA ESTÁS INSCRIPTO":alreadyFull?"SALA COMPLETA":!validation.valid?"COMPLETAR MIS DATOS <span>→</span>":'INSCRIBIRME <span>→</span>';
-  roomRosterState={roomId:activeRoom.id,items:[],total:first.total,nextCursor:null,loading:false};
-  await loadRoomRoster(true);
+  roomRosterState={roomId:activeRoom.id,items:first.items,total:first.total,nextCursor:first.nextCursor,loading:false};
+  renderRoomRoster();
 }
 async function refreshAdmin(){
   const rooms=await repository.listRooms();
@@ -280,6 +292,7 @@ $("register-room").addEventListener("click",async()=>{
     const button=$("register-room");
     button.disabled=true;
     const result=await repository.registerForRoom(activeRoom.id);
+    clearRosterCache(activeRoom.id);
     toast(result.alreadyRegistered?"Ya estabas inscripto.":"¡Ya estás en la sala!");
     await refreshRoom();
     await refreshHome();
