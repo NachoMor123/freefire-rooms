@@ -3,7 +3,23 @@ import {repository} from "./repository.js";
 const $=id=>document.getElementById(id);
 const dateKey=(value=new Date())=>{const d=new Date(value);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");};
 const formatDate=value=>value?new Intl.DateTimeFormat("es-AR",{weekday:"short",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}).format(new Date(value)):"Fecha a confirmar";
-let activeRoom=null,currentProfile=null,toastTimer=null,claimParticipations=[];
+let activeRoom=null,currentProfile=null,toastTimer=null,claimParticipations=[],timerInterval=null;
+function formatRoomTimer(startAt){
+ const target=new Date(startAt).getTime(),now=Date.now();
+ if(!Number.isFinite(target))return "HORARIO SIN DEFINIR";
+ const seconds=Math.floor(Math.abs(target-now)/1000),hours=String(Math.floor(seconds/3600)).padStart(2,"0"),minutes=String(Math.floor(seconds%3600/60)).padStart(2,"0"),secs=String(seconds%60).padStart(2,"0");
+ return (target>now?"FALTAN ":"EN CURSO +")+hours+":"+minutes+":"+secs;
+}
+function renderRoomTimers(){
+ const value=activeRoom?formatRoomTimer(activeRoom.startAt):"SIN SALA ACTIVA";
+ if($("home-timer"))$("home-timer").textContent=value;
+ if($("room-timer"))$("room-timer").textContent=value;
+}
+function startLocalTimer(){
+ if(timerInterval)clearInterval(timerInterval);
+ renderRoomTimers();
+ timerInterval=setInterval(renderRoomTimers,1000);
+}
 function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),2500);}
 function go(view){document.querySelectorAll(".view").forEach(el=>el.classList.remove("active"));$("view-"+view)?.classList.add("active");window.scrollTo({top:0,behavior:"smooth"});if(view==="room")refreshRoom();if(view==="claim")refreshClaim();if(view==="admin")refreshAdmin();}
 function esc(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -14,7 +30,7 @@ async function refreshHome(){
  const roster=activeRoom?await repository.getRoomRoster(activeRoom.id):[];
  $("home-status").textContent=activeRoom?"SALA ACTIVA":"SIN SALA ACTIVA";
  $("home-date").textContent=activeRoom?formatDate(activeRoom.startAt):"Fecha a confirmar";
- $("home-count").textContent=roster.length+" / 48";
+ $("home-count").textContent=roster.length+" / 48";renderRoomTimers();
 }
 function renderRoster(players){
  $("roster-count").textContent=players.length+" / 48";
@@ -27,7 +43,7 @@ async function refreshRoom(){
   $("room-state").textContent="SIN SALA";$("room-date").textContent="No hay una sala activa."; $("game-room-id").textContent="—";$("game-room-password").textContent="—";
   $("register-room").disabled=true;$("register-room").textContent="NO HAY SALA DISPONIBLE";$("room-subtitle").textContent="Volvé al inicio para consultar cuando se publique otra sala.";renderRoster([]);return;
  }
- $("room-state").textContent="ACTIVA";$("room-date").textContent=formatDate(activeRoom.startAt);$("room-subtitle").textContent="Los inscriptos son visibles para todos.";
+ $("room-state").textContent="ACTIVA";$("room-date").textContent=formatDate(activeRoom.startAt);$("room-subtitle").textContent="Los inscriptos son visibles para todos.";renderRoomTimers();
  const roster=await repository.getRoomRoster(activeRoom.id);
  const registered=currentProfile&&roster.some(p=>p.playerId===currentProfile.playerId);
  $("game-room-id").textContent=registered?activeRoom.gameRoomId:"Disponible después de inscribirte";
@@ -70,7 +86,7 @@ async function refreshAdmin(){
  $("admin-room-title").textContent=active?"EDITAR SALA ACTIVA":"CREAR SALA";
  $("save-room").innerHTML=(active?"GUARDAR CAMBIOS": "PUBLICAR SALA")+' <span>→</span>';
  $("close-room").hidden=!active;
- if(active){$("start-at").value=active.startAt;$("game-room-id").value=active.gameRoomId;$("game-room-password").value=active.gameRoomPassword;}else $("room-form").reset();
+ if(active){$("start-at").value=active.startAt;$("admin-game-room-id").value=active.gameRoomId;$("admin-game-room-password").value=active.gameRoomPassword;}else $("room-form").reset();
  $("admin-history").innerHTML=rooms.length?rooms.map(r=>'<div class="history-item"><div><strong>'+esc(r.gameRoomId)+'</strong><small>'+esc(formatDate(r.startAt))+'</small></div><span class="'+(r.status==="active"?"":"closed")+'">'+(r.status==="active"?"ACTIVA":"CERRADA")+'</span></div>').join(""):'<p class="empty">Todavía no hay salas creadas.</p>';
 }
 document.querySelectorAll("[data-home]").forEach(button=>button.addEventListener("click",async()=>{await refreshHome();go("home");}));
@@ -90,7 +106,7 @@ $("register-room").addEventListener("click",async()=>{
 $("claim-message").addEventListener("input",updateWhatsAppLink);
 $("login-form").addEventListener("submit",event=>{event.preventDefault();if($("admin-pin").value!==APP_CONFIG.demoAdminPin){$("login-error").textContent="Clave incorrecta.";return;}$("login-error").textContent="";$("admin-pin").value="";go("admin");});
 $("room-form").addEventListener("submit",async event=>{
- event.preventDefault();const input={startAt:$("start-at").value,gameRoomId:$("game-room-id").value.trim(),gameRoomPassword:$("game-room-password").value.trim()};
+ event.preventDefault();const input={startAt:$("start-at").value,gameRoomId:$("admin-game-room-id").value.trim(),gameRoomPassword:$("admin-game-room-password").value.trim()};
  try{const rooms=await repository.listRooms(),active=rooms.find(r=>r.status==="active");if(active)await repository.updateRoom(active.id,input);else await repository.createRoom(input);await refreshHome();await refreshAdmin();toast(active?"Sala actualizada.":"Sala publicada.");}catch(error){toast(error.message);}
 });
 $("close-room").addEventListener("click",async()=>{
@@ -102,5 +118,6 @@ async function boot(){
  currentProfile=await repository.getProfile();
  if(currentProfile){$("nickname").value=currentProfile.nickname;$("player-id").value=currentProfile.playerId;$("profile-status").textContent="Ya tenés datos guardados. Podés modificarlos cuando quieras.";}
  await refreshHome();
+ startLocalTimer();
 }
 boot().catch(error=>{console.error(error);toast("No se pudieron cargar los datos.");});
