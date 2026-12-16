@@ -1,34 +1,31 @@
-# Modelo lógico propuesto para D1
+# Modelo lógico mínimo para D1
 
-Este documento describe las entidades esperadas; no es una migración SQL ejecutable. Antes de generar SQL hay que inspeccionar las tablas ya existentes en la base freefire-rooms-db y reconciliar nombres, columnas e índices.
+Documento de diseño, no migración SQL ejecutable. Inspeccionar primero el esquema real de freefire-rooms-db.
 
-## Entidades propuestas
+## players
+- id interno estable
+- firebase_uid (si se utiliza Firebase Authentication), único
+- nickname Unicode original, sin trim ni normalización
+- free_fire_id
+- created_at, updated_at
 
-### players
-id interno estable, firebase_uid único, nickname Unicode original, free_fire_id separado, created_at y updated_at.
+## rooms
+- id, starts_at
+- game_room_id, game_room_password
+- status (active/closed)
+- created_at, closed_at, created_by
 
-### rooms
-id interno, starts_at, game_room_id, game_room_password, status (active/closed), created_by, created_at y closed_at.
+## registrations
+- id, room_id, player_id, registered_at
+- UNIQUE(room_id, player_id)
+- índice para room_id y orden de registered_at
 
-### registrations
-id, room_id, player_id, status, payment_reference y created_at. Restricción única (room_id, player_id). En producción el acceso se habilita solo tras confirmar el pago.
-
-### results
-id, room_id, player_id, kills, recorded_by, created_at y updated_at. Restricción única (room_id, player_id), para actualizar el marcador sin duplicarlo.
-
-### payment_events
-Identificador externo de pago/evento único, estado, payload mínimo auditado y timestamps. La unicidad permite procesar webhooks de forma idempotente.
-
-### admin_settings
-UID o configuración del administrador. Los permisos no se deciden en JavaScript del navegador.
+No se incluyen tablas de kills, ranking ni pagos. El botón WhatsApp abre el canal de reclamo; la liquidación es manual y externa al sistema.
 
 ## Invariantes
-- Máximo 48 inscripciones por sala.
-- Una sola sala activa.
-- Nunca marcar un pago como aprobado por una simple redirección del navegador.
-- Webhooks validados e idempotentes.
-- Cerrar sala no borra su roster ni resultados.
-- El ranking se agrupa por fecha local de competencia y sala; el historial no se pisa al cambiar de día.
-
-## Nickname y espacios invisibles
-El nickname se trata como una cadena opaca. Deben sobrevivir U+200B (ZERO WIDTH SPACE), U+2060 (WORD JOINER), U+3164 (HANGUL FILLER), alfabetos no latinos, emojis y combinaciones. No usar TRIM, LOWER, NORMALIZE, filtros de caracteres permitidos ni comparaciones por nickname para identificar al jugador. La identidad se resuelve con UID autenticado y el ID de jugador como dato separado.
+- Una única sala activa.
+- Máximo 48 inscriptos por sala.
+- Doble inscripción del mismo perfil bloqueada en servidor.
+- Roster público devuelve solo nickname e ID.
+- Nickname conserva cualquier carácter Unicode, incluidos U+200B ZERO WIDTH SPACE, U+2060 WORD JOINER y U+3164 HANGUL FILLER.
+- Cierre de sala conserva inscripciones como historial.

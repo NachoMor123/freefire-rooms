@@ -1,24 +1,18 @@
 # Salas Argentina
 
-Aplicación web de prueba para administrar una única sala de Free Fire SOLO de hasta 48 participantes.
-
-## Demo
-La publicación de GitHub Pages usa modo demo. Los datos quedan en el navegador actual y no son visibles desde otros dispositivos.
-
-## Archivos principales
-index.html, styles.css, app.js, config.js, repository.js, demo-repository.js y api-repository.js. No requiere compilación.
-
-## Clave local de prueba
-2030. No es una medida de seguridad y no debe utilizarse en producción.
+Aplicación de prueba para gestionar salas privadas de Free Fire SOLO de hasta 48 jugadores.
 
 ## Funciones
-- Guardar nickname e ID una sola vez.
-- Preservar nickname Unicode exactamente como fue pegado, incluidos espacios invisibles.
-- Crear, editar y cerrar una sola sala activa.
-- Inscripción simulada y roster vertical de hasta 48 jugadores.
-- Carga manual de kills seleccionando un jugador inscripto.
-- Ranking diario y premio informativo de $1.000 por kill.
-- Reclamo mediante mensaje copiable; no realiza transferencias.
+- Perfil de jugador (nickname Unicode e ID Free Fire).
+- Una sala activa a la vez.
+- Inscripción y roster público.
+- Historial de salas.
+- Reclamo manual por WhatsApp al cierre de la jornada.
 
-## Backend de producción
-La arquitectura objetivo es Firebase Authentication + Cloudflare Worker + Cloudflare D1. Leer docs/arquitectura.md y docs/modelo-de-datos.md antes de conectar o migrar la base existente. Esta demo no usa datos de producción.
+No incluye ranking, carga de kills, cálculo de premios ni pagos automáticos.
+
+## Modo de prueba
+GitHub Pages usa localStorage en el navegador actual. Los datos no se comparten con otros dispositivos. Clave de administración local: 2030. No usar esto como seguridad real.
+
+## Backend previsto
+GitHub Pages + Cloudflare Worker + Cloudflare D1. Revisar docs/arquitectura.md antes de conectar el backend. La API no está conectada desde esta demo.

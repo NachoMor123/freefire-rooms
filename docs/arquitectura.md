@@ -1,63 +1,52 @@
-# Salas Argentina — arquitectura
+# Salas Argentina — arquitectura simple
 
-## Estado actual
-Esta publicación funciona en modo DEMO. Los datos viven en localStorage del navegador y no se sincronizan entre dispositivos. No procesa dinero ni está conectada a Mercado Pago.
+## Estado de prueba
+El frontend se publica en GitHub Pages y usa \`demo-repository.js\`. Los datos de localStorage solo existen en el navegador actual; no se comparten entre usuarios ni dispositivos. No hay pagos ni integración de Mercado Pago.
 
-## Separación de responsabilidades
-- app.js: pantallas, navegación y eventos de interfaz.
-- repository.js: selecciona el adaptador de datos según APP_CONFIG.mode.
-- demo-repository.js: persistencia local temporal para pruebas.
-- api-repository.js: cliente preparado para el contrato HTTP de producción.
-- config.js: configuración pública; nunca guardar secretos aquí.
+## Funciones deliberadamente incluidas
+- Una sala activa a la vez.
+- Perfil con nickname e ID de Free Fire.
+- Inscripción y listado público del roster de hasta 48 jugadores.
+- Historial de salas.
+- Reclamo por WhatsApp al cierre de la jornada.
+- Sin ranking, registro de kills, cálculo de premios ni transferencias.
 
-## Arquitectura objetivo
-1. GitHub Pages o Firebase Hosting sirve archivos estáticos.
-2. Firebase Authentication identifica al jugador y entrega un ID token.
-3. Cloudflare Worker valida identidad, permisos, reglas y límites.
-4. Cloudflare D1 guarda perfiles, salas, inscripciones, resultados y eventos de pago.
-5. Mercado Pago se integra del lado servidor; un webhook validado confirma pagos.
+## Arquitectura objetivo gratuita
+- GitHub Pages para los archivos estáticos.
+- Cloudflare Worker como API.
+- Cloudflare D1 como única base de datos compartida.
+- Firebase Authentication se puede incorporar para identidad estable cuando sea necesario; no se necesita Firestore.
 
-El navegador nunca debe conectarse directamente a D1 ni contener tokens privados, claves de Mercado Pago o secretos del Worker.
-
-## Reglas que deberá aplicar el backend
-- Una única sala activa. Se valida en Worker y D1, no solo ocultando botones.
-- Máximo 48 inscripciones; la reserva de cupo debe ser atómica.
-- Una inscripción por jugador y sala, con restricción única.
-- El perfil se identifica por UID autenticado. El nickname es texto Unicode y se conserva exactamente; no aplicar trim, transliteración, regex de alfabeto ni normalización Unicode.
-- ID de Free Fire separado del nickname.
-- Las kills se guardan por referencia al jugador inscripto, no reescribiendo datos del jugador.
-- Ranking diario consultado por fecha y sala; conservar historial.
-- Cerrar una sala bloquea nuevas inscripciones y acceso a credenciales, pero no borra roster ni resultados.
-- Premio informativo: kills × 1.000 ARS. El reclamo prepara un mensaje; no hay transferencia automática.
+El navegador nunca se conecta directamente a D1. El Worker valida operaciones de escritura y consulta D1. El listado público de inscriptos debe tener un endpoint GET de solo lectura, sin exigir autenticación, y devolver exclusivamente nickname e ID de Free Fire.
 
 ## Contrato HTTP previsto
-Estas rutas son el contrato esperado por api-repository.js; no se consideran habilitadas por esta publicación demo.
+- GET /v1/rooms/active — consultar sala activa.
+- GET /v1/rooms/:roomId/roster — roster público.
+- POST /v1/rooms/:roomId/registrations — inscribir usuario (identidad/perfil validado en servidor).
+- GET /v1/me — perfil del jugador.
+- PUT /v1/me — crear/actualizar perfil.
+- GET /v1/me/registrations?date=YYYY-MM-DD — salas del jugador para preparar el reclamo de WhatsApp.
+- GET /v1/admin/rooms — historial (admin).
+- POST /v1/admin/rooms — crear sala (admin).
+- PATCH /v1/admin/rooms/:roomId — editar sala activa (admin).
+- POST /v1/admin/rooms/:roomId/close — cerrar sala (admin).
 
-| Método | Ruta | Uso |
-|---|---|---|
-| GET | /v1/me | Consultar perfil autenticado |
-| PUT | /v1/me | Crear o actualizar perfil |
-| GET | /v1/rooms/active | Consultar sala activa |
-| GET | /v1/admin/rooms | Historial de salas (admin) |
-| POST | /v1/admin/rooms | Crear sala (admin) |
-| PATCH | /v1/admin/rooms/:roomId | Editar sala activa (admin) |
-| POST | /v1/admin/rooms/:roomId/close | Cerrar sala (admin) |
-| POST | /v1/rooms/:roomId/registrations | Inscripción; producción exige pago validado |
-| GET | /v1/rooms/:roomId/roster | Consultar roster |
-| PUT | /v1/admin/rooms/:roomId/results/:playerId | Cargar kills (admin) |
-| GET | /v1/rankings/daily?date=YYYY-MM-DD | Ranking diario |
+Este contrato describe lo que espera el adaptador frontend; no implica que los endpoints estén desplegados.
 
-El adaptador envía Firebase ID token como Authorization: Bearer ... si se configura globalThis.SA_AUTH_TOKEN_PROVIDER. El Worker deberá verificar firma, issuer, audience, expiración y UID; comprobar permisos de administrador en servidor; y devolver errores HTTP explícitos.
+## Reglas del backend
+- Una sola sala activa, garantizada también en el servidor y D1.
+- Máximo 48 inscripciones por sala. Aplicar operación atómica y restricción única por jugador/sala.
+- El roster público solo expone nickname e ID de Free Fire; nunca datos privados.
+- El nickname es una cadena Unicode opaca: no aplicar trim, transliteración, normalización ni filtros de caracteres. Admitir espacios invisibles.
+- Cerrar una sala impide nuevas inscripciones pero conserva historial.
+- No usar WebSockets, polling ni listeners para el roster. Consultarlo al abrir la sala o al refrescar manualmente.
+- No agregar tablas de kills/ranking mientras no exista una necesidad real.
 
-## Consumo D1
-No hacen falta conexiones permanentes, sockets ni polling. La sala consulta roster al entrar/refrescar; el ranking se consulta al abrir o volver al inicio. Para 48 jugadores, lecturas puntuales son pequeñas. Evitar listeners y refrescos frecuentes.
+## Consumo
+Cada visita a la pantalla de sala realiza una consulta puntual del roster. Indexar registrations por room_id. No hacer consultas repetidas por segundo. Las lecturas públicas no generan escrituras.
 
-## Migración segura
-1. Inspeccionar el esquema D1 real y el Worker existente antes de migrar. No recrear ni borrar tablas a ciegas.
-2. Implementar y probar el contrato /v1 en staging con una D1 separada.
-3. Configurar Firebase Auth y permisos de administrador en Worker.
-4. Integrar webhook de Mercado Pago y probar pagos aprobados, rechazados, duplicados y reintentos.
-5. Cambiar mode a api y establecer apiBaseUrl solo cuando el Worker esté desplegado y verificado.
-6. Probar concurrencia de 48 cupos, sala única activa, cierre, webhook idempotente, ranking y carga de kills.
+## WhatsApp y pago
+El botón prepara un texto con nickname, ID y las salas en las que el jugador se inscribió durante el día. El jugador completa las kills que reclama por sala y envía el mensaje. No hay cálculo ni validación automática de kills en la app. La revisión y liquidación son manuales al cierre del día.
 
-No ejecutar migraciones destructivas en producción durante estas pruebas.
+## Seguridad y producción
+La clave 2030 es solo de prueba. En producción el Worker valida administración en servidor; nunca confiar en un botón oculto ni en una clave escrita en JavaScript. No guardar secretos en GitHub Pages. Antes de conectar la D1 existente, inspeccionar sus tablas, índices y Worker actual: no borrar ni recrear datos a ciegas.
