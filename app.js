@@ -87,7 +87,6 @@ async function refreshAdmin(){
  $("save-room").innerHTML=(active?"GUARDAR CAMBIOS": "PUBLICAR SALA")+' <span>→</span>';
  $("close-room").hidden=!active;
  if(active){$("start-at").value=active.startAt;$("admin-game-room-id").value=active.gameRoomId;$("admin-game-room-password").value=active.gameRoomPassword;}else $("room-form").reset();
- $("admin-history").innerHTML=rooms.length?rooms.map(r=>'<div class="history-item"><div><strong>'+esc(r.gameRoomId)+'</strong><small>'+esc(formatDate(r.startAt))+'</small></div><span class="'+(r.status==="active"?"":"closed")+'">'+(r.status==="active"?"ACTIVA":"CERRADA")+'</span></div>').join(""):'<p class="empty">Todavía no hay salas creadas.</p>';
 }
 document.querySelectorAll("[data-home]").forEach(button=>button.addEventListener("click",async()=>{await refreshHome();go("home");}));
 document.querySelectorAll("[data-view]").forEach(button=>button.addEventListener("click",()=>go(button.dataset.view)));
