@@ -344,10 +344,5 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 
-.map-credit{
-  position:absolute;right:12px;top:10px;z-index:2;
-  padding:5px 7px;border:1px solid #c7e7f230;border-radius:5px;
-  background:#04172aa8;color:#c7e7f2c9;text-decoration:none;
-  font-size:7px;font-weight:800;letter-spacing:.1em;
-}
-.map-credit:hover{color:#fff;border-color:#80dfff}
+
+.processing-state{display:grid;gap:6px;margin-top:13px;padding:15px;border:1px solid #3e956e;border-radius:9px;background:linear-gradient(105deg,#102f35,#123b35);box-shadow:inset 4px 0 0 #43c98a}.processing-state[hidden]{display:none!important}.processing-state strong{color:#83edb4;font-size:11px;letter-spacing:.13em}.processing-state small{color:#b7d8ca;font-size:9px;line-height:1.5}.processing-dot{width:8px;height:8px;border-radius:50%;background:#54e59b;box-shadow:0 0 12px #54e59b;animation:processingPulse 1.3s infinite}@keyframes processingPulse{50%{opacity:.35}}

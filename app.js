@@ -46,6 +46,11 @@ function sameProfile(a,b){
     left.value.mpAlias===right.value.mpAlias&&
     left.value.shareContact===right.value.shareContact;
 }
+function roomPhase(room){
+  if(!room)return "none";
+  if(room.phase==="processing_payments")return "processing_payments";
+  return new Date(room.startAt).getTime()<=Date.now()?"playing":"published";
+}
 function formatRoomTimer(startAt){
   const target=new Date(startAt).getTime(),now=Date.now();
   if(!Number.isFinite(target))return "HORARIO SIN DEFINIR";
@@ -53,12 +58,14 @@ function formatRoomTimer(startAt){
   const hours=String(Math.floor(seconds/3600)).padStart(2,"0");
   const minutes=String(Math.floor(seconds%3600/60)).padStart(2,"0");
   const secs=String(seconds%60).padStart(2,"0");
-  return (target>now?"FALTAN ":"EN CURSO +")+hours+":"+minutes+":"+secs;
+  return (target>now?"FALTAN ":"JUGANDO +")+hours+":"+minutes+":"+secs;
 }
 function renderRoomTimers(){
-  const value=activeRoom?formatRoomTimer(activeRoom.startAt):"SIN SALA ACTIVA";
+  const phase=roomPhase(activeRoom);
+  const value=!activeRoom?"SIN SALA ACTIVA":phase==="processing_payments"?"PROCESANDO PAGOS":formatRoomTimer(activeRoom.startAt);
   if($("home-timer"))$("home-timer").textContent=value;
   if($("room-timer"))$("room-timer").textContent=value;
+  if($("home-status"))$("home-status").textContent=phase==="playing"?"JUGANDO":phase==="processing_payments"?"PROCESANDO PAGOS":activeRoom?"SALA PUBLICADA":"SIN SALA ACTIVA";
 }
 function startLocalTimer(){
   if(timerInterval)clearInterval(timerInterval);
@@ -206,7 +213,7 @@ async function refreshRoom(){
     renderRoomTimers();
     return;
   }
-  $("room-state").textContent="ACTIVA";
+  $("room-state").textContent=roomPhase(activeRoom)==="playing"?"JUGANDO":roomPhase(activeRoom)==="processing_payments"?"PROCESANDO PAGOS":"PUBLICADA";
   $("room-date").textContent=formatDate(activeRoom.startAt);
   $("room-subtitle").textContent="Los jugadores inscriptos aparecen acá.";
   renderRoomTimers();
@@ -217,7 +224,7 @@ async function refreshRoom(){
   const alreadyFull=first.total>=APP_CONFIG.maxPlayersPerRoom;
   $("game-room-id").textContent=isRegistered?activeRoom.gameRoomId:"Disponible al inscribirte";
   $("game-room-password").textContent=isRegistered?activeRoom.gameRoomPassword:"••••••••";
-  $("register-room").disabled=!!isRegistered||alreadyFull;
+  $("register-room").disabled=!!isRegistered||alreadyFull||roomPhase(activeRoom)!=="published";
   $("register-room").innerHTML=isRegistered?"YA ESTÁS INSCRIPTO":alreadyFull?"SALA COMPLETA":!validation.valid?"COMPLETAR MIS DATOS <span>→</span>":'INSCRIBIRME <span>→</span>';
   roomRosterState={roomId:activeRoom.id,items:first.items,total:first.total,nextCursor:first.nextCursor,loading:false};
   renderRoomRoster();
@@ -228,7 +235,11 @@ async function refreshAdmin(){
   activeRoom=active;
   $("admin-room-title").textContent=active?"EDITAR SALA ACTIVA":"CREAR SALA";
   $("save-room").innerHTML=(active?"GUARDAR CAMBIOS":"PUBLICAR SALA")+" <span>→</span>";
-  $("close-room").hidden=!active;
+  const phase=roomPhase(active);
+  $("finish-room").hidden=!active||phase!=="playing";
+  $("processing-state").hidden=!active||phase!=="processing_payments";
+  $("close-room").hidden=!active||phase!=="processing_payments";
+  $("save-room").disabled=!!active&&phase!=="published";
   if(active){
     $("start-at").value=active.startAt;
     $("admin-game-room-id").value=active.gameRoomId;
@@ -237,6 +248,8 @@ async function refreshAdmin(){
     $("room-form").reset();
   }
   await loadAdminRoster(true);
+  if(active&&phase==="playing")$("admin-room-title").textContent="SALA EN JUEGO";
+  if(active&&phase==="processing_payments")$("admin-room-title").textContent="SALA FINALIZADA";
 }
 document.querySelectorAll("[data-home]").forEach(button=>button.addEventListener("click",async()=>{
   try{await refreshHome();go("home");}catch(error){console.error(error);toast("No se pudo actualizar el inicio.");}
@@ -357,12 +370,22 @@ $("admin-roster").addEventListener("click",async event=>{
   }
 });
 
+$("finish-room").addEventListener("click",async()=>{
+  if(!activeRoom||roomPhase(activeRoom)!=="playing")return;
+  const button=$("finish-room");button.disabled=true;
+  try{
+    activeRoom=await repository.updateRoom(activeRoom.id,{phase:"processing_payments",finishedAt:new Date().toISOString()});
+    await refreshHome();await refreshAdmin();toast("Sala finalizada. Pagos en proceso manual.");
+  }catch(error){console.error(error);toast(error.message||"No se pudo finalizar la sala.");}
+  finally{button.disabled=false;}
+});
 $("close-room").addEventListener("click",async()=>{
   if(!activeRoom)return;
   const button=$("close-room");
   if(!confirm("¿Cerrar la sala activa?"))return;
   button.disabled=true;
   try{
+    if(roomPhase(activeRoom)!=="processing_payments")throw new Error("Primero finalizá la sala.");
     await repository.closeRoom(activeRoom.id);
     await refreshHome();
     await refreshAdmin();

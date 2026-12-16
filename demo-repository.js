@@ -40,7 +40,7 @@ export const demoRepository={
   async createRoom(input){
     const data=rooms();
     if(data.some(room=>room.status==="active"))throw new Error("Ya existe una sala activa. Cerrala antes de crear otra.");
-    const room={id:makeId("room"),startAt:input.startAt,gameRoomId:input.gameRoomId,gameRoomPassword:input.gameRoomPassword,status:"active",createdAt:new Date().toISOString(),closedAt:null};
+    const room={id:makeId("room"),startAt:input.startAt,gameRoomId:input.gameRoomId,gameRoomPassword:input.gameRoomPassword,status:"active",phase:"published",createdAt:new Date().toISOString(),closedAt:null};
     data.push(room);write(KEYS.rooms,data);return clone(room);
   },
   async updateRoom(id,input){
@@ -51,6 +51,7 @@ export const demoRepository={
   async closeRoom(id){
     const data=rooms(),room=data.find(item=>item.id===id&&item.status==="active");
     if(!room)throw new Error("La sala ya no está activa.");
+    if(room.phase!=="processing_payments")throw new Error("Primero finalizá la sala para pasar a procesamiento de pagos.");
     room.status="closed";room.closedAt=new Date().toISOString();write(KEYS.rooms,data);return clone(room);
   },
   async registerForRoom(roomId){
