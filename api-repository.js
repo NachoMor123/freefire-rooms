@@ -22,6 +22,5 @@ export const apiRepository={
  updateRoom:(id,input)=>request("/v1/admin/rooms/"+encodeURIComponent(id),json("PATCH",input)),
  closeRoom:id=>request("/v1/admin/rooms/"+encodeURIComponent(id)+"/close",json("POST",{})),
  registerForRoom:id=>request("/v1/rooms/"+encodeURIComponent(id)+"/registrations",json("POST",{})),
- getRoomRoster:id=>request("/v1/rooms/"+encodeURIComponent(id)+"/roster"),
- getMyParticipations:(date)=>request("/v1/me/registrations?date="+encodeURIComponent(date))
+ getRoomRoster:id=>request("/v1/rooms/"+encodeURIComponent(id)+"/roster")
 };
