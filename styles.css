@@ -86,3 +86,7 @@ body:before{background:radial-gradient(ellipse at 8% 10%,#173c7a33,transparent 3
  .action-card{min-height:82px;}
  .surface{padding:17px;}
 }
+
+.map-banner{background:linear-gradient(110deg,#0b1831,#101f3b 58%,#0a1428)!important;border-bottom:1px solid #294777;}
+.roster-row{grid-template-columns:minmax(0,1fr) auto;}
+.roster-avatar{display:none!important;}
