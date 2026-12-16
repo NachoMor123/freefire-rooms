@@ -1,7 +1,6 @@
 import {APP_CONFIG} from "./config.js";
 import {repository} from "./repository.js";
 const $=id=>document.getElementById(id);
-const dateKey=(value=new Date())=>{const d=new Date(value);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");};
 const formatDate=value=>value?new Intl.DateTimeFormat("es-AR",{weekday:"short",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}).format(new Date(value)):"Fecha a confirmar";
 let activeRoom=null,currentProfile=null,toastTimer=null,timerInterval=null;
 function formatRoomTimer(startAt){
@@ -39,7 +38,7 @@ async function refreshHome(){
  $("home-date").textContent=activeRoom?formatDate(activeRoom.startAt):"Fecha a confirmar";
  $("home-count").textContent=roster.length+" / 48";renderRoomTimers();
 }
-function phoneDigits(value){return String(value||"").replace(/\\D/g,"");}
+function phoneDigits(value){return String(value||"").replace(/\D/g,"");}
 function playerWhatsapp(value){
  const digits=phoneDigits(value);
  return digits.length===10?"https://wa.me/549"+digits:"";
@@ -88,7 +87,7 @@ document.querySelectorAll("[data-view]").forEach(button=>button.addEventListener
 $("open-room").addEventListener("click",()=>go("room"));$("preview-open").addEventListener("click",()=>go("room"));
 $("profile-form").addEventListener("submit",async event=>{
  event.preventDefault();const nicknameValue=$("nickname").value,playerId=$("player-id").value.trim(),whatsapp=phoneDigits($("whatsapp-number").value),mpAlias=$("mp-alias").value.trim();
- if(!usableNickname(nicknameValue)){toast("Pegá tu nickname.");return;}if(Array.from(nicknameValue).length>80){toast("El nickname supera los 80 caracteres.");return;}if(!playerId){toast("Completá tu ID.");return;}if(!/^\\d{10}$/.test(whatsapp)){toast("El WhatsApp debe tener exactamente 10 dígitos.");return;}if(!mpAlias){toast("Completá tu alias de Mercado Pago.");return;}if(!$("share-contact").checked){toast("Aceptá compartir tu WhatsApp con los jugadores inscriptos.");return;}
+ if(!usableNickname(nicknameValue)){toast("Pegá tu nickname.");return;}if(Array.from(nicknameValue).length>80){toast("El nickname supera los 80 caracteres.");return;}if(!playerId){toast("Completá tu ID.");return;}if(!/^\d{10}$/.test(whatsapp)){toast("El WhatsApp debe tener exactamente 10 dígitos.");return;}if(!mpAlias){toast("Completá tu alias de Mercado Pago.");return;}if(!$("share-contact").checked){toast("Aceptá compartir tu WhatsApp con los jugadores inscriptos.");return;}
  try{currentProfile=await repository.saveProfile({nickname:nicknameValue,playerId,whatsapp,mpAlias,shareContact:true});$("profile-status").textContent="Datos guardados en este dispositivo.";toast("¡Perfil listo! Ya podés anotarte.");await refreshHome();go("home");}catch(error){toast(error.message);}
 });
 $("register-room").addEventListener("click",async()=>{
