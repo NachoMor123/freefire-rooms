@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#06111f">
-<meta name="description" content="Salas Argentina · Inscripción a salas privadas de Free Fire SOLO.">
-<title>Salas Argentina · Free Fire SOLO</title>
+<meta name="description" content="Salas Argentina · Inscripción a salas privadas de Free Fire en modo solo.">
+<title>Salas Argentina · Modo Solo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -26,7 +26,7 @@
   <div class="home-shell">
     <div class="hero">
       <div class="hero-copy">
-        <div class="eyebrow"><span class="flag-mark">🇦🇷</span> ARGENTINA <i>✦</i> COMPETITIVO SOLO</div><span class="game-wordmark">FREE FIRE · SOLO MODE</span>
+        <div class="eyebrow"><span class="flag-mark">🇦🇷</span> ARGENTINA <i>✦</i> COMPETITIVO SOLO</div><span class="game-wordmark">MODO SOLO</span>
         <h1>UNA SALA.<br><em>48 JUGADORES.</em></h1>
         <p>Tu partida. Tus kills. Tu lugar en la sala.</p>
         <button class="primary-button" id="open-room" type="button">ENTRAR A LA SALA <span>↗</span></button>
@@ -35,6 +35,7 @@
         <div class="preview-top"><span class="status-light"></span><span id="home-status">SIN SALA ACTIVA</span></div>
         <div class="preview-map"><span>CAMPO DE BATALLA · MAPA</span><strong>BERMUDA</strong></div>
         <div class="preview-info"><span id="home-date">Fecha a confirmar</span><strong id="home-count">0 / 48</strong></div>
+        <div class="local-timer" id="home-timer">SIN SALA ACTIVA</div>
         <button class="preview-link" id="preview-open" type="button">VER SALA Y JUGADORES <span>↗</span></button>
       </article>
     </div>
@@ -53,7 +54,7 @@
     <form id="profile-form" class="surface form">
       <label for="nickname">NICKNAME DE FREE FIRE</label>
       <input id="nickname" type="text" maxlength="160" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pegá tu nickname" required>
-      <p class="help">Se aceptan letras de cualquier idioma, símbolos, espacios normales e invisibles. Se guarda exactamente como lo pegás.</p>
+      <p class="help">Entrá al juego, abrí tu perfil, copiá tu nombre y pegalo acá. Se guarda exactamente como lo copiás.</p>
       <label for="player-id">ID DE JUGADOR</label>
       <input id="player-id" type="text" maxlength="32" inputmode="numeric" autocomplete="off" placeholder="Tu ID de Free Fire" required>
       <button class="primary-button wide" type="submit">GUARDAR DATOS <span>→</span></button>
@@ -70,6 +71,7 @@
       <article class="surface room-data">
         <div class="map-banner"><span>MAPA</span><strong>BERMUDA</strong></div>
         <div class="room-date" id="room-date">Fecha a confirmar</div>
+        <div class="local-timer room-local-timer" id="room-timer">SIN SALA ACTIVA</div>
         <div class="capacity"><strong id="room-count">0</strong><span>/ 48<br>INSCRIPTOS</span></div>
         <div class="credentials" id="room-credentials"><div><small>ID DE SALA</small><strong id="game-room-id">Disponible al inscribirte</strong></div><div><small>CONTRASEÑA</small><strong id="game-room-password">••••••••</strong></div></div>
         <button class="primary-button wide" id="register-room" type="button">INSCRIBIRME <span>→</span></button>
@@ -122,23 +124,19 @@
         <h2 id="admin-room-title">CREAR SALA</h2>
         <form id="room-form">
           <label for="start-at">FECHA Y HORA</label><input id="start-at" type="datetime-local" required>
-          <label for="game-room-id">ID DE SALA</label><input id="game-room-id" type="text" maxlength="40" required>
-          <label for="game-room-password">CONTRASEÑA</label><input id="game-room-password" type="text" maxlength="40" required>
+          <label for="game-room-id">ID DE SALA</label><input id="admin-game-room-id" type="text" maxlength="40" required>
+          <label for="game-room-password">CONTRASEÑA</label><input id="admin-game-room-password" type="text" maxlength="40" required>
           <button class="primary-button wide" id="save-room" type="submit">PUBLICAR SALA <span>→</span></button>
         </form>
         <button class="danger-button wide" id="close-room" type="button" hidden>CERRAR SALA ACTIVA</button>
-        <p class="help">Solo puede haber una sala activa. Al cerrarla, el historial de inscriptos se conserva.</p>
-      </section>
-      <section class="surface form">
-        <h2>HISTORIAL DE SALAS</h2>
-        <div id="admin-history" class="history-list"></div>
+        <p class="help">Solo puede haber una sala activa a la vez.</p>
       </section>
     </div>
   </div>
 </section>
 </main>
 
-<footer class="footer"><span>SALAS ARGENTINA</span><span>FREE FIRE · SOLO</span><span>PRUEBA</span></footer>
+<footer class="footer"><span>SALAS ARGENTINA</span><span>MODO SOLO</span><span>PRUEBA</span></footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script type="module" src="./app.js"></script>
 </body>
