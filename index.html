@@ -14,7 +14,7 @@
 <body>
 <div class="glow"></div>
 <header class="topbar">
-  <a class="brand" href="#" data-home><span class="brand-symbol">🇦🇷</span><span>SALAS <b>ARGENTINA</b><small class="brand-mode">MODO SOLO</small></span></a>
+  <a class="brand" href="#" data-home><span>SALAS <b>ARGENTINA</b><small class="brand-mode">MODO SOLO</small></span></a>
   <nav class="top-actions">
     <button class="link-button" type="button" data-view="profile">MIS DATOS</button>
     <button class="admin-button" type="button" data-view="login">ADMIN</button>
@@ -24,24 +24,34 @@
 <main>
 <section class="view active" id="view-home">
   <div class="home-shell">
+    <section class="welcome-panel">
+      <div class="welcome-copy">
+        <p class="welcome-kicker">SALAS ARGENTINA · MODO SOLO</p>
+        <h1 id="welcome-title">BUENAS NOCHES</h1>
+        <div class="welcome-meta">
+          <span id="today-date">HOY, 15 DE DICIEMBRE</span>
+          <span class="app-state"><span class="live-dot"></span> APLICACIÓN ACTIVA</span>
+        </div>
+      </div>
+    </section>
     <div class="hero">
       <div class="hero-copy">
-        <div class="eyebrow"><span class="flag-mark">🇦🇷</span> ARGENTINA <i>✦</i> COMPETITIVO SOLO</div><span class="game-wordmark">MODO SOLO</span>
-        <h1>UNA SALA.<br><em>48 JUGADORES.</em></h1>
-        <p>Tu partida. Tus kills. Tu lugar en la sala.</p>
-        <button class="primary-button" id="open-room" type="button">ENTRAR A LA SALA <span>↗</span></button>
+        <div class="eyebrow">COMPETITIVO · MODO SOLO</div>
+        <h2>UNA SALA.<br><em>48 JUGADORES.</em></h2>
+        <p>Tu partida. Tu lugar en la sala.</p>
+        <button class="primary-button" id="open-room" type="button">ENTRAR A LA SALA</button>
       </div>
       <article class="room-preview">
         <div class="preview-top"><span class="status-light"></span><span id="home-status">SIN SALA ACTIVA</span></div>
-        <div class="preview-map"><span>CAMPO DE BATALLA · MAPA</span><strong>BERMUDA</strong></div>
+        <div class="preview-map"><span>MAPA DE JUEGO</span><strong>BERMUDA</strong></div>
         <div class="preview-info"><span id="home-date">Fecha a confirmar</span><strong id="home-count">0 / 48</strong></div>
         <div class="local-timer" id="home-timer">SIN SALA ACTIVA</div>
-        <button class="preview-link" id="preview-open" type="button">VER SALA Y JUGADORES <span>↗</span></button>
+        <button class="preview-link" id="preview-open" type="button">VER SALA Y JUGADORES</button>
       </article>
     </div>
     <div class="home-actions">
-      <button class="action-card" type="button" data-view="profile"><span class="action-icon">◉</span><span><strong>Completar mis datos</strong><small>Nickname e ID de Free Fire</small></span><b>→</b></button>
-      <button class="action-card" type="button" data-view="claim"><span class="action-icon">↗</span><span><strong>Reclamar mis kills</strong><small>Contactanos por WhatsApp</small></span><b>→</b></button>
+      <button class="action-card" type="button" data-view="profile"><span class="action-copy"><strong>Completar mis datos</strong><small>Nickname e ID de Free Fire</small></span><span class="action-open">ABRIR</span></button>
+      <button class="action-card" type="button" data-view="claim"><span class="action-copy"><strong>Reclamar mis kills</strong><small>Contactanos por WhatsApp</small></span><span class="action-open">ABRIR</span></button>
     </div>
   </div>
 </section>
