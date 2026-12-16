@@ -19,7 +19,7 @@ async function refreshHome(){
 function renderRoster(players){
  $("roster-count").textContent=players.length+" / 48";
  $("room-count").textContent=String(players.length);
- $("room-roster").innerHTML=players.length?players.map((p,i)=>'<div class="roster-row"><span class="roster-num">'+String(i+1).padStart(2,"0")+'</span><span class="roster-name">'+nickname(p.nickname)+'<small>ID '+esc(p.playerId)+'</small></span><span class="roster-badge">INSCRIPTO</span></div>').join(""):'<p class="empty">Todavía no hay jugadores inscriptos.</p>';
+ $("room-roster").innerHTML=players.length?players.map((p,i)=>'<div class="roster-row"><span class="roster-avatar" aria-hidden="true">'+esc(Array.from(String(p.nickname))[0]||"•")+'</span><span class="roster-name">'+nickname(p.nickname)+'<small>ID '+esc(p.playerId)+'</small></span><span class="roster-badge">EN SALA</span></div>').join(""):'<p class="empty">Todavía no hay jugadores inscriptos.</p>';
 }
 async function refreshRoom(){
  activeRoom=await repository.getActiveRoom();
