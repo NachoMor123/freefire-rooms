@@ -3,18 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#06111f">
-<meta name="description" content="Salas Argentina · Inscripción a salas privadas de Free Fire en modo solo.">
+<meta name="theme-color" content="#071629">
+<meta name="description" content="Salas Argentina · Salas privadas de Free Fire en modo solo.">
 <title>Salas Argentina · Modo Solo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=Manrope:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-<div class="glow"></div>
 <header class="topbar">
-  <a class="brand" href="#" data-home><span class="brand-flag" aria-hidden="true">🇦🇷</span><span>SALAS <b>ARGENTINA</b><small class="brand-mode">MODO SOLO</small></span></a>
+  <a class="brand" href="#" data-home>
+    <span class="brand-flag" aria-hidden="true">🇦🇷</span>
+    <span class="brand-name"><strong>SALAS <b>ARGENTINA</b></strong><small>MODO SOLO</small></span>
+  </a>
   <nav class="top-actions">
     <button class="link-button" type="button" data-view="profile">MIS DATOS</button>
     <button class="admin-button" type="button" data-view="login">ADMIN</button>
@@ -26,37 +28,55 @@
   <div class="home-shell">
     <section class="welcome-panel">
       <div class="welcome-copy">
-        <p class="welcome-kicker">SALAS ARGENTINA · MODO SOLO</p>
-        <h1 id="welcome-title">BUENAS NOCHES</h1>
+        <p class="welcome-kicker">🇦🇷 SALAS ARGENTINA</p>
+        <h1 id="welcome-title">BUENAS TARDES</h1>
         <div class="welcome-meta">
-          <span id="today-date">HOY, 15 DE DICIEMBRE</span>
-          <span class="app-state"><span class="live-dot"></span> APLICACIÓN ACTIVA</span><span class="demo-pill">MODO DE PRUEBA · SIN COBROS</span>
+          <span id="today-date">HOY, 16 DE DICIEMBRE</span>
+          <span class="app-state"><span class="live-dot"></span> EN LÍNEA</span>
         </div>
       </div>
     </section>
+
     <div class="hero">
       <div class="hero-copy">
-        <div class="eyebrow">COMPETITIVO · MODO SOLO</div>
-        <h2>UNA SALA.<br><em>48 JUGADORES.</em></h2>
-        <p>Entrá, anotate y jugá por tus kills.</p>
-        <div class="reward-banner"><span>PREMIO POR KILL VALIDADA</span><strong>$1.000 <small>POR KILL</small></strong></div>
-        <button class="primary-button" id="open-room" type="button">VER SALA Y ANOTARME <span>↗</span></button>
+        <div class="eyebrow">FREE FIRE <span>·</span> MODO SOLO</div>
+        <h2>ENTRÁ A<br><em>BERMUDA.</em></h2>
+        <p>Una sala. 48 jugadores. Tu partida empieza acá.</p>
+        <div class="reward-banner">
+          <span>POR CADA KILL VALIDADA</span>
+          <strong>$1.000 <small>ARS</small></strong>
+        </div>
+        <button class="primary-button" id="open-room" type="button">VER SALA Y JUGADORES <span>↗</span></button>
       </div>
+
       <article class="room-preview">
         <div class="preview-top"><span class="status-light"></span><span id="home-status">SIN SALA ACTIVA</span></div>
-        <div class="preview-map bermuda-art"><span>MAPA DE JUEGO</span><strong>BERMUDA</strong><small>48 LUGARES · MODO SOLO</small></div>
+        <div class="preview-map bermuda-art">
+          <img src="https://freefiremobile-a.akamaihd.net/common/web_event/official2.ff.garena.all/img/20228/8e11c279c2f28eb528a2ea45cee4beee.jpg" alt="Mapa de Bermuda de Free Fire" loading="lazy" decoding="async">
+          <div class="map-image-shade"></div>
+          <span>MAPA DE JUEGO</span>
+          <strong>BERMUDA</strong>
+          <small>48 LUGARES · MODO SOLO</small>
+        </div>
         <div class="preview-info"><span id="home-date">Fecha a confirmar</span><strong id="home-count">0 / 48</strong></div>
         <div class="local-timer" id="home-timer">SIN SALA ACTIVA</div>
-        <button class="preview-link" id="preview-open" type="button">VER SALA Y JUGADORES</button>
+        <button class="preview-link" id="preview-open" type="button">VER SALA Y JUGADORES <span>↗</span></button>
       </article>
     </div>
+
     <div class="home-actions">
-      <button class="action-card" type="button" data-view="profile"><span class="action-copy"><strong>Mis datos de jugador</strong><small>Nickname, ID, WhatsApp y alias</small></span><span class="action-open">EDITAR ↗</span></button>
-      <div class="action-card info-action"><span class="action-copy"><strong>Premios después de jugar</strong><small>Las kills se verifican manualmente. Los premios se abonan entre 30 y 60 minutos después de finalizar cada sala.</small></span></div>
+      <button class="action-card profile-action" type="button" data-view="profile">
+        <span class="action-copy"><strong>MIS DATOS</strong><small>Nickname · ID · WhatsApp · Alias</small></span>
+        <span class="action-open">EDITAR ↗</span>
+      </button>
+      <div class="action-card payout-action">
+        <span class="action-copy"><strong>TUS KILLS, TU PREMIO</strong><small>Las kills se verifican al terminar la sala. Los premios se abonan entre 30 y 60 minutos después.</small></span>
+      </div>
     </div>
+
     <section class="trust-note">
-      <strong>JUGÁ TRANQUILO</strong>
-      <p>Si una sala se cancela por no alcanzar el mínimo de jugadores anunciado, se devolverá el importe abonado para esa sala.</p>
+      <strong>TRANSPARENCIA EN CADA SALA</strong>
+      <p>Si una sala se cancela por no alcanzar el mínimo de jugadores anunciado, se devuelve el importe abonado para esa sala.</p>
     </section>
   </div>
 </section>
@@ -64,22 +84,26 @@
 <section class="view" id="view-profile">
   <div class="page-shell narrow">
     <button class="back-button" type="button" data-home>← INICIO</button>
-    <h1 class="page-title">MIS <em>DATOS</em></h1>
-    <p class="page-intro">Guardalos una sola vez. Los usamos para tus próximas inscripciones.</p>
+    <h1 class="page-title">TUS <em>DATOS</em></h1>
+    <p class="page-intro">Completá todo una vez y ya estás listo para anotarte.</p>
     <form id="profile-form" class="surface form">
       <label for="nickname">NICKNAME DE FREE FIRE</label>
       <input id="nickname" type="text" maxlength="160" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pegá tu nickname" required>
-      <p class="help">Entrá al juego, abrí tu perfil, copiá tu nombre y pegalo acá. Se guarda exactamente como lo copiás.</p>
+      <p class="help">Entrá al juego, abrí tu perfil, copiá tu nombre y pegalo acá.</p>
+
       <label for="player-id">ID DE JUGADOR</label>
       <input id="player-id" type="text" maxlength="32" inputmode="numeric" autocomplete="off" placeholder="Tu ID de Free Fire" required>
+
       <label for="whatsapp-number">WHATSAPP</label>
       <input id="whatsapp-number" type="tel" inputmode="numeric" maxlength="10" minlength="10" pattern="[0-9]{10}" autocomplete="tel-national" placeholder="2611234567" required>
-      <p class="help">Ingresá los 10 dígitos juntos, sin espacios, guiones ni prefijos. El número se configura automáticamente para WhatsApp en Argentina.</p>
+      <p class="help">Solo los 10 dígitos juntos, sin espacios, guiones ni prefijos.</p>
+
       <label for="mp-alias">ALIAS DE MERCADO PAGO</label>
       <input id="mp-alias" type="text" maxlength="80" autocapitalize="off" autocomplete="off" placeholder="tu.alias.mp" required>
-      <label class="consent-row"><input id="share-contact" type="checkbox" required><span>Acepto que mi nickname, ID y WhatsApp sean visibles públicamente en la lista de esta sala. Mi alias queda privado y solo lo ve administración.</span></label>
-      <button class="primary-button wide" type="submit">GUARDAR MIS DATOS <span>→</span></button>
-      <p class="form-status" id="profile-status">Versión de prueba: los datos quedan guardados en este navegador.</p>
+
+      <label class="consent-row"><input id="share-contact" type="checkbox" required><span>Acepto mostrar mi nickname, ID y WhatsApp a los demás inscriptos. Mi alias solo lo ve administración.</span></label>
+      <button class="primary-button wide" type="submit" id="save-profile">GUARDAR MIS DATOS <span>→</span></button>
+      <p class="form-status" id="profile-status" aria-live="polite"></p>
     </form>
   </div>
 </section>
@@ -87,70 +111,86 @@
 <section class="view" id="view-room">
   <div class="page-shell">
     <button class="back-button" type="button" data-home>← INICIO</button>
-    <div class="page-title-row"><div><h1 class="page-title">SALA <em>ACTIVA</em></h1><p class="page-intro" id="room-subtitle">Consultá los datos y los jugadores inscriptos.</p></div><span class="room-state" id="room-state">ACTIVA</span></div>
+    <div class="page-title-row">
+      <div><h1 class="page-title">SALA <em>ACTIVA</em></h1><p class="page-intro" id="room-subtitle">Todos los jugadores, en un mismo lugar.</p></div>
+      <span class="room-state" id="room-state">ACTIVA</span>
+    </div>
     <div class="room-layout">
       <article class="surface room-data">
-        <div class="map-banner"><span>MAPA</span><strong>BERMUDA</strong></div>
+        <div class="map-banner">
+          <img src="https://freefiremobile-a.akamaihd.net/common/web_event/official2.ff.garena.all/img/20228/8e11c279c2f28eb528a2ea45cee4beee.jpg" alt="Mapa de Bermuda de Free Fire" loading="lazy" decoding="async">
+          <div class="map-banner-shade"></div>
+          <div class="map-banner-copy"><span>FREE FIRE · MAPA</span><strong>BERMUDA</strong></div>
+        </div>
         <div class="room-date" id="room-date">Fecha a confirmar</div>
         <div class="local-timer room-local-timer" id="room-timer">SIN SALA ACTIVA</div>
         <div class="capacity"><strong id="room-count">0</strong><span>/ 48<br>INSCRIPTOS</span></div>
-        <div class="credentials" id="room-credentials"><div><small>ID DE SALA</small><strong id="game-room-id">Disponible al inscribirte</strong></div><div><small>CONTRASEÑA</small><strong id="game-room-password">••••••••</strong></div></div>
+        <div class="credentials" id="room-credentials">
+          <div><small>ID DE SALA</small><strong id="game-room-id">Disponible al inscribirte</strong></div>
+          <div><small>CONTRASEÑA</small><strong id="game-room-password">••••••••</strong></div>
+        </div>
         <button class="primary-button wide" id="register-room" type="button">INSCRIBIRME <span>→</span></button>
-        <p class="help">Versión de prueba: no se realizan cobros. La inscripción queda registrada en este dispositivo.</p>
-      <div class="room-rules"><strong>PREMIOS</strong><p>$1.000 por kill validada. El pago es manual y se realiza entre 30 y 60 minutos después de finalizar la sala.</p><p>Si la sala se cancela por no alcanzar el mínimo de jugadores anunciado, se devuelve la inscripción de esa sala.</p></div>
+        <div class="room-rules">
+          <strong>$1.000 POR KILL</strong>
+          <p>Las kills se verifican al terminar. El pago se realiza entre 30 y 60 minutos después de la sala.</p>
+          <p>Si se cancela por no alcanzar el mínimo anunciado, se devuelve la inscripción de esa sala.</p>
+        </div>
       </article>
+
       <section class="surface roster">
         <div class="roster-title"><h2>JUGADORES EN SALA</h2><span id="roster-count">0 / 48</span></div>
         <div id="room-roster" class="roster-list"><p class="empty">Todavía no hay jugadores inscriptos.</p></div>
-        <p class="help">Nickname, ID y WhatsApp son visibles para los jugadores de esta sala. El alias de cobro es privado. En esta demo, los datos solo se guardan en este navegador y todavía no se sincronizan entre celulares.</p>
+        <button class="load-more" id="load-more-room" type="button" hidden>CARGAR MÁS <span>↓</span></button>
       </section>
     </div>
   </div>
 </section>
-
-
 
 <section class="view" id="view-login">
   <div class="page-shell narrow">
     <button class="back-button" type="button" data-home>← INICIO</button>
     <h1 class="page-title">ADMIN <em>ACCESO</em></h1>
     <form id="login-form" class="surface form">
-      <label for="admin-pin">CLAVE DE PRUEBA</label>
+      <label for="admin-pin">CLAVE DE ADMINISTRACIÓN</label>
       <input id="admin-pin" type="password" autocomplete="current-password" placeholder="Clave" required>
-      <p class="form-error" id="login-error"></p>
+      <p class="form-error" id="login-error" aria-live="polite"></p>
       <button class="primary-button wide" type="submit">ENTRAR <span>→</span></button>
-      <p class="help">Acceso local de demostración. No es autenticación segura para producción.</p>
     </form>
   </div>
 </section>
 
 <section class="view" id="view-admin">
   <div class="page-shell">
-    <p class="demo-warning">MODO DE PRUEBA: los perfiles e inscripciones se guardan únicamente en este navegador. Todavía no hay sincronización entre celulares ni cobros conectados.</p>
-    <div class="admin-title-row"><div><button class="back-button" type="button" data-home>← INICIO</button><h1 class="page-title">ADMIN <em>PANEL</em></h1></div></div>
+    <div class="admin-title-row">
+      <div><button class="back-button" type="button" data-home>← INICIO</button><h1 class="page-title">ADMIN <em>PANEL</em></h1></div>
+    </div>
     <div class="admin-layout">
-      <section class="surface form">
+      <section class="surface form admin-room-form">
         <h2 id="admin-room-title">CREAR SALA</h2>
         <form id="room-form">
-          <label for="start-at">FECHA Y HORA</label><input id="start-at" type="datetime-local" required>
-          <label for="admin-game-room-id">ID DE SALA</label><input id="admin-game-room-id" type="text" maxlength="40" required>
-          <label for="admin-game-room-password">CONTRASEÑA</label><input id="admin-game-room-password" type="text" maxlength="40" required>
+          <label for="start-at">FECHA Y HORA</label>
+          <input id="start-at" type="datetime-local" required>
+          <label for="admin-game-room-id">ID DE SALA</label>
+          <input id="admin-game-room-id" type="text" maxlength="40" required>
+          <label for="admin-game-room-password">CONTRASEÑA</label>
+          <input id="admin-game-room-password" type="text" maxlength="40" required>
           <button class="primary-button wide" id="save-room" type="submit">PUBLICAR SALA <span>→</span></button>
         </form>
         <button class="danger-button wide" id="close-room" type="button" hidden>CERRAR SALA ACTIVA</button>
-        <p class="help">Solo puede haber una sala activa a la vez.</p>
+        <p class="help">Una sola sala activa a la vez.</p>
       </section>
+
       <section class="surface admin-players">
-        <div class="admin-players-head"><div><h2>JUGADORES INSCRIPTOS</h2><p>Datos para revisar resultados y realizar los pagos manualmente.</p></div><span id="admin-player-count">0 / 48</span></div>
+        <div class="admin-players-head"><div><h2>JUGADORES INSCRIPTOS</h2><p>Datos y alias para gestionar los premios.</p></div><span id="admin-player-count">0 / 48</span></div>
         <div id="admin-roster" class="admin-roster"><p class="empty">Todavía no hay jugadores en la sala activa.</p></div>
-        <p class="help">El alias de Mercado Pago solo aparece en este panel. No se procesan pagos ni transferencias desde la aplicación.</p>
+        <button class="load-more" id="load-more-admin" type="button" hidden>CARGAR MÁS <span>↓</span></button>
       </section>
     </div>
   </div>
 </section>
 </main>
 
-<footer class="footer"><span>SALAS ARGENTINA</span><span>MODO SOLO</span><span>VERSIÓN DE PRUEBA</span></footer>
+<footer class="footer"><span>🇦🇷 SALAS ARGENTINA</span><span>MODO SOLO</span></footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script type="module" src="./app.js"></script>
 </body>
