@@ -263,6 +263,7 @@ $("profile-form").addEventListener("submit",async event=>{
   button.disabled=true;
   try{
     currentProfile=await repository.saveProfile(validation.value);
+    rosterCache.clear();
     $("profile-status").textContent="Datos guardados.";
     toast("¡Datos guardados! Ya podés anotarte.");
     await refreshHome();
