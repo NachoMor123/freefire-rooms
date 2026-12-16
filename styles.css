@@ -2,3 +2,36 @@
 @media(max-width:760px){.topbar{padding:0 18px}.home-shell,.page-shell{padding-left:18px;padding-right:18px}.hero{grid-template-columns:1fr;gap:30px;padding:48px 0}.hero h1{font-size:clamp(70px,15vw,95px)}.room-preview{max-width:540px}.room-layout,.admin-layout{grid-template-columns:1fr}.roster-list{max-height:360px}.footer{padding:18px}.page-title-row{flex-direction:column}.page-title-row .room-state{margin-top:0}}
 @media(max-width:480px){.topbar{height:64px;padding:0 13px}.brand{font-size:10px;gap:8px}.brand-symbol{width:31px;height:31px}.top-actions{gap:12px}.link-button,.admin-button{font-size:8px}.admin-button{padding:8px}.home-shell,.page-shell{padding-left:14px;padding-right:14px}.hero{padding:42px 0}.hero h1{font-size:70px}.preview-map{height:145px;font-size:52px}.home-actions{grid-template-columns:1fr;padding-bottom:42px}.surface{padding:17px}.page-title{font-size:61px}.roster-title h2{font-size:23px}.footer{padding:16px 14px;font-size:7px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+/* Dirección visual: lobby de videojuego, mapa Bermuda y modo SOLO */
+:root{--bg:#050b14;--panel:#0b1422;--panel2:#101f32;--line:#1d3650;--text:#f4f8ff;--muted:#9aabc0;--accent:#14b8ff;--accent2:#80dcff}
+body{background:#050b14 url("./bermuda-bg.svg") center 115px/cover fixed no-repeat;color:#f4f8ff}
+body:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,#03091465 0%,#030914bb 48%,#030914f5 100%)}
+.glow{background:#08a9ff18;right:-150px;top:20px}
+.topbar{max-width:1320px;height:82px;border-bottom:1px solid #58bfff35;background:#050b14b8;backdrop-filter:blur(14px)}
+.brand{font-size:13px;letter-spacing:.13em}.brand-symbol{width:40px;height:29px;background:transparent;transform:none;font-size:25px}.brand>span:last-child{display:grid;gap:2px}.brand-mode{font-size:8px;color:#70cfff;letter-spacing:.23em}
+.top-actions{gap:12px}.link-button,.admin-button{font-size:9px;letter-spacing:.13em}.link-button{padding:12px;color:#d4e5f4}.admin-button{border-color:#2a5779;background:#07182a;color:#75d5ff}
+.home-shell{max-width:1200px}.hero{min-height:570px;grid-template-columns:1fr .9fr;gap:55px;padding:75px 0 52px}
+.eyebrow{display:flex;align-items:center;gap:8px;color:#a8c4dc}.eyebrow .flag-mark{font-size:20px}.eyebrow i{font-style:normal;color:#19bfff}
+.hero h1,.page-title{font-family:"Barlow Condensed",Impact,sans-serif;font-weight:900;letter-spacing:.015em;text-shadow:0 6px 32px #000b}
+.hero h1{font-size:clamp(70px,8.2vw,112px);line-height:.82;margin:22px 0 20px}.hero h1 em,.page-title em{color:#36c4ff;text-shadow:0 0 30px #00aaff44}
+.hero-copy p,.page-intro{font-size:13px;color:#c1d0df}
+.primary-button{background:linear-gradient(110deg,#078de0,#16c6ff);color:#00111e;border-radius:4px;box-shadow:0 7px 26px #009de533;border:1px solid #7cdeff;font-size:10px}
+.primary-button:hover{background:linear-gradient(110deg,#21aaff,#8ce5ff)}
+.room-preview{position:relative;overflow:hidden;min-height:350px;padding:24px;border:1px solid #2b6c98;border-radius:8px;background:linear-gradient(155deg,#07192cdd,#030a15f0);box-shadow:0 24px 70px #0009,0 0 35px #008cff16}
+.room-preview:before{content:"";position:absolute;inset:0;background:url("./bermuda-bg.svg") center/cover;opacity:.22;z-index:0}
+.room-preview>*{position:relative}.preview-top{color:#c1d9ec}.status-light{background:#42e4aa;box-shadow:0 0 12px #42e4aa}
+.preview-map{height:195px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;background:linear-gradient(90deg,#061323aa,#06132300),url("./bermuda-bg.svg") center/cover;border-bottom:1px solid #2d6287}
+.preview-map span{font-family:Manrope,sans-serif;font-size:9px;color:#8caac4;letter-spacing:.2em}.preview-map strong{font-family:"Barlow Condensed",sans-serif;font-size:68px;line-height:1;color:#f1f8ff;text-shadow:0 3px 20px #000}
+.preview-info{color:#c0d1e2}.preview-info strong{color:#49cbff}.preview-link{color:#e8f5ff;border-color:#2a4a65}
+.home-actions{gap:14px;padding-bottom:65px}.action-card{border-color:#23415d;background:#071321e8;backdrop-filter:blur(10px);padding:19px}.action-card:hover{border-color:#23baff;background:#0b1e31}.action-icon{background:#0a3651;color:#4acbff}.action-card strong{font-size:12px}.action-card small{color:#a2b5c8}.action-card>b{color:#4acbff}
+.footer{max-width:1320px;border-color:#203a53;color:#7891a8;background:#050b14aa}
+.surface{border-color:#244561;background:linear-gradient(145deg,#0a1929f2,#07111ef5);box-shadow:0 18px 50px #0006}
+.back-button{color:#a8c5dd}.back-button:hover{color:#55ceff}
+.form label{color:#b9d5e9}.form input,.form textarea{background:#050d18;border-color:#294b68;color:#f2f8ff}.form input:focus,.form textarea:focus{border-color:#27baff}
+.help,.form-status{color:#9bb0c4}.room-state{border-color:#2a789d;color:#4bd0ff}
+.map-banner{background:linear-gradient(90deg,#061426bb,#06142633),url("./bermuda-bg.svg") center/cover}.map-banner strong{color:#eaf7ff;text-shadow:0 4px 20px #000}
+.capacity strong,.roster-title span{color:#43caff}.roster-row{background:#06101c;border-color:#1b344b}.roster-badge{color:#52d0ff}
+.action-card:focus-visible,.primary-button:focus-visible{outline-color:#55d3ff}
+@media(max-width:760px){body{background-position:center 70px;background-size:auto 100vh}.hero{min-height:0;padding:53px 0 32px;grid-template-columns:1fr;gap:28px}.hero h1{font-size:clamp(68px,16vw,94px)}.room-preview{min-height:300px}.preview-map{height:160px}.home-actions{padding-bottom:45px}}
+@media(max-width:480px){.topbar{height:68px}.brand{font-size:11px}.brand-symbol{font-size:22px}.top-actions{gap:8px}.link-button,.admin-button{font-size:8px}.hero{padding-top:42px}.hero h1{font-size:69px}.preview-map strong{font-size:58px}.surface{background:#081421f5}}

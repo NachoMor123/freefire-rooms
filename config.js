@@ -4,5 +4,5 @@ export const APP_CONFIG = Object.freeze({
   apiBaseUrl: "",
   demoAdminPin: "2030",
   maxPlayersPerRoom: 48,
-  whatsappNumber: ""
+  whatsappNumber: "5492617529885"
 });
