@@ -20,6 +20,13 @@ function startLocalTimer(){
  renderRoomTimers();
  timerInterval=setInterval(renderRoomTimers,1000);
 }
+function updateWelcome(){
+ const now=new Date(),hour=now.getHours();
+ const greeting=hour>=6&&hour<12?"BUENOS DÍAS":hour>=12&&hour<20?"BUENAS TARDES":"BUENAS NOCHES";
+ const title=$("welcome-title"),date=$("today-date");
+ if(title)title.textContent=greeting;
+ if(date)date.textContent="HOY, "+new Intl.DateTimeFormat("es-AR",{day:"numeric",month:"long"}).format(now).toLocaleUpperCase("es-AR");
+}
 function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),2500);}
 function go(view){document.querySelectorAll(".view").forEach(el=>el.classList.remove("active"));$("view-"+view)?.classList.add("active");window.scrollTo({top:0,behavior:"smooth"});if(view==="room")refreshRoom();if(view==="claim")refreshClaim();if(view==="admin")refreshAdmin();}
 function esc(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -117,6 +124,8 @@ async function boot(){
  currentProfile=await repository.getProfile();
  if(currentProfile){$("nickname").value=currentProfile.nickname;$("player-id").value=currentProfile.playerId;$("profile-status").textContent="Ya tenés datos guardados. Podés modificarlos cuando quieras.";}
  await refreshHome();
+ updateWelcome();
+ setInterval(updateWelcome,60000);
  startLocalTimer();
 }
 boot().catch(error=>{console.error(error);toast("No se pudieron cargar los datos.");});
