@@ -6,7 +6,7 @@ const PAGE_SIZE=10;
 const ROSTER_CACHE_TTL=8000;
 const rosterCache=new Map();
 const formatDate=value=>value?new Intl.DateTimeFormat("es-AR",{weekday:"short",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}).format(new Date(value)):"Fecha a confirmar";
-let activeRoom=null,currentProfile=null,toastTimer=null,timerInterval=null,roomSavePending=false;
+let activeRoom=null,currentProfile=null,toastTimer=null,timerInterval=null,roomSavePending=false,lastObservedPhase="none";
 let roomRosterState={roomId:null,items:[],total:0,nextCursor:null,loading:false};
 let adminRosterState={roomId:null,items:[],total:0,nextCursor:null,loading:false};
 
@@ -69,8 +69,17 @@ function renderRoomTimers(){
 }
 function startLocalTimer(){
   if(timerInterval)clearInterval(timerInterval);
+  lastObservedPhase=roomPhase(activeRoom);
   renderRoomTimers();
-  timerInterval=setInterval(renderRoomTimers,1000);
+  timerInterval=setInterval(()=>{
+    renderRoomTimers();
+    const phase=roomPhase(activeRoom);
+    if(phase!==lastObservedPhase){
+      lastObservedPhase=phase;
+      if(document.getElementById("view-room")?.classList.contains("active"))refreshRoom().catch(error=>{console.error(error);toast("No se pudo actualizar el estado de la sala.");});
+      if(document.getElementById("view-admin")?.classList.contains("active"))refreshAdmin().catch(error=>{console.error(error);toast("No se pudo actualizar administración.");});
+    }
+  },1000);
 }
 function updateWelcome(){
   const now=new Date(),hour=now.getHours();
