@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="Paisaje tropical de isla, mar turquesa y playa">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#56c8d5"/><stop offset=".55" stop-color="#a7e0d0"/><stop offset="1" stop-color="#e9d49a"/></linearGradient>
+ <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#32c5c4"/><stop offset=".45" stop-color="#138c9b"/><stop offset="1" stop-color="#07516b"/></linearGradient>
+ <linearGradient id="island" x2=".15" y2="1"><stop stop-color="#6ebc7e"/><stop offset=".6" stop-color="#26735f"/><stop offset="1" stop-color="#164b4b"/></linearGradient>
+ <linearGradient id="sand" x2="0" y2="1"><stop stop-color="#f3dfad"/><stop offset="1" stop-color="#d3ae78"/></linearGradient>
+ <radialGradient id="sun"><stop stop-color="#fff5c6" stop-opacity=".95"/><stop offset="1" stop-color="#fff5c6" stop-opacity="0"/></radialGradient>
+ </defs>
+ <rect width="1600" height="900" fill="url(#sky)"/>
+ <circle cx="1260" cy="170" r="250" fill="url(#sun)"/>
+ <circle cx="1260" cy="170" r="66" fill="#fff0ba" opacity=".5"/>
+ <g fill="#fff" opacity=".32"><path d="M90 190q70-82 150-20 80-86 160 12 70-18 122 40H90z"/><path d="M870 130q78-65 150-5 62-78 135-10 84-22 132 42H870z"/></g>
+ <rect y="380" width="1600" height="520" fill="url(#sea)"/>
+ <path d="M0 465q180-80 330 0t300-10 320 0 330-4 320 2v125H0z" fill="#a5e9d5" opacity=".24"/>
+ <path d="M0 560q170-115 330-40 115 52 240-18 145-80 275-4 130 80 270 8 120-60 250 4 120 58 235-5v395H0z" fill="#0d6670" opacity=".48"/>
+ <path d="M210 540q130-130 275-83 100-125 230-38 110-75 225 2 130-110 255-18 105-52 205 47 85 74 200 25v425H210z" fill="url(#island)"/>
+ <path d="M0 780q180-65 340-4 140 56 285-4 160-68 330-1 150 60 300 0 180-65 345 12v117H0z" fill="#164e4d"/>
+ <path d="M0 695q145-78 260-5 90 55 175 14 100-48 206 6 88 45 165 9 105-50 205 3 105 56 204 4 115-65 225 3 90 52 160 30v141H0z" fill="#277a63"/>
+ <path d="M0 840q190-78 370-16 140 50 280-8 155-63 320 0 165 63 315 0 170-70 315 3v81H0z" fill="url(#sand)"/>
+ <path d="M0 875q180-50 360-2 150 38 295-8 190-62 350-5 170 61 335 3 135-47 260-5v42H0z" fill="#f1dca9" opacity=".85"/>
+ <g fill="none" stroke="#d4fff0" stroke-width="8" opacity=".28"><path d="M0 465q170-30 320 2t310-5 320 5 320-2 330 4"/><path d="M0 620q185-35 355 0t340-3 340 1 330 0 235 3"/></g>
+ <g fill="#174f47"><path d="M170 575q-34-94-3-169-2 86 42 140-32-88 25-155-19 77 9 134 13-86 72-105-42 65-25 131 27-72 85-73-59 42-76 106z"/><path d="M1330 535q-20-80 16-150 0 72 34 120-29-78 18-137-17 72 8 123 7-76 61-93-34 57-22 116 23-63 74-64-51 36-68 91z"/></g>
+ <g stroke="#164b46" stroke-width="16" stroke-linecap="round" fill="none"><path d="M230 600q-22-115-52-170"/><path d="M178 431q-46-48-92-31m92 31q-18-60 10-91m-10 91q25-55 78-56m-78 56q-50-17-74 12"/><path d="M1400 560q-5-110 38-165"/><path d="M1438 395q-45-39-88-17m88 17q1-58 38-81m-38 81q39-43 88-28m-88 28q-48-7-69 30"/></g>
+ <path d="M0 700q160-24 285 0t285 0 285 0 285 0 285 0 175 0" fill="none" stroke="#c7f4e5" stroke-width="4" opacity=".25"/>
+</svg>
