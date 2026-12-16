@@ -90,3 +90,181 @@ body:before{background:radial-gradient(ellipse at 8% 10%,#173c7a33,transparent 3
 .map-banner{background:linear-gradient(110deg,#0b1831,#101f3b 58%,#0a1428)!important;border-bottom:1px solid #294777;}
 .roster-row{grid-template-columns:minmax(0,1fr) auto;}
 .roster-avatar{display:none!important;}
+
+/* Salas Argentina · identidad tropical de competencia */
+body{
+ background:linear-gradient(180deg,#061727bd 0%,#061727e8 38%,#061727f5 100%),url('./island-bay.svg') center top/cover fixed!important;
+ color:#f4fbff;
+}
+body:before{display:none!important}
+.topbar{background:#061522d9;border-color:#2b6673;box-shadow:0 8px 30px #00131d66}
+.brand{gap:10px;color:#effcff}
+.brand-flag{font-size:23px;filter:drop-shadow(0 2px 8px #0007)}
+.brand b{color:#60d5d2}
+.brand-mode{color:#a7d8d5}
+.link-button{color:#c2e3e4}
+.admin-button{border-color:#3c8b91;background:#0b3140;color:#a6f0e4}
+.welcome-panel{
+ border-color:#286b78;
+ background:linear-gradient(112deg,#0a2737f2 0%,#0d3948ed 54%,#14515ae0 100%);
+ box-shadow:0 18px 45px #00131c88,inset 4px 0 0 #43c9b5;
+}
+.welcome-panel:after{background:linear-gradient(90deg,transparent,#54ddbd23)}
+.welcome-kicker{color:#72e0cf}
+.welcome-copy h1{color:#f4ffff}
+.welcome-meta{color:#bbd8d9}
+.app-state{color:#a7f0c9}
+.live-dot,.status-light{background:#4ee1a2;box-shadow:0 0 0 4px #4ee1a01a,0 0 16px #4ee1a0aa}
+.hero{gap:17px}
+.eyebrow{color:#9ad6d6}
+.hero h2{color:#f4ffff}
+.hero h2 em{color:#60d6cb;text-shadow:0 0 24px #38c6ae44}
+.hero-copy p{color:#bfdada}
+.reward-banner{
+ display:flex;align-items:center;justify-content:space-between;gap:10px;
+ margin:0 0 17px;padding:12px 16px;border:1px solid #3a937e;border-radius:13px;
+ background:linear-gradient(105deg,#0c3a39,#0b2b36 65%,#153b43);
+ box-shadow:inset 3px 0 0 #46d69b,0 10px 25px #001b1b55;
+}
+.reward-banner>span{font-size:9px;font-weight:900;letter-spacing:.12em;color:#b3dcd1}
+.reward-banner>strong{font-size:24px;font-weight:900;letter-spacing:-.04em;color:#7af0b6;white-space:nowrap}
+.reward-banner small{font-size:9px;letter-spacing:.1em}
+.primary-button{
+ border:1px solid #94efe0;border-radius:13px;
+ background:linear-gradient(105deg,#20a9b2,#69dfc9);
+ color:#05242a;box-shadow:0 10px 30px #15a79a38;
+}
+.primary-button:hover{background:linear-gradient(105deg,#39c3c2,#8aefd8)}
+.room-preview{
+ border-color:#2c747e;
+ background:linear-gradient(145deg,#092938,#0b3440 72%,#0c4146);
+ box-shadow:0 16px 38px #00131d88,inset 4px 0 0 #30bca9;
+}
+.room-preview:before{
+ inset:0;z-index:-1;opacity:.58;
+ background:linear-gradient(90deg,#082535df 0%,#08253588 60%,#08253536 100%),url('./island-bay.svg') center/cover;
+}
+.preview-top{color:#d9f4ef}
+.preview-map.bermuda-art{
+ height:170px;position:relative;overflow:hidden;justify-content:flex-end;
+ padding:16px 17px;border:1px solid #b0e9db55;border-radius:14px;
+ background:linear-gradient(180deg,#062b3a2b 0%,#06212fc2 100%),url('./island-bay.svg') center 48%/cover;
+ box-shadow:inset 0 -20px 42px #03212d77;
+}
+.preview-map.bermuda-art span{color:#d6f9ef}
+.preview-map.bermuda-art strong{
+ font-family:'Barlow Condensed',Impact,sans-serif;font-size:clamp(45px,10vw,64px);
+ letter-spacing:.015em;color:#fff;text-shadow:0 4px 17px #00212b;
+}
+.preview-map.bermuda-art small{font-size:9px;font-weight:900;letter-spacing:.15em;color:#b8e7db}
+.preview-info{color:#bdd8d8}
+.preview-info strong{color:#6de0d2}
+.local-timer{border-color:#316b72;color:#83e2d0}
+.preview-link{border-color:#316b72;color:#e4f9f3}
+.home-actions{grid-template-columns:1fr 1fr}
+.action-card{
+ border-color:#286978;
+ background:linear-gradient(145deg,#0a2a3b,#0c3541 72%,#12444a);
+ box-shadow:0 12px 28px #00151e66,inset 4px 0 0 #37bcae;
+}
+.action-card:after{background:linear-gradient(90deg,transparent,#64dfc81b)}
+.action-copy strong{color:#f1fffb}
+.action-copy small{color:#b0d4d2}
+.action-open{color:#75e2cb}
+.info-action{cursor:default}
+.trust-note{
+ position:relative;overflow:hidden;margin:0 0 36px;padding:18px 20px;
+ border:1px solid #347c70;border-radius:15px;
+ background:linear-gradient(100deg,#0b332f,#0a2834 72%,#123a3e);
+ box-shadow:inset 4px 0 0 #55d99c,0 12px 30px #00191b55;
+}
+.trust-note strong{color:#86edb8;font-size:10px;letter-spacing:.16em}
+.trust-note p{margin:7px 0 0;color:#c7e2d8;font-size:11px;line-height:1.65}
+.room-layout{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr)}
+.map-banner{
+ height:165px;padding:14px;border:1px solid #438c86;border-radius:14px;
+ background:linear-gradient(180deg,#062b3a22,#06212fc9),url('./island-bay.svg') center/cover!important;
+ justify-content:flex-end;overflow:hidden;
+}
+.map-banner span{color:#c6f4e6}
+.map-banner strong{font-family:'Barlow Condensed',Impact,sans-serif;font-size:56px;color:white;text-shadow:0 4px 18px #00202a}
+.room-date{color:#c7e2e0}
+.room-rules{
+ margin-top:17px;padding:14px 15px;border:1px solid #347b70;border-radius:12px;
+ background:linear-gradient(100deg,#0b3533,#0d2c39);box-shadow:inset 3px 0 0 #4bd79e;
+}
+.room-rules>strong{color:#86edb8;font-size:10px;letter-spacing:.15em}
+.room-rules p{margin:7px 0 0;color:#c3ded6;font-size:10px;line-height:1.6}
+.surface{
+ border-color:#276878;
+ background:linear-gradient(145deg,#0a2b3b,#0b303d 70%,#0d3940);
+ box-shadow:0 14px 36px #00182088,inset 4px 0 0 #35b9a7;
+}
+.form label{color:#9fe0d3}
+.form input,.form textarea{border-color:#36747a;background:#071e2c;color:#f2fffb;border-radius:10px}
+.form input:focus,.form textarea:focus{border-color:#73dec9;box-shadow:0 0 0 3px #49c9ae20}
+.form input::placeholder,.form textarea::placeholder{color:#789e9e}
+.help,.form-status{color:#a8c9c6}
+.consent-row{display:flex!important;align-items:flex-start;gap:10px;margin:16px 0!important;color:#c6e8df!important;font-size:10px!important;line-height:1.55;letter-spacing:0!important}
+.consent-row input{flex:0 0 18px;width:18px;height:18px;margin:0;accent-color:#37caa5}
+.consent-row span{display:block}
+.roster{min-width:0}
+.roster-title{border-color:#34727a}
+.roster-title h2,.admin-layout h2{font-family:'Barlow Condensed',sans-serif;font-size:26px;color:#f3fffc}
+.roster-title span{color:#77dfd0}
+.roster-row{
+ grid-template-columns:minmax(0,1fr) auto;align-items:center;
+ border-color:#27616c;border-radius:12px;
+ background:linear-gradient(100deg,#0c2939,#0e3942);
+}
+.roster-name strong{color:#f0fffa;font-size:12px}
+.roster-name small{color:#acd0cb;font-size:9px}
+.roster-wa,.copy-alias{
+ display:inline-flex;align-items:center;justify-content:center;
+ border:1px solid #3cae8c;border-radius:9px;padding:9px 11px;
+ background:#0c403b;color:#8bf0bc;text-decoration:none;
+ font-size:9px;font-weight:900;letter-spacing:.08em;white-space:nowrap;
+}
+.roster-wa:hover,.copy-alias:hover{background:#14584b;color:white}
+.roster-no-wa{font-size:8px;color:#a9c2bf}
+.admin-layout{display:grid;grid-template-columns:minmax(0,760px);gap:14px}
+.admin-players{min-width:0}
+.admin-players-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.admin-players-head h2{margin:0}
+.admin-players-head p{margin:5px 0 0;color:#accdc8;font-size:10px;line-height:1.5}
+.admin-players-head>span{color:#7ae2cf;font-size:12px;font-weight:900;white-space:nowrap}
+.admin-roster{display:grid;gap:9px}
+.admin-player{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;
+ padding:13px;border:1px solid #2d6c73;border-radius:12px;
+ background:linear-gradient(110deg,#0b2938,#0c3740);
+}
+.admin-player-main{display:grid;gap:4px;min-width:0}
+.admin-player-main strong{font-size:12px;overflow-wrap:anywhere;color:#f4fffc}
+.admin-player-main span,.admin-player-details{font-size:10px;color:#b5d2ce}
+.admin-player-details{grid-column:1/-1;display:grid;gap:5px}
+.admin-player-details a{color:#76dfc8}
+.admin-player-details b{color:#a6edc8;overflow-wrap:anywhere}
+.copy-alias{grid-column:2;grid-row:1;align-self:center}
+.footer{background:#061a25d9;border-color:#2b6673;color:#94b9b8}
+.room-state{border-color:#3a8e86;color:#85e6d0;background:#0b39385c}
+.capacity strong{color:#71dfd1}
+.back-button{color:#9ddbd1}
+.toast{border-color:#3d8c87;background:#0b323b}
+@media(max-width:760px){
+ .home-shell,.page-shell{padding-left:15px;padding-right:15px}
+ .welcome-panel{margin:20px 0 15px;padding:21px 17px}
+ .hero{padding-bottom:16px}
+ .home-actions{grid-template-columns:1fr}
+ .room-layout{grid-template-columns:1fr}
+ .admin-player{grid-template-columns:minmax(0,1fr)}
+ .copy-alias{grid-column:1;grid-row:auto;width:100%}
+}
+@media(max-width:480px){
+ .brand{font-size:10px}
+ .brand-flag{font-size:20px}
+ .reward-banner{padding:11px 13px}
+ .reward-banner>strong{font-size:22px}
+ .preview-map.bermuda-art{height:150px}
+ .admin-players-head{align-items:flex-start}
+}
