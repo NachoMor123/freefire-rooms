@@ -526,8 +526,8 @@ async function saveAdminRoom(
   const gameRoomPassword = typeof body?.gameRoomPassword === "string" ? body.gameRoomPassword.trim() : "";
 
   const parsedStartAt = new Date(startAt);
-  if (!startAt || !Number.isFinite(parsedStartAt.getTime()) || !gameRoomId || !gameRoomPassword) {
-    return fail("INVALID_ROOM", "Revisá la fecha, el ID y la contraseña de la sala.", 400, cors);
+  if (!startAt || !Number.isFinite(parsedStartAt.getTime()) || parsedStartAt.getTime() <= Date.now() || !gameRoomId || !gameRoomPassword) {
+    return fail("INVALID_ROOM", "Ingresá una fecha futura y revisá el ID y la contraseña de la sala.", 400, cors);
   }
   const normalizedStartAt = parsedStartAt.toISOString();
 
@@ -545,10 +545,20 @@ async function saveAdminRoom(
       return fail("ROOM_LOCKED", "La sala ya comenzó y no se puede editar.", 409, cors);
     }
 
-    await env.DB.prepare(
+    const updated = await env.DB.prepare(
       "UPDATE sa_active_room SET starts_at = ?, game_room_id = ?, game_room_password = ?, updated_at = ? " +
-      "WHERE slot = 1"
-    ).bind(normalizedStartAt, gameRoomId, gameRoomPassword, new Date().toISOString()).run();
+      "WHERE slot = 1 AND phase = 'published' AND starts_at > ?"
+    ).bind(
+      normalizedStartAt,
+      gameRoomId,
+      gameRoomPassword,
+      new Date().toISOString(),
+      new Date().toISOString()
+    ).run();
+
+    if (Number(updated.meta.changes ?? 0) === 0) {
+      return fail("ROOM_LOCKED", "La sala ya comenzó y no se puede editar.", 409, cors);
+    }
   } else {
     const roomId = crypto.randomUUID();
     try {
@@ -590,29 +600,27 @@ async function getAdminRoster(
 
   const items = (result.results ?? []).map(row => ({
     nickname: row.nickname ?? "",
-    playerId: row.free_fire_id,
-    whatsapp: row.whatsapp ?? "",
-    mpAlias: row.mp_alias ?? "",
-    shareContact: row.share_contact === 1
-  }));
+    playerId: row.free_fiasync function finishActiveRoom(env: Env, cors: Headers): Promise<Response> {
+  const now = new Date().toISOString();
+  const updated = await env.DB.prepare(
+    "UPDATE sa_active_room SET phase = 'processing_payments', updated_at = ? " +
+    "WHERE slot = 1 AND phase = 'published' AND starts_at <= ?"
+  ).bind(now, now).run();
 
-  const total = Number(count?.total ?? 0);
-  const nextOffset = offset + items.length;
-  return ok({
-    items,
-    total,
-    nextCursor: nextOffset < total ? String(nextOffset) : null
-  }, cors);
-}
+  if (Number(updated.meta.changes ?? 0) === 1) {
+    return ok({ finished: true }, cors);
+  }
 
-async function finishActiveRoom(env: Env, cors: Headers): Promise<Response> {
   const room = await env.DB.prepare(
-    "SELECT room_id, starts_at, phase FROM sa_active_room WHERE slot = 1 LIMIT 1"
-  ).first<{ room_id: string; starts_at: string; phase: string }>();
+    "SELECT phase FROM sa_active_room WHERE slot = 1 LIMIT 1"
+  ).first<{ phase: string }>();
 
   if (!room) return fail("NO_ACTIVE_ROOM", "No hay una sala activa.", 404, cors);
   if (room.phase === "processing_payments") return ok({ finished: true }, cors);
-  if (new Date(room.starts_at).getTime() > Date.now()) {
+  return fail("ROOM_NOT_STARTED", "La sala todavía no llegó a su horario de inicio.", 409, cors);
+}
+
+) > Date.now()) {
     return fail("ROOM_NOT_STARTED", "La sala todavía no llegó a su horario de inicio.", 409, cors);
   }
 
@@ -624,18 +632,21 @@ async function finishActiveRoom(env: Env, cors: Headers): Promise<Response> {
 }
 
 async function closeActiveRoom(env: Env, cors: Headers): Promise<Response> {
-  const room = await env.DB.prepare(
-    "SELECT phase FROM sa_active_room WHERE slot = 1 LIMIT 1"
-  ).first<{ phase: string }>();
+  // La condición y el borrado se ejecutan en una sola sentencia.
+  // ON DELETE CASCADE elimina las inscripciones de esta jornada.
+  const deleted = await env.DB.prepare(
+    "DELETE FROM sa_active_room WHERE slot = 1 AND phase = 'processing_payments'"
+  ).run();
 
-  if (!room) return fail("NO_ACTIVE_ROOM", "No hay una sala activa.", 404, cors);
-  if (room.phase !== "processing_payments") {
+  if (Number(deleted.meta.changes ?? 0) === 0) {
+    const room = await env.DB.prepare(
+      "SELECT phase FROM sa_active_room WHERE slot = 1 LIMIT 1"
+    ).first<{ phase: string }>();
+    if (!room) return fail("NO_ACTIVE_ROOM", "No hay una sala activa.", 404, cors);
     return fail("ROOM_NOT_READY_TO_CLOSE", "Primero finalizá la sala y completá la liquidación manual.", 409, cors);
   }
 
-  // FK ON DELETE CASCADE elimina solo las inscripciones de esta jornada.
   // Los perfiles y las credenciales de los jugadores permanecen.
-  await env.DB.prepare("DELETE FROM sa_active_room WHERE slot = 1").run();
   return ok({ closed: true, historyRetained: false }, cors);
 }
 
