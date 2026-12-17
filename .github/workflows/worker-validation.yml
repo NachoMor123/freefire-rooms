@@ -1,0 +1,44 @@
+name: Worker validation
+
+on:
+  push:
+    branches:
+      - backend-salas-sin-historial
+    paths:
+      - "worker/**"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "worker/**"
+
+permissions:
+  contents: read
+
+jobs:
+  worker-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Worker dependencies
+        working-directory: worker
+        run: npm install --no-audit --no-fund
+
+      - name: Type-check Worker
+        working-directory: worker
+        run: npm run typecheck
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate D1 migration constraints
+        run: python worker/scripts/check_migration.py
