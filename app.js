@@ -125,6 +125,17 @@ async function rosterPage(roomId,cursor){
   while(rosterCache.size>30)rosterCache.delete(rosterCache.keys().next().value);
   return page;
 }
+async function adminRosterPage(roomId,cursor){
+  const method=typeof repository.getAdminRoomRosterPage==="function"
+    ?repository.getAdminRoomRosterPage.bind(repository)
+    :repository.getRoomRosterPage.bind(repository);
+  const result=await method(roomId,{limit:PAGE_SIZE,cursor:cursor??null});
+  return {
+    items:Array.isArray(result?.items)?result.items:[],
+    total:Number.isFinite(Number(result?.total))?Number(result.total):0,
+    nextCursor:result?.nextCursor??null
+  };
+}
 function clearRosterCache(roomId){
   const prefix=roomId+"|";
   for(const key of rosterCache.keys())if(key.startsWith(prefix))rosterCache.delete(key);
@@ -201,7 +212,7 @@ async function loadAdminRoster(reset){
   state.loading=true;
   renderAdminRoster();
   try{
-    const page=await rosterPage(state.roomId,cursor);
+    const page=await adminRosterPage(state.roomId,cursor);
     if(adminRosterState!==state)return;
     state.items=reset?page.items:state.items.concat(page.items);
     state.total=page.total;
@@ -334,15 +345,21 @@ $("register-room").addEventListener("click",async()=>{
   }
 });
 
-$("login-form").addEventListener("submit",event=>{
+$("login-form").addEventListener("submit",async event=>{
   event.preventDefault();
-  if($("admin-pin").value!==APP_CONFIG.demoAdminPin){
-    $("login-error").textContent="Clave incorrecta.";
-    return;
-  }
+  const pin=$("admin-pin").value;
   $("login-error").textContent="";
-  $("admin-pin").value="";
-  go("admin");
+  try{
+    if(repository.mode==="api"){
+      await repository.loginAdmin(pin);
+    }else if(pin!==APP_CONFIG.demoAdminPin){
+      throw new Error("Clave incorrecta.");
+    }
+    $("admin-pin").value="";
+    go("admin");
+  }catch(error){
+    $("login-error").textContent=error.message||"No se pudo iniciar sesión.";
+  }
 });
 
 $("room-form").addEventListener("submit",async event=>{
