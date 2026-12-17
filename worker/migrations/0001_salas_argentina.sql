@@ -1,7 +1,5 @@
 -- Salas Argentina v1: tablas nuevas y aisladas del esquema histórico.
 -- No renombrar, borrar ni modificar las tablas antiguas de Firebase.
-PRAGMA foreign_keys = ON;
-
 CREATE TABLE IF NOT EXISTS sa_players (
   free_fire_id TEXT PRIMARY KEY
     CHECK (length(trim(free_fire_id)) BETWEEN 1 AND 32),
