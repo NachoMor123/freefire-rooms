@@ -112,10 +112,16 @@
   <div class="page-shell">
     <button class="back-button" type="button" data-home>← INICIO</button>
     <div class="page-title-row">
-      <div><h1 class="page-title">SALA <em>ACTIVA</em></h1><p class="page-intro" id="room-subtitle">Todos los jugadores, en un mismo lugar.</p></div>
+      <div><h1 class="page-title" id="room-view-title">SALA <em>ACTIVA</em></h1><p class="page-intro" id="room-subtitle">Todos los jugadores, en un mismo lugar.</p></div>
       <span class="room-state" id="room-state">ACTIVA</span>
     </div>
-    <div class="room-layout">
+    <section class="surface room-empty-state" id="room-empty-state" hidden>
+      <span class="empty-state-mark">—</span>
+      <h2>SIN SALA ACTIVA</h2>
+      <p>En este momento no hay ninguna sala publicada.</p>
+      <span class="empty-state-foot">VOLVÉ A REVISAR MÁS TARDE</span>
+    </section>
+    <div class="room-layout" id="room-layout">
       <article class="surface room-data">
         <div class="map-banner">
           <img src="https://gamecoach.gg/games/free-fire/bermuda/images/bermuda-callouts-v3.webp" alt="Mapa de Bermuda de Free Fire" loading="lazy" decoding="async">

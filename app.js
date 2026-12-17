@@ -132,9 +132,16 @@ function clearRosterCache(roomId){
 async function refreshHome(){
   activeRoom=await repository.getActiveRoom();
   const total=activeRoom?(await repository.getRoomRosterPage(activeRoom.id,{limit:1,cursor:null})).total:0;
-  $("home-status").textContent=activeRoom?"SALA PUBLICADA":"SIN SALA ACTIVA";
-  $("home-date").textContent=activeRoom?formatDate(activeRoom.startAt):"Fecha a confirmar";
-  $("home-count").textContent=total+" / "+APP_CONFIG.maxPlayersPerRoom;
+  const phase=roomPhase(activeRoom);
+  const noRoom=!activeRoom;
+  const buttonLabel=noRoom?"SIN SALA ACTIVA":"VER SALAS Y JUGADORES";
+  $("home-status").textContent=noRoom?"SIN SALA ACTIVA":phase==="playing"?"JUGANDO":phase==="processing_payments"?"PROCESANDO PAGOS":"SALA PUBLICADA";
+  $("home-date").textContent=activeRoom?formatDate(activeRoom.startAt):"Sin fecha programada";
+  $("home-count").textContent=activeRoom?total+" / "+APP_CONFIG.maxPlayersPerRoom:"— / "+APP_CONFIG.maxPlayersPerRoom;
+  $("open-room").innerHTML=buttonLabel+" <span>↗</span>";
+  $("preview-open").innerHTML=buttonLabel+" <span>↗</span>";
+  $("open-room").classList.toggle("no-room-link",noRoom);
+  $("preview-open").classList.toggle("no-room-link",noRoom);
   renderRoomTimers();
 }
 function renderRoomRoster(){
@@ -210,19 +217,20 @@ async function loadAdminRoster(reset){
 async function refreshRoom(){
   activeRoom=await repository.getActiveRoom();
   if(!activeRoom){
+    $("room-view-title").innerHTML="SIN <em>SALA ACTIVA</em>";
+    $("room-subtitle").textContent="No hay ninguna sala publicada en este momento.";
     $("room-state").textContent="SIN SALA";
-    $("room-date").textContent="No hay una sala activa.";
-    $("game-room-id").textContent="—";
-    $("game-room-password").textContent="—";
-    $("register-room").disabled=true;
-    $("register-room").textContent="NO HAY SALA DISPONIBLE";
-    $("room-subtitle").textContent="Volvé más tarde para consultar nuevas salas.";
+    $("room-layout").hidden=true;
+    $("room-empty-state").hidden=false;
     roomRosterState={roomId:null,items:[],total:0,nextCursor:null,loading:false};
-    renderRoomRoster();
     renderRoomTimers();
     return;
   }
-  $("room-state").textContent=roomPhase(activeRoom)==="playing"?"JUGANDO":roomPhase(activeRoom)==="processing_payments"?"PROCESANDO PAGOS":"PUBLICADA";
+  const phase=roomPhase(activeRoom);
+  $("room-view-title").innerHTML=phase==="playing"?"SALA <em>EN JUEGO</em>":phase==="processing_payments"?"SALA <em>FINALIZADA</em>":"SALA <em>ACTIVA</em>";
+  $("room-layout").hidden=false;
+  $("room-empty-state").hidden=true;
+  $("room-state").textContent=phase==="playing"?"JUGANDO":phase==="processing_payments"?"PROCESANDO PAGOS":"PUBLICADA";
   $("room-date").textContent=formatDate(activeRoom.startAt);
   $("room-subtitle").textContent="Los jugadores inscriptos aparecen acá.";
   renderRoomTimers();
