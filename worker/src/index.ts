@@ -422,9 +422,15 @@ async function registerForActiveRoom(
 
   const registrationId = crypto.randomUUID();
   try {
-    await env.DB.prepare(
-      "INSERT INTO sa_room_registrations (id, room_id, free_fire_id) VALUES (?, ?, ?)"
-    ).bind(registrationId, room.room_id, playerId).run();
+    const inserted = await env.DB.prepare(
+      "INSERT INTO sa_room_registrations (id, room_id, free_fire_id) " +
+      "SELECT ?, room_id, ? FROM sa_active_room " +
+      "WHERE slot = 1 AND room_id = ? AND phase = 'published' AND starts_at > ?"
+    ).bind(registrationId, playerId, room.room_id, new Date().toISOString()).run();
+
+    if (Number(inserted.meta.changes ?? 0) === 0) {
+      return fail("ROOM_NOT_OPEN", "La sala ya no está abierta para inscripciones.", 409, cors);
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (message.includes("ROOM_FULL")) {
@@ -519,9 +525,11 @@ async function saveAdminRoom(
   const gameRoomId = typeof body?.gameRoomId === "string" ? body.gameRoomId.trim() : "";
   const gameRoomPassword = typeof body?.gameRoomPassword === "string" ? body.gameRoomPassword.trim() : "";
 
-  if (!startAt || !Number.isFinite(new Date(startAt).getTime()) || !gameRoomId || !gameRoomPassword) {
+  const parsedStartAt = new Date(startAt);
+  if (!startAt || !Number.isFinite(parsedStartAt.getTime()) || !gameRoomId || !gameRoomPassword) {
     return fail("INVALID_ROOM", "Revisá la fecha, el ID y la contraseña de la sala.", 400, cors);
   }
+  const normalizedStartAt = parsedStartAt.toISOString();
 
   const existing = await env.DB.prepare(
     "SELECT room_id, phase FROM sa_active_room WHERE slot = 1 LIMIT 1"
@@ -540,14 +548,14 @@ async function saveAdminRoom(
     await env.DB.prepare(
       "UPDATE sa_active_room SET starts_at = ?, game_room_id = ?, game_room_password = ?, updated_at = ? " +
       "WHERE slot = 1"
-    ).bind(startAt, gameRoomId, gameRoomPassword, new Date().toISOString()).run();
+    ).bind(normalizedStartAt, gameRoomId, gameRoomPassword, new Date().toISOString()).run();
   } else {
     const roomId = crypto.randomUUID();
     try {
       await env.DB.prepare(
         "INSERT INTO sa_active_room (slot, room_id, starts_at, game_room_id, game_room_password, phase) " +
         "VALUES (1, ?, ?, ?, ?, 'published')"
-      ).bind(roomId, startAt, gameRoomId, gameRoomPassword).run();
+      ).bind(roomId, normalizedStartAt, gameRoomId, gameRoomPassword).run();
     } catch (error) {
       console.error("No se pudo crear la sala:", error);
       return fail("ACTIVE_ROOM_EXISTS", "Ya existe una sala activa.", 409, cors);
