@@ -46,6 +46,13 @@ function sameProfile(a,b){
     left.value.mpAlias===right.value.mpAlias&&
     left.value.shareContact===right.value.shareContact;
 }
+function toDateTimeLocal(value){
+  const date=new Date(value);
+  if(!Number.isFinite(date.getTime()))return "";
+  const pad=part=>String(part).padStart(2,"0");
+  return date.getFullYear()+"-"+pad(date.getMonth()+1)+"-"+pad(date.getDate())+
+    "T"+pad(date.getHours())+":"+pad(date.getMinutes());
+}
 function roomPhase(room){
   if(!room)return "none";
   if(room.phase==="processing_payments")return "processing_payments";
@@ -269,7 +276,7 @@ async function refreshAdmin(){
   $("close-room").hidden=!active||phase!=="processing_payments";
   $("save-room").disabled=!!active&&phase!=="published";
   if(active){
-    $("start-at").value=active.startAt;
+    $("start-at").value=toDateTimeLocal(active.startAt);
     $("admin-game-room-id").value=active.gameRoomId;
     $("admin-game-room-password").value=active.gameRoomPassword;
   }else{
