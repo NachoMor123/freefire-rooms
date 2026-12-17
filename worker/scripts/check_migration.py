@@ -1,7 +1,9 @@
 from pathlib import Path
 import sqlite3
 
-migration_path = Path(__file__).resolve().parents[1] / "migrations" / "0001_salas_argentina.sql"
+migration_dir = Path(__file__).resolve().parents[1] / "migrations"
+migration_path = migration_dir / "0001_salas_argentina.sql"
+rate_limit_migration_path = migration_dir / "0002_auth_rate_limits.sql"
 connection = sqlite3.connect(":memory:")
 connection.execute("PRAGMA foreign_keys = ON")
 
@@ -18,11 +20,29 @@ INSERT INTO players VALUES ('legacy-uid', 'legacy@example.test', 'Legacy', '9990
 """)
 
 connection.executescript(migration_path.read_text(encoding="utf-8"))
+connection.executescript(rate_limit_migration_path.read_text(encoding="utf-8"))
 
 legacy = connection.execute(
     "SELECT COUNT(*) FROM players WHERE firebase_uid = 'legacy-uid'"
 ).fetchone()[0]
 assert legacy == 1, "The migration must preserve the legacy player row."
+
+# Exercise the same atomic fixed-window UPSERT used by the Worker.
+rate_limit_upsert = (
+    "INSERT INTO sa_auth_rate_limits (rate_key, window_start, attempts) "
+    "VALUES (?, ?, 1) "
+    "ON CONFLICT(rate_key) DO UPDATE SET "
+    "attempts = CASE WHEN sa_auth_rate_limits.window_start = excluded.window_start "
+    "THEN sa_auth_rate_limits.attempts + 1 ELSE 1 END, "
+    "window_start = excluded.window_start "
+    "RETURNING attempts"
+)
+first_attempts = connection.execute(rate_limit_upsert, ("admin-ip-hash", 900)).fetchone()[0]
+second_attempts = connection.execute(rate_limit_upsert, ("admin-ip-hash", 900)).fetchone()[0]
+next_window_attempts = connection.execute(rate_limit_upsert, ("admin-ip-hash", 1800)).fetchone()[0]
+assert (first_attempts, second_attempts, next_window_attempts) == (1, 2, 1), (
+    "Rate-limit counters must increment within a window and reset in the next window."
+)
 
 connection.execute("INSERT INTO sa_players (free_fire_id) VALUES ('111111')")
 connection.execute(
@@ -93,3 +113,4 @@ assert remaining_sessions == 1, "Closing the room must preserve player sessions.
 
 print("OK: legacy data preserved; duplicate and 49th registration blocked;")
 print("OK: only one active room; closing it removes registrations but preserves profiles.")
+print("OK: rate-limit counters increment within a window and reset at the next window.")
