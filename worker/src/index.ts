@@ -407,10 +407,10 @@ async function registerForActiveRoom(
   }
 
   const room = await env.DB.prepare(
-    "SELECT room_id, phase FROM sa_active_room WHERE slot = 1 LIMIT 1"
-  ).first<{ room_id: string; phase: string }>();
+    "SELECT room_id, starts_at, phase FROM sa_active_room WHERE slot = 1 LIMIT 1"
+  ).first<{ room_id: string; starts_at: string; phase: string }>();
 
-  if (!room || room.phase !== "published") {
+  if (!room || room.phase !== "published" || new Date(room.starts_at).getTime() <= Date.now()) {
     return fail("ROOM_NOT_OPEN", "No hay una sala abierta para inscribirse.", 409, cors);
   }
 
