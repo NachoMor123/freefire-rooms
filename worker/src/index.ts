@@ -545,16 +545,11 @@ async function saveAdminRoom(
       return fail("ROOM_LOCKED", "La sala ya comenzó y no se puede editar.", 409, cors);
     }
 
+    const now = new Date().toISOString();
     const updated = await env.DB.prepare(
       "UPDATE sa_active_room SET starts_at = ?, game_room_id = ?, game_room_password = ?, updated_at = ? " +
       "WHERE slot = 1 AND phase = 'published' AND starts_at > ?"
-    ).bind(
-      normalizedStartAt,
-      gameRoomId,
-      gameRoomPassword,
-      new Date().toISOString(),
-      new Date().toISOString()
-    ).run();
+    ).bind(normalizedStartAt, gameRoomId, gameRoomPassword, now, now).run();
 
     if (Number(updated.meta.changes ?? 0) === 0) {
       return fail("ROOM_LOCKED", "La sala ya comenzó y no se puede editar.", 409, cors);
@@ -600,7 +595,22 @@ async function getAdminRoster(
 
   const items = (result.results ?? []).map(row => ({
     nickname: row.nickname ?? "",
-    playerId: row.free_fiasync function finishActiveRoom(env: Env, cors: Headers): Promise<Response> {
+    playerId: row.free_fire_id,
+    whatsapp: row.whatsapp ?? "",
+    mpAlias: row.mp_alias ?? "",
+    shareContact: row.share_contact === 1
+  }));
+
+  const total = Number(count?.total ?? 0);
+  const nextOffset = offset + items.length;
+  return ok({
+    items,
+    total,
+    nextCursor: nextOffset < total ? String(nextOffset) : null
+  }, cors);
+}
+
+async function finishActiveRoom(env: Env, cors: Headers): Promise<Response> {
   const now = new Date().toISOString();
   const updated = await env.DB.prepare(
     "UPDATE sa_active_room SET phase = 'processing_payments', updated_at = ? " +
@@ -618,17 +628,6 @@ async function getAdminRoster(
   if (!room) return fail("NO_ACTIVE_ROOM", "No hay una sala activa.", 404, cors);
   if (room.phase === "processing_payments") return ok({ finished: true }, cors);
   return fail("ROOM_NOT_STARTED", "La sala todavía no llegó a su horario de inicio.", 409, cors);
-}
-
-) > Date.now()) {
-    return fail("ROOM_NOT_STARTED", "La sala todavía no llegó a su horario de inicio.", 409, cors);
-  }
-
-  await env.DB.prepare(
-    "UPDATE sa_active_room SET phase = 'processing_payments', updated_at = ? WHERE slot = 1"
-  ).bind(new Date().toISOString()).run();
-
-  return ok({ finished: true }, cors);
 }
 
 async function closeActiveRoom(env: Env, cors: Headers): Promise<Response> {
