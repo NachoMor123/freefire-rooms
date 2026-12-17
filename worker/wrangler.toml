@@ -8,6 +8,8 @@ APP_ORIGIN = "https://nachomor123.github.io"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "freefire-rooms-db"
-database_id = "6311430f-5bf6-4a9b-bb98-73a1236ad7c8"
+database_name = "freefire-rooms-staging-db"
+# Local placeholder only. Replace after creating the separate staging D1 database.
+# Do not point this staging Worker at the production database.
+database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
