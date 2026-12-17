@@ -113,7 +113,11 @@ export const apiRepository={
   },
 
   async getActiveRoom(){
-    const token=await playerToken();
+    let token=await playerToken();
+    if(token){
+      await playerRequest("/v1/me");
+      token=storageGet(localStorage,PLAYER_TOKEN_KEY);
+    }
     return request("/v1/rooms/active",{},token);
   },
 
