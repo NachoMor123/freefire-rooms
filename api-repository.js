@@ -91,6 +91,13 @@ export const apiRepository={
     return profile?{...profile,playerId:profile.playerId||storageGet(localStorage,PLAYER_ID_KEY)}:null;
   },
 
+  async recoverProfile(freeFireId){
+    const id=String(freeFireId||"").trim();
+    await issuePlayerSession(id);
+    const profile=await playerRequest("/v1/me");
+    return profile?{...profile,playerId:profile.playerId||id}:{playerId:id};
+  },
+
   async saveProfile(profile){
     const id=String(profile?.playerId||"").trim();
     const storedId=storageGet(localStorage,PLAYER_ID_KEY);
