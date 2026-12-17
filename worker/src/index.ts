@@ -37,6 +37,11 @@ interface RegistrationRow {
   registered_at: string;
 }
 
+interface RateLimitDecision {
+  allowed: boolean;
+  retryAfterSeconds: number;
+}
+
 const encoder = new TextEncoder();
 const MAX_PLAYERS = 48;
 const DEFAULT_PAGE_SIZE = 10;
@@ -115,6 +120,43 @@ async function sha256Hex(value: string): Promise<string> {
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
+async function consumeRateLimit(
+  request: Request,
+  env: Env,
+  scope: string,
+  limit: number
+): Promise<RateLimitDecision> {
+  const windowSeconds = 15 * 60;
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const windowStart = Math.floor(nowSeconds / windowSeconds) * windowSeconds;
+  const clientIp = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  // Store only a digest of scope + IP, never the source IP in clear text.
+  const rateKey = await sha256Hex(scope + ":" + clientIp);
+
+  const row = await env.DB.prepare(
+    "INSERT INTO sa_auth_rate_limits (rate_key, window_start, attempts) " +
+    "VALUES (?, ?, 1) " +
+    "ON CONFLICT(rate_key) DO UPDATE SET " +
+    "attempts = CASE WHEN sa_auth_rate_limits.window_start = excluded.window_start " +
+    "THEN sa_auth_rate_limits.attempts + 1 ELSE 1 END, " +
+    "window_start = excluded.window_start " +
+    "RETURNING attempts"
+  ).bind(rateKey, windowStart).first<{ attempts: number }>();
+
+  // Remove inactive client keys older than one day during the first minute of each UTC day.
+  if (nowSeconds % 86400 < 60) {
+    await env.DB.prepare(
+      "DELETE FROM sa_auth_rate_limits WHERE window_start < ?"
+    ).bind(nowSeconds - 86400).run();
+  }
+
+  const attempts = Number(row?.attempts ?? 0);
+  return {
+    allowed: attempts <= limit,
+    retryAfterSeconds: Math.max(1, windowStart + windowSeconds - nowSeconds)
+  };
+}
+
 function constantTimeEqual(left: string, right: string): boolean {
   let difference = left.length ^ right.length;
   const max = Math.max(left.length, right.length);
@@ -152,6 +194,13 @@ async function createPlayerSession(
   env: Env,
   cors: Headers
 ): Promise<Response> {
+  const rateLimit = await consumeRateLimit(request, env, "player-session", 60);
+  if (!rateLimit.allowed) {
+    const response = fail("RATE_LIMITED", "Demasiadas solicitudes. Intentá nuevamente en unos minutos.", 429, cors);
+    response.headers.set("Retry-After", String(rateLimit.retryAfterSeconds));
+    return response;
+  }
+
   const body = await readJson(request);
   const freeFireId = validFreeFireId(body?.freeFireId);
 
@@ -468,6 +517,13 @@ async function createAdminSession(
 ): Promise<Response> {
   if (!env.ADMIN_PIN || !env.ADMIN_SESSION_SECRET || env.ADMIN_SESSION_SECRET.length < 32) {
     return fail("ADMIN_NOT_CONFIGURED", "La administración todavía no está configurada en el servidor.", 503, cors);
+  }
+
+  const rateLimit = await consumeRateLimit(request, env, "admin-session", 5);
+  if (!rateLimit.allowed) {
+    const response = fail("RATE_LIMITED", "Demasiados intentos de acceso. Esperá antes de volver a intentarlo.", 429, cors);
+    response.headers.set("Retry-After", String(rateLimit.retryAfterSeconds));
+    return response;
   }
 
   const body = await readJson(request);
