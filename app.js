@@ -288,6 +288,35 @@ $("preview-open").addEventListener("click",()=>go("room"));
 $("load-more-room").addEventListener("click",()=>loadRoomRoster(false));
 $("load-more-admin").addEventListener("click",()=>loadAdminRoster(false));
 
+$("recover-profile")?.addEventListener("click",async()=>{
+  const id=$("player-id").value.trim();
+  if(!id){toast("Ingresá tu ID de Free Fire primero.");return;}
+  const button=$("recover-profile");
+  button.disabled=true;
+  try{
+    if(typeof repository.recoverProfile!=="function")throw new Error("La recuperación por ID estará disponible al conectar el backend.");
+    const profile=await repository.recoverProfile(id);
+    currentProfile=profile;
+    $("nickname").value=profile?.nickname||"";
+    $("player-id").value=profile?.playerId||id;
+    $("whatsapp-number").value=profile?.whatsapp||"";
+    $("mp-alias").value=profile?.mpAlias||"";
+    $("share-contact").checked=profile?.shareContact===true;
+    if(profile?.nickname){
+      $("profile-status").textContent="Datos recuperados desde el servidor.";
+      toast("¡Perfil recuperado! Ya podés continuar.");
+    }else{
+      $("profile-status").textContent="Todavía no hay un perfil guardado para esta ID.";
+      toast("No encontramos un perfil anterior. Completá tus datos.");
+    }
+  }catch(error){
+    console.error(error);
+    toast(error.message||"No se pudo recuperar el perfil.");
+  }finally{
+    button.disabled=false;
+  }
+});
+
 $("profile-form").addEventListener("submit",async event=>{
   event.preventDefault();
   const profile=readProfileForm();
@@ -433,6 +462,7 @@ $("close-room").addEventListener("click",async()=>{
 });
 
 async function boot(){
+  if($("recover-profile"))$("recover-profile").hidden=repository.mode!=="api";
   currentProfile=await repository.getProfile();
   if(currentProfile){
     $("nickname").value=currentProfile.nickname||"";
