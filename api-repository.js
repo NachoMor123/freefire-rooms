@@ -106,7 +106,8 @@ export const apiRepository={
   },
 
   async getActiveRoom(){
-    return request("/v1/rooms/active",{},storageGet(localStorage,PLAYER_TOKEN_KEY));
+    const token=await playerToken();
+    return request("/v1/rooms/active",{},token);
   },
 
   async listRooms(){
@@ -121,7 +122,8 @@ export const apiRepository={
   async updateRoom(id,input){
     if(input?.phase==="processing_payments"){
       await adminRequest("/v1/admin/room/finish",json("POST",{}));
-      return this.listRooms().then(rooms=>rooms[0]||null);
+      const room=await adminRequest("/v1/admin/room");
+      return room?{...room,status:"active"}:null;
     }
     return adminRequest("/v1/admin/room",json("PUT",input));
   },
