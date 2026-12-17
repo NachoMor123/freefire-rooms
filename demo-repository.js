@@ -52,7 +52,9 @@ export const demoRepository={
     const data=rooms(),room=data.find(item=>item.id===id&&item.status==="active");
     if(!room)throw new Error("La sala ya no está activa.");
     if(room.phase!=="processing_payments")throw new Error("Primero finalizá la sala para pasar a procesamiento de pagos.");
-    room.status="closed";room.closedAt=new Date().toISOString();write(KEYS.rooms,data);return clone(room);
+    write(KEYS.rooms,data.filter(item=>item.id!==id));
+    write(KEYS.registrations,registrations().filter(item=>item.roomId!==id));
+    return {...clone(room),status:"closed"};
   },
   async registerForRoom(roomId){
     const profile=read(KEYS.profile,null);
@@ -82,6 +84,9 @@ export const demoRepository={
     const items=data.slice(offset,offset+pageSize);
     const nextOffset=offset+items.length;
     return {items:clone(items),total,nextCursor:nextOffset<total?String(nextOffset):null};
+  },
+  async getAdminRoomRosterPage(roomId,options={}){
+    return this.getRoomRosterPage(roomId,options);
   },
   async getRoomRoster(roomId){
     const page=await this.getRoomRosterPage(roomId,{limit:MAX_PLAYERS,cursor:null});
