@@ -168,7 +168,7 @@ function renderRoomRoster(){
   $("room-count").textContent=String(state.total);
   $("room-roster").innerHTML=state.items.length?state.items.map(p=>{
     const wa=playerWhatsapp(p.whatsapp);
-    return "<div class=\"roster-row\"><span class=\"roster-name\">"+nickname(p.nickname)+"<small>ID "+esc(p.playerId)+"</small></span>"+
+    return "<div class=\"roster-row\"><span class=\"seat-number\">"+String(p.seatNumber||0).padStart(2,"0")+"</span><span class=\"roster-name\">"+nickname(p.nickname)+"<small>ID "+esc(p.playerId)+"</small></span>"+
       (wa?"<a class=\"roster-wa\" href=\""+wa+"\" target=\"_blank\" rel=\"noopener\">WHATSAPP ↗</a>":"<span class=\"roster-no-wa\">SIN WHATSAPP</span>")+"</div>";
   }).join(""):"<p class=\"empty\">"+esc(state.emptyMessage||"Todavía no hay jugadores inscriptos.")+"</p>";
   $("load-more-room").hidden=!state.nextCursor;
@@ -202,7 +202,7 @@ function renderAdminRoster(){
   $("admin-player-count").textContent=state.total+" / "+APP_CONFIG.maxPlayersPerRoom;
   $("admin-roster").innerHTML=state.items.length?state.items.map(p=>{
     const wa=playerWhatsapp(p.whatsapp);
-    return "<article class=\"admin-player\"><div class=\"admin-player-main\"><strong>"+esc(p.nickname)+"</strong><span>ID "+esc(p.playerId)+"</span></div>"+
+    return "<article class=\"admin-player\"><div class=\"admin-player-main\"><strong><span class=\"seat-number-inline\">"+String(p.seatNumber||0).padStart(2,"0")+"</span> "+esc(p.nickname)+"</strong><span>ID "+esc(p.playerId)+"</span></div>"+
       "<div class=\"admin-player-details\"><span>WhatsApp: "+(wa?"<a href=\""+wa+"\" target=\"_blank\" rel=\"noopener\">"+esc(p.whatsapp)+"</a>":"No cargado")+"</span><span>Alias: <b>"+esc(p.mpAlias||"No cargado")+"</b></span></div>"+
       "<button class=\"copy-alias\" type=\"button\" data-copy-alias=\""+esc(p.mpAlias||"")+"\" "+(p.mpAlias?"":"disabled")+">COPIAR ALIAS</button></article>";
   }).join(""):"<p class=\"empty\">Todavía no hay jugadores en la sala activa.</p>";
@@ -251,6 +251,13 @@ async function refreshRoom(){
   $("room-state").textContent=phase==="playing"?"JUGANDO":phase==="processing_payments"?"PROCESANDO PAGOS":"PUBLICADA";
   $("room-date").textContent=formatDate(activeRoom.startAt);
   $("room-subtitle").textContent="Los jugadores inscriptos aparecen acá.";
+  const youtubeId=/^[A-Za-z0-9_-]{11}$/.test(activeRoom.youtubeVideoId||"")?activeRoom.youtubeVideoId:"";
+  const youtubePanel=$("youtube-live");
+  const youtubeFrame=$("youtube-player");
+  const youtubeLink=$("youtube-open");
+  youtubePanel.hidden=!youtubeId;
+  youtubeFrame.src=youtubeId?"https://www.youtube-nocookie.com/embed/"+youtubeId:"";
+  youtubeLink.href=youtubeId?"https://www.youtube.com/watch?v="+youtubeId:"#";
   renderRoomTimers();
   currentProfile=await repository.getProfile();
   const validation=validateProfile(currentProfile);
@@ -290,6 +297,9 @@ async function refreshAdmin(){
     $("start-at").value=toDateTimeLocal(active.startAt);
     $("admin-game-room-id").value=active.gameRoomId;
     $("admin-game-room-password").value=active.gameRoomPassword;
+    $("youtube-live-url").value=active.youtubeVideoId
+      ?"https://www.youtube.com/watch?v="+active.youtubeVideoId
+      :"";
   }else{
     $("room-form").reset();
   }
@@ -415,11 +425,12 @@ $("room-form").addEventListener("submit",async event=>{
   const startAt=$("start-at").value;
   const gameRoomId=$("admin-game-room-id").value.trim();
   const gameRoomPassword=$("admin-game-room-password").value.trim();
+  const youtubeLiveUrl=$("youtube-live-url").value.trim();
   if(!startAt||!Number.isFinite(new Date(startAt).getTime())||!gameRoomId||!gameRoomPassword){
     toast("Revisá la fecha, el ID y la contraseña.");
     return;
   }
-  const input={startAt,gameRoomId,gameRoomPassword};
+  const input={startAt,gameRoomId,gameRoomPassword,youtubeLiveUrl};
   const button=$("save-room");
   roomSavePending=true;
   button.disabled=true;
