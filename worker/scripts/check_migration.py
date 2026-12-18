@@ -105,14 +105,11 @@ assert [row[0] for row in seats] == list(range(1, 49)), (
 
 # A 49th player must be rejected by the room capacity constraint.
 connection.execute("INSERT INTO sa_players (free_fire_id) VALUES ('000049')")
-try:
-    connection.execute(
-        allocate_seat_sql,
-        ("registration-49", "000049", "room-one"),
-    )
-    raise AssertionError("The 49th registration was accepted.")
-except sqlite3.IntegrityError as error:
-    assert "ROOM_FULL" in str(error), f"Unexpected capacity error: {error}"
+rejected_49th = connection.execute(
+    allocate_seat_sql,
+    ("registration-49", "000049", "room-one"),
+)
+assert rejected_49th.rowcount == 0, "The 49th registration must not receive a seat."
 
 # A seat outside 1..48 must never be insertable.
 connection.execute("INSERT INTO sa_players (free_fire_id) VALUES ('000050')")
