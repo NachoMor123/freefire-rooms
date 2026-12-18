@@ -3,6 +3,7 @@ import {
   createMercadoPagoPreference,
   getMercadoPagoPreference,
   getMercadoPagoPayment,
+  getMercadoPagoCollectorId,
   searchMercadoPagoPayments,
   searchMercadoPagoPreferences,
   verifyMercadoPagoWebhookSignature,
@@ -655,7 +656,8 @@ async function syncPaymentIntentWithMercadoPago(
 ): Promise<PaymentIntentRow | null> {
   // Search every attempt for this preference so a declined card followed by
   // a successful wallet/card retry cannot leave the seat unconfirmed.
-  const payments = await searchMercadoPagoPayments(env, intent.external_reference);
+  const collectorId = await getMercadoPagoCollectorId(env);
+  const payments = await searchMercadoPagoPayments(env, intent.external_reference, collectorId);
   let payment = chooseRelevantPayment(payments);
   if (!payment && intent.mp_payment_id) {
     payment = await getMercadoPagoPayment(env, intent.mp_payment_id);
