@@ -16,9 +16,9 @@ Aplicación web para organizar una única sala privada de Free Fire en modo SOLO
 
 ## Telegram y YouTube
 
-- Telegram privado: notificaciones de perfil, inscripciones y estados de sala.
-- Telegram público: un aviso por cada asiento ocupado y aviso de sala completa, sin datos personales.
-- YouTube: enlace opcional administrable por sala; la vista de sala muestra el reproductor cuando hay un directo configurado.
+- Telegram privado: notificaciones de perfil ya probadas; el código de avisos de inscripción y estados está implementado en staging.
+- Telegram público: código para publicar cada asiento y sala completa ya implementado; falta crear el canal y configurar `TELEGRAM_PUBLIC_CHAT_ID`.
+- YouTube: enlace opcional y reproductor implementados en staging; falta la prueba visual con un directo real.
 
 Telegram usa secretos separados: `TELEGRAM_CHAT_ID` para administración y `TELEGRAM_PUBLIC_CHAT_ID` para el canal público. El bot debe ser administrador del canal con permiso para publicar.
 
