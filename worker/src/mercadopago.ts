@@ -76,6 +76,7 @@ function returnUrl(base: string, result: "success" | "failure" | "pending", paym
 export async function createMercadoPagoPreference(
   env: MercadoPagoEnv,
   input: {
+    paymentIntentId: string;
     externalReference: string;
     returnBaseUrl: string;
     expiresAt: string;
@@ -95,9 +96,9 @@ export async function createMercadoPagoPreference(
     expiration_date_from: new Date().toISOString(),
     expiration_date_to: input.expiresAt,
     back_urls: {
-      success: returnUrl(input.returnBaseUrl, "success", input.externalReference),
-      failure: returnUrl(input.returnBaseUrl, "failure", input.externalReference),
-      pending: returnUrl(input.returnBaseUrl, "pending", input.externalReference)
+      success: returnUrl(input.returnBaseUrl, "success", input.paymentIntentId),
+      failure: returnUrl(input.returnBaseUrl, "failure", input.paymentIntentId),
+      pending: returnUrl(input.returnBaseUrl, "pending", input.paymentIntentId)
     },
     auto_return: "approved"
   };
