@@ -1,91 +1,91 @@
-# Salas Argentina — arquitectura objetivo
+# Salas Argentina — arquitectura actual y objetivo
 
-## Objetivo del producto
+## Estado actual del entorno
 
-Salas Argentina organiza la inscripción de jugadores a una única sala activa de Free Fire. No es una red social, un directorio de jugadores ni un sistema de estadísticas del juego.
+La rama `backend-salas-sin-historial` está conectada a un entorno aislado de staging:
 
-## Estado actual
+- Frontend local para pruebas: `http://localhost:5500`.
+- Cloudflare Worker: `freefire-rooms-api-staging`.
+- Cloudflare D1: `freefire-rooms-staging-db`.
+- La configuración de esta rama apunta a staging. No publicar esta rama en el dominio de producción.
+- El Worker antiguo `freefire-rooms-api` y su base D1 histórica no forman parte del nuevo backend. No modificarlos ni reutilizarlos para esta aplicación.
 
-- Frontend estático publicado en GitHub Pages.
-- La app continúa en modo `demo` y guarda información en el navegador actual.
-- El Worker histórico responde en Cloudflare, pero su código exige Firebase Auth y usa rutas incompatibles con el adaptador actual.
-- La D1 existente conserva el esquema anterior. No se debe borrar ni recrear.
-- No hay integración operativa de Mercado Pago ni secretos de Telegram configurados.
+Las pruebas realizadas en staging verificaron perfiles, recuperación, autenticación administrativa, creación de sala, inscripción, privacidad del alias, visibilidad condicional de las credenciales, finalización y cierre. Al cerrar, se eliminan la sala y sus inscripciones y se conservan los perfiles.
 
-## Funciones del sistema
+## Reglas del producto
 
-- Un único perfil por ID de Free Fire.
-- Perfil: nickname, ID de Free Fire, WhatsApp argentino de 10 dígitos, alias de Mercado Pago y consentimiento para mostrar el contacto.
-- Una sola sala activa, con un máximo de 48 inscriptos.
-- Roster limitado a los participantes de la sala activa. No existe buscador ni directorio general de jugadores.
-- El alias de Mercado Pago es privado y solo lo consulta administración.
-- Al cerrar y liquidar la jornada, se eliminan la sala y sus inscripciones. No se conserva historial de salas ni de participación.
-- Los perfiles pueden permanecer guardados para que el jugador no tenga que volver a completar todos sus datos.
+- Una única sala activa a la vez, máximo 48 jugadores.
+- Un perfil por ID de Free Fire con nickname, WhatsApp argentino de 10 dígitos, alias de Mercado Pago y consentimiento de contacto.
+- Una inscripción por jugador y por sala.
+- El jugador que se inscribe puede consultar las credenciales de la sala.
+- El alias de Mercado Pago es privado para administración.
+- Al cerrar la jornada se eliminan la sala activa y las inscripciones. Se conservan los perfiles y sesiones.
+- No existe historial personal de salas, directorio general de jugadores ni tabla de kills.
+- Las kills se verifican manualmente dentro de Free Fire. Salas Argentina no las registra, calcula ni valida automáticamente.
+- Los premios se gestionan manualmente. No afirmar pagos o devoluciones automáticas.
 
-## Kills y premios
+## Identidad de jugadores
 
-Free Fire es la fuente de verdad de las kills y las asocia con el ID real del jugador. Salas Argentina no registra kills, no calcula rankings ni inventa resultados. La administración verifica los resultados en el juego y gestiona manualmente los premios usando el ID y el alias de Mercado Pago del perfil.
+El jugador presenta su ID de Free Fire. El Worker emite una credencial aleatoria de dispositivo y almacena únicamente el hash. No se pide correo, contraseña ni código de recuperación. Esta decisión simplificada se mantiene por definición del producto.
 
-La app no debe presentarse como conectada a una API oficial de Garena ni afirmar que verifica automáticamente kills. Si más adelante se aporta evidencia del juego, la revisión seguirá siendo administrativa salvo que exista una integración oficial y verificable.
+La administración revisa manualmente los cambios de alias antes de gestionar un premio. La app no demuestra por sí sola la titularidad del ID ni del alias.
 
-## Arquitectura
+## Arquitectura técnica
 
-- GitHub Pages: frontend estático.
-- Cloudflare Worker: única API; valida todas las escrituras.
-- Cloudflare D1: base de datos compartida.
-- Telegram Bot: notificaciones administrativas enviadas desde el Worker.
-- Mercado Pago: integración de cobros, si se habilita, mediante Checkout Pro y webhook validado en servidor. No se implementan payouts ni transferencias automáticas de premios.
+- Frontend estático: actualmente se prueba en localhost. Antes de producción comercial, evaluar/migrar el hosting a Cloudflare Pages.
+- API: Cloudflare Worker.
+- Base de datos: Cloudflare D1.
+- Notificaciones privadas: Telegram Bot, mediante secretos del Worker.
+- Canal público de Telegram: propuesto, separado del chat privado de administración.
+- YouTube Live: enlace opcional por sala, propuesto.
+- Mercado Pago Checkout Pro y webhook: etapa futura, todavía no implementada.
 
-El navegador nunca se conecta directamente a D1. No se guardan tokens de Telegram, credenciales de Mercado Pago ni secretos administrativos en GitHub Pages.
+El navegador no accede directamente a D1. Los secretos de administración, Telegram y Mercado Pago nunca deben estar en los archivos del frontend ni en Git.
 
-## Identidad simplificada
+## Perfiles y Telegram
 
-El jugador ingresa su ID de Free Fire. El Worker emite una credencial aleatoria de dispositivo, que se guarda localmente y se envía como Bearer token en las siguientes solicitudes. Si el jugador borra los datos o cambia de dispositivo, vuelve a ingresar su ID y solicita una credencial nueva; la anterior queda invalidada. No se solicita correo, contraseña ni código de recuperación.
+Al guardar o actualizar un perfil, el Worker puede enviar al chat privado de administración el nickname, ID, WhatsApp y alias. Esta notificación fue probada en staging.
 
-Esta decisión prioriza simplicidad y acepta una limitación: el ID de Free Fire identifica al participante dentro del juego, pero por sí solo no prueba quién controla ese perfil de Salas Argentina. Al reemitir la credencial, otra persona que conozca el ID podría reclamar el perfil o modificar el alias. La verificación de kills en Free Fire identifica al jugador del juego, pero no demuestra la propiedad del alias de Mercado Pago. La administración debe revisar manualmente los cambios de alias antes de transferir un premio.
+El registro de perfil no equivale a una inscripción a sala ni a un pago. Los eventos de inscripción, pago y cambios de fase son distintos y deben notificarse por separado.
 
-## Contrato HTTP objetivo
+No publicar IDs, teléfonos, alias, room credentials ni sesiones en un canal público. El consentimiento actual de contacto cubre el roster de jugadores inscriptos, no una publicación general en Telegram. Cualquier publicación pública de nicknames requiere consentimiento explícito separado.
 
-- POST /v1/player/session — emitir o renovar la credencial a partir del ID de Free Fire.
-- GET /v1/me — consultar el perfil propio.
-- PUT /v1/me — guardar o actualizar nickname, WhatsApp, alias y consentimiento.
-- GET /v1/rooms/active — consultar la sala activa.
-- GET /v1/rooms/active/roster — consultar el roster paginado de la sala actual.
-- GET /v1/rooms/active/registrations/me — comprobar si el jugador actual está inscripto.
-- POST /v1/rooms/active/registrations — inscribir al jugador actual.
-- GET /v1/admin/room — consultar la única sala activa.
-- PUT /v1/admin/room — crear o actualizar la sala activa.
-- GET /v1/admin/roster — consultar los datos privados de los participantes de la sala activa, incluido el alias.
-- POST /v1/admin/room/finish — marcar la sala como finalizada/procesando liquidación.
-- POST /v1/admin/room/close — cerrar la jornada y eliminar la sala y sus inscripciones después de la revisión administrativa.
+## Sala y cupos
 
-Este contrato es el objetivo de implementación; no significa que los endpoints ya existan. La autenticación administrativa debe validarse dentro del Worker con un secreto de Cloudflare, nunca con el PIN público de JavaScript.
+D1 impone una sola sala activa, una sola inscripción por jugador y un máximo de 48 participantes. La API debe ser la autoridad para aceptar/rechazar inscripciones y devolver el número real de ocupación.
 
-## Reglas de integridad y privacidad
+Las futuras asignaciones de asiento del 1 al 48 deben realizarse atómicamente en el servidor. Los reintentos no deben crear otro asiento ni duplicar avisos.
 
-- D1 garantiza una única sala activa, aunque se reciban solicitudes simultáneas.
-- D1 impide más de 48 inscripciones y la doble inscripción del mismo ID en la misma sala.
-- El roster de jugadores solo corresponde a la sala activa.
-- El roster público devuelve nickname, ID y WhatsApp solo cuando el jugador aceptó compartirlo.
-- El alias de Mercado Pago nunca aparece en el roster público.
-- El nickname se conserva como cadena Unicode original; no transliterar ni normalizar caracteres.
-- Las lecturas públicas no crean ni modifican datos.
-- No usar WebSockets, listeners ni consultas cada segundo para el roster. Consultar al abrir la sala o al refrescar manualmente.
-- No crear tablas de kills, ranking ni historial de salas.
+## Privacidad del roster
 
-## Notificaciones
+El alias nunca se incluye en la respuesta del roster público. El WhatsApp se devuelve únicamente cuando el consentimiento está marcado.
 
-- Al guardar o actualizar el perfil, el Worker puede notificar a Telegram los datos necesarios para administración.
-- Si se habilitan cobros, Telegram notifica una inscripción pagada únicamente después de verificar el webhook de Mercado Pago y registrar el evento de forma idempotente.
-- No enviar notificaciones por cada cambio visual o fase de sala.
+Antes de producción, revisar que la ruta de roster solo permita acceder a los datos de contacto a la audiencia prevista por el producto (los jugadores inscriptos). Una ruta HTTP pública no debe asumirse privada por el solo hecho de que la interfaz oculte el enlace.
 
-## Etapas de implementación
+## Telegram público
 
-1. Documentar el contrato y el esquema nuevo sin tocar recursos remotos.
-2. Crear migración aditiva en tablas nuevas de D1, preservando intactas las tablas históricas.
-3. Construir y probar el Worker nuevo contra esas tablas.
-4. Adaptar el adaptador API del frontend y probar perfiles, sala y roster.
-5. Incorporar autenticación administrativa y notificaciones Telegram.
-6. Implementar Checkout Pro y webhook de Mercado Pago en una etapa separada, antes de activar cobros reales.
+Se recomienda un canal unidireccional público, no un grupo de conversación: los usuarios siguen las novedades y el bot publica mediante el permiso de administrador correspondiente. La configuración del canal debe ser independiente del chat privado de administración.
 
-No desplegar el Worker nuevo, aplicar migraciones remotas ni activar pagos sin comprobar primero los cambios en local y una instancia de prueba.
+Eventos propuestos: sala abierta, lugares ocupados, 48/48 cupos completos, sala en juego, finalización y cierre. Publicar primero número de asiento y ocupación, sin datos personales. Evitar spam mediante un mensaje de estado editable y anuncios en hitos clave.
+
+## YouTube
+
+Cada sala podrá tener un enlace de directo opcional administrado desde el panel. Validar que el enlace corresponda a YouTube y generar el reproductor desde el ID del vídeo. No aceptar HTML arbitrario ni URLs de otros dominios. Si el vídeo no permite inserción, ofrecer abrirlo directamente en YouTube.
+
+## Pagos y premios
+
+Checkout Pro y webhook de Mercado Pago no están implementados. La inscripción actual solo registra un lugar en D1; no comprueba cobro. Si se implementa cobro, separar estado de inscripción y estado de pago, confirmar el pago solo tras validar el webhook y la operación en servidor, y procesar eventos de forma idempotente.
+
+No implementar payouts ni reembolsos automáticos. Un crédito de próxima sala bonificada por Booyah requiere definir precio y reglas antes de programarlo; solo administración podrá otorgarlo tras verificar el resultado en Free Fire.
+
+## Métricas
+
+Se podrán guardar agregados anónimos diarios para medir tiempo a primera inscripción, tiempo a 24/48 y 48/48, porcentaje de salas completas en menos de cinco minutos y fuente agregada de captación (YouTube, Telegram, WhatsApp, Instagram). No guardar un historial personal de salas ni usar polling continuo.
+
+## Reglas operativas
+
+- No utilizar WebSockets ni consultas cada segundo para el roster.
+- Evitar llamadas duplicadas y notificaciones duplicadas.
+- Todas las validaciones de integridad ocurren en el Worker y/o D1, no solo en el navegador.
+- Aplicar cambios primero en staging y verificar migraciones, TypeScript y pruebas antes de preparar producción.
+- Preservar intactas las tablas y recursos históricos de Firebase mientras el backend nuevo siga en staging.
