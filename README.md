@@ -1,52 +1,49 @@
 # Salas Argentina
 
-Aplicación web para organizar salas privadas de Free Fire en modo SOLO, con un máximo de 48 jugadores y una única sala activa.
+Aplicación web para organizar una única sala privada de Free Fire en modo SOLO, con hasta 48 jugadores.
 
-## Funciones implementadas
+## Funciones del núcleo implementadas y probadas en staging
 
-- Perfil por ID de Free Fire: nickname, WhatsApp, alias de Mercado Pago y consentimiento para compartir el contacto.
-- Recuperación del perfil al volver a ingresar el ID de Free Fire.
-- Panel de administración con autenticación validada en Cloudflare Worker.
+- Perfil por ID de Free Fire: nickname, WhatsApp, alias de Mercado Pago y consentimiento de contacto.
+- Recuperación de perfil por ID.
+- Panel administrativo con autenticación en Cloudflare Worker.
 - Creación, actualización, finalización y cierre de la sala activa.
-- Inscripción de jugadores, control de duplicados y límite de 48 participantes.
-- Roster público con nickname, ID y WhatsApp autorizado.
+- Inscripción con control de duplicados y límite de 48 jugadores.
+- Número de asiento estable del 01 al 48, asignado por el servidor.
+- Credenciales del juego visibles únicamente al jugador inscripto.
 - Alias de Mercado Pago visible únicamente para administración.
-- ID y contraseña de la sala disponibles solamente para jugadores inscriptos.
-- Al cerrar la jornada se eliminan la sala y sus inscripciones; los perfiles se conservan.
+- Al cerrar la jornada se eliminan sala e inscripciones; los perfiles permanecen.
 
-## Kills y premios
+## Telegram y YouTube
 
-Free Fire es la fuente de verdad de las kills. La aplicación no registra kills, no calcula rankings ni valida resultados automáticamente. La administración contrasta los resultados en el juego y gestiona manualmente los premios usando el ID y el alias del jugador.
+- Telegram privado: notificaciones de perfil, inscripciones y estados de sala.
+- Telegram público: un aviso por cada asiento ocupado y aviso de sala completa, sin datos personales.
+- YouTube: enlace opcional administrable por sala; la vista de sala muestra el reproductor cuando hay un directo configurado.
 
-## Arquitectura
+Telegram usa secretos separados: `TELEGRAM_CHAT_ID` para administración y `TELEGRAM_PUBLIC_CHAT_ID` para el canal público. El bot debe ser administrador del canal con permiso para publicar.
 
-- Frontend estático: GitHub Pages.
+Una inscripción registrada no significa que se haya verificado un pago. Checkout Pro y webhook de Mercado Pago no están implementados.
+
+## Kills
+
+Free Fire es la fuente de verdad. La app no registra, calcula ni valida automáticamente kills o rankings. La administración revisa los resultados en el juego.
+
+## Arquitectura y staging
+
+- Frontend estático.
 - API: Cloudflare Worker.
 - Base de datos: Cloudflare D1.
-- Notificaciones administrativas: integración de Telegram preparada en el Worker.
+- Esta rama apunta al Worker y a la base D1 aislados de staging. No cambiarla a producción durante las pruebas.
 
-El navegador no accede directamente a D1. Los secretos administrativos y de Telegram no deben incluirse en los archivos del frontend ni en Git.
-
-## Estado de integraciones
-
-- **Cloudflare Worker + D1:** implementados y probados en el entorno aislado de staging.
-- **Autenticación administrativa:** implementada y probada en staging.
-- **Telegram:** código de notificaciones implementado; faltan configurar los secretos del bot y probar el envío real.
-- **Mercado Pago:** Checkout Pro y webhook no están implementados. No hay cobros, payouts ni reembolsos automáticos.
-
-## Entorno local de pruebas
-
-Esta rama apunta al Worker y a la base D1 de staging. No cambiar `worker/wrangler.toml` para apuntar a producción durante las pruebas.
-
-Desde la carpeta del proyecto, iniciar el frontend con:
+Desde la carpeta del proyecto, iniciar el frontend:
 
 ```cmd
 python -m http.server 5500
 ```
 
-Abrir `http://localhost:5500/`. El Worker de staging permite el origen local `http://localhost:5500`.
+Abrir `http://localhost:5500/`.
 
-Para validar el Worker:
+Validaciones locales:
 
 ```cmd
 cd worker
@@ -54,10 +51,9 @@ npm run typecheck
 python scripts/check_migration.py
 ```
 
-Las pruebas del ciclo de sala confirmaron que al cerrar una jornada se eliminan la sala y sus inscripciones, mientras que el perfil del jugador permanece en D1.
-
 ## Documentación
 
-- `docs/arquitectura.md`: arquitectura, reglas y decisiones del producto.
-- `docs/modelo-de-datos.md`: estructura lógica de datos.
-- `docs/contrato-api.md`: endpoints y contratos HTTP.
+- `docs/arquitectura.md`: arquitectura y reglas del producto.
+- `docs/modelo-de-datos.md`: tablas, relaciones y restricciones.
+- `docs/contrato-api.md`: rutas y respuestas.
+- `docs/roadmap-crecimiento.md`: alcance acotado de Telegram y YouTube.
