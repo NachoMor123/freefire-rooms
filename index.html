@@ -143,6 +143,15 @@
           <p>Inscribite para acceder al ID y la contraseña de la sala.</p>
           <p>El cupo máximo es de 48 jugadores. La información de la sala se actualiza en esta pantalla.</p>
         </div>
+        <section class="youtube-live surface" id="youtube-live" hidden>
+          <div class="youtube-live-title">🔴 DIRECTO DE LA SALA</div>
+          <div class="youtube-frame">
+            <iframe id="youtube-player" title="Directo de Salas Argentina en YouTube"
+              src="" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+          </div>
+          <a class="youtube-open" id="youtube-open" href="#" target="_blank" rel="noopener noreferrer">ABRIR EN YOUTUBE ↗</a>
+        </section>
       </article>
 
       <section class="surface roster">
@@ -182,6 +191,9 @@
           <input id="admin-game-room-id" type="text" maxlength="40" required>
           <label for="admin-game-room-password">CONTRASEÑA</label>
           <input id="admin-game-room-password" type="text" maxlength="40" required>
+          <label for="youtube-live-url">ENLACE DEL DIRECTO DE YOUTUBE (OPCIONAL)</label>
+          <input id="youtube-live-url" type="url" maxlength="300" placeholder="https://youtube.com/live/...">
+          <p class="help">Si cargás un directo, aparecerá en la pantalla de la sala.</p>
           <button class="primary-button wide" id="save-room" type="submit">PUBLICAR SALA <span>→</span></button>
         </form>
         <button class="primary-button wide" id="finish-room" type="button" hidden>FINALIZAR SALA <span>→</span></button>
