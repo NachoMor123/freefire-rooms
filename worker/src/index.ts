@@ -794,7 +794,7 @@ async function getPaymentStatus(
     try {
       intent = await syncPaymentIntentWithMercadoPago(env, intent, ctx);
     } catch (error) {
-      console.error("No se pudo consultar el estado del pago:", intent.id, error);
+      console.error("No se pudo consultar el estado del pago:", paymentIntentId, error);
     }
   }
 
