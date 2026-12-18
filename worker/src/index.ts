@@ -831,21 +831,43 @@ async function createPaymentCheckout(
   const now = nowDate.toISOString();
   const expiresAt = new Date(nowDate.getTime() + 20 * 60 * 1000).toISOString();
 
-  const reserved = await env.DB.prepare(
-    "WITH RECURSIVE seat_candidates(seat_number) AS (" +
-      "SELECT 1 UNION ALL SELECT seat_number + 1 FROM seat_candidates WHERE seat_number < 48" +
-    ") " +
-    "INSERT INTO sa_payment_intents " +
-      "(id, room_id, free_fire_id, seat_number, external_reference, amount_ars, status, expires_at, created_at, updated_at) " +
-    "SELECT ?, r.room_id, ?, s.seat_number, ?, 1400, 'pending', ?, ?, ? " +
-    "FROM sa_active_room r JOIN seat_candidates s " +
-    "WHERE r.slot = 1 AND r.room_id = ? AND r.phase = 'published' AND r.starts_at > ? " +
-      "AND NOT EXISTS (SELECT 1 FROM sa_room_registrations x WHERE x.room_id = r.room_id AND x.seat_number = s.seat_number) " +
-      "AND NOT EXISTS (SELECT 1 FROM sa_payment_intents p WHERE p.room_id = r.room_id AND p.seat_number = s.seat_number AND p.status = 'pending') " +
-    "ORDER BY s.seat_number LIMIT 1 " +
-    "RETURNING id, room_id, free_fire_id, seat_number, external_reference, amount_ars, status, expires_at"
-  ).bind(paymentIntentId, playerId, externalReference, expiresAt, now, now, room.room_id, now)
-    .first<Pick<PaymentIntentRow, "id" | "room_id" | "free_fire_id" | "seat_number" | "external_reference" | "amount_ars" | "status" | "expires_at">>();
+  let reserved: Pick<PaymentIntentRow, "id" | "room_id" | "free_fire_id" | "seat_number" | "external_reference" | "amount_ars" | "status" | "expires_at"> | null = null;
+  try {
+    reserved = await env.DB.prepare(
+      "WITH RECURSIVE seat_candidates(seat_number) AS (" +
+        "SELECT 1 UNION ALL SELECT seat_number + 1 FROM seat_candidates WHERE seat_number < 48" +
+      ") " +
+      "INSERT INTO sa_payment_intents " +
+        "(id, room_id, free_fire_id, seat_number, external_reference, amount_ars, status, expires_at, created_at, updated_at) " +
+      "SELECT ?, r.room_id, ?, s.seat_number, ?, 1400, 'pending', ?, ?, ? " +
+      "FROM sa_active_room r JOIN seat_candidates s " +
+      "WHERE r.slot = 1 AND r.room_id = ? AND r.phase = 'published' AND r.starts_at > ? " +
+        "AND NOT EXISTS (SELECT 1 FROM sa_room_registrations x WHERE x.room_id = r.room_id AND x.seat_number = s.seat_number) " +
+        "AND NOT EXISTS (SELECT 1 FROM sa_payment_intents p WHERE p.room_id = r.room_id AND p.seat_number = s.seat_number AND p.status = 'pending') " +
+      "ORDER BY s.seat_number LIMIT 1 " +
+      "RETURNING id, room_id, free_fire_id, seat_number, external_reference, amount_ars, status, expires_at"
+    ).bind(paymentIntentId, playerId, externalReference, expiresAt, now, now, room.room_id, now)
+      .first<Pick<PaymentIntentRow, "id" | "room_id" | "free_fire_id" | "seat_number" | "external_reference" | "amount_ars" | "status" | "expires_at">>();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (!message.includes("UNIQUE constraint failed")) throw error;
+    const samePlayerPending = await env.DB.prepare(
+      "SELECT id, room_id, free_fire_id, seat_number, external_reference, mp_preference_id, mp_payment_id, " +
+      "checkout_url, amount_ars, status, mp_status, mp_status_detail, expires_at " +
+      "FROM sa_payment_intents WHERE room_id = ? AND free_fire_id = ? AND status = 'pending' LIMIT 1"
+    ).bind(room.room_id, playerId).first<PaymentIntentRow>();
+    if (samePlayerPending?.checkout_url) {
+      return ok({
+        paymentId: samePlayerPending.id,
+        checkoutUrl: samePlayerPending.checkout_url,
+        seatNumber: samePlayerPending.seat_number,
+        amountArs: samePlayerPending.amount_ars,
+        expiresAt: samePlayerPending.expires_at,
+        reused: true
+      }, cors);
+    }
+    return fail("PAYMENT_IN_PROGRESS", "Estamos preparando tu enlace de pago o reservando el lugar. Esperá unos segundos y volvé a intentarlo.", 409, cors);
+  }
 
   if (!reserved) {
     return fail("ROOM_FULL", "La sala ya no tiene lugares disponibles o las inscripciones se cerraron.", 409, cors);
