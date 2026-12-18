@@ -2,15 +2,23 @@ export interface MercadoPagoEnv {
   MP_ACCESS_TOKEN?: string;
 }
 
-export interface MercadoPagoOrder {
+export interface MercadoPagoPreference {
   id?: string;
+  init_point?: string;
+  external_reference?: string;
+  expiration_date_to?: string;
+  [key: string]: unknown;
+}
+
+export interface MercadoPagoPayment {
+  id?: string | number;
   status?: string;
   status_detail?: string;
   external_reference?: string;
-  total_amount?: string | number;
-  currency?: string;
-  checkout_url?: string;
-  expiration_time?: string;
+  currency_id?: string;
+  transaction_amount?: string | number;
+  preference_id?: string;
+  date_approved?: string | null;
   [key: string]: unknown;
 }
 
@@ -18,6 +26,14 @@ interface MercadoPagoError {
   message?: string;
   error?: string;
   cause?: Array<{ description?: string; code?: string }>;
+}
+
+interface PreferenceSearchResponse {
+  elements?: MercadoPagoPreference[];
+}
+
+interface PaymentSearchResponse {
+  results?: MercadoPagoPayment[];
 }
 
 async function mercadoPagoRequest<T>(
@@ -50,57 +66,93 @@ async function mercadoPagoRequest<T>(
   return payload as T;
 }
 
-export async function createMercadoPagoOrder(
+function returnUrl(base: string, result: "success" | "failure" | "pending", paymentIntentId: string): string {
+  const url = new URL(base);
+  url.searchParams.set("mp_payment", result);
+  url.searchParams.set("payment_id", paymentIntentId);
+  return url.toString();
+}
+
+export async function createMercadoPagoPreference(
   env: MercadoPagoEnv,
   input: {
-    paymentIntentId: string;
     externalReference: string;
     returnBaseUrl: string;
+    expiresAt: string;
   }
-): Promise<MercadoPagoOrder> {
-  const makeReturnUrl = (result: "success" | "failure" | "pending"): string => {
-    const url = new URL(input.returnBaseUrl);
-    url.searchParams.set("mp_payment", result);
-    url.searchParams.set("payment_id", input.paymentIntentId);
-    return url.toString();
-  };
-
+): Promise<MercadoPagoPreference> {
   const body = {
-    type: "online",
-    processing_mode: "manual",
-    capture_mode: "automatic_async",
-    total_amount: "1400.00",
+    items: [{
+      id: "salas-argentina-inscripcion",
+      title: "Inscripción Salas Argentina - Free Fire SOLO",
+      description: "Inscripción individual a una sala privada de hasta 48 jugadores.",
+      quantity: 1,
+      currency_id: "ARS",
+      unit_price: 1400
+    }],
     external_reference: input.externalReference,
-    description: "Inscripción a sala privada Free Fire - Salas Argentina",
-    expiration_time: "PT15M",
-    config: {
-      online: {
-        success_url: makeReturnUrl("success"),
-        failure_url: makeReturnUrl("failure"),
-        pending_url: makeReturnUrl("pending"),
-        auto_return: "approved"
-      }
-    }
+    expires: true,
+    expiration_date_from: new Date().toISOString(),
+    expiration_date_to: input.expiresAt,
+    back_urls: {
+      success: returnUrl(input.returnBaseUrl, "success", input.externalReference),
+      failure: returnUrl(input.returnBaseUrl, "failure", input.externalReference),
+      pending: returnUrl(input.returnBaseUrl, "pending", input.externalReference)
+    },
+    auto_return: "approved"
   };
 
-  return mercadoPagoRequest<MercadoPagoOrder>(env, "/v1/orders", {
+  return mercadoPagoRequest<MercadoPagoPreference>(env, "/checkout/preferences", {
     method: "POST",
-    headers: {
-      "X-Idempotency-Key": input.paymentIntentId
-    },
     body: JSON.stringify(body)
   });
 }
 
-export async function getMercadoPagoOrder(
+export async function searchMercadoPagoPreferences(
   env: MercadoPagoEnv,
-  orderId: string
-): Promise<MercadoPagoOrder> {
-  return mercadoPagoRequest<MercadoPagoOrder>(
+  externalReference: string
+): Promise<MercadoPagoPreference[]> {
+  const params = new URLSearchParams({
+    external_reference: externalReference,
+    limit: "10",
+    offset: "0"
+  });
+  const result = await mercadoPagoRequest<PreferenceSearchResponse>(
     env,
-    "/v1/orders/" + encodeURIComponent(orderId),
+    "/checkout/preferences/search?" + params.toString(),
     { method: "GET" }
   );
+  return result.elements ?? [];
+}
+
+export async function getMercadoPagoPayment(
+  env: MercadoPagoEnv,
+  paymentId: string
+): Promise<MercadoPagoPayment> {
+  return mercadoPagoRequest<MercadoPagoPayment>(
+    env,
+    "/v1/payments/" + encodeURIComponent(paymentId),
+    { method: "GET" }
+  );
+}
+
+export async function searchMercadoPagoPayments(
+  env: MercadoPagoEnv,
+  externalReference: string
+): Promise<MercadoPagoPayment[]> {
+  const params = new URLSearchParams({
+    external_reference: externalReference,
+    sort: "date_created",
+    criteria: "desc",
+    limit: "10",
+    offset: "0"
+  });
+  const result = await mercadoPagoRequest<PaymentSearchResponse>(
+    env,
+    "/v1/payments/search?" + params.toString(),
+    { method: "GET" }
+  );
+  return result.results ?? [];
 }
 
 export async function verifyMercadoPagoWebhookSignature(
