@@ -1,4 +1,10 @@
 import { notifyProfileSaved, notifyRegistration, notifyRoomState } from "./telegram";
+import {
+  createMercadoPagoOrder,
+  getMercadoPagoOrder,
+  verifyMercadoPagoWebhookSignature,
+  type MercadoPagoOrder
+} from "./mercadopago";
 
 interface Env {
   DB: D1Database;
@@ -8,6 +14,9 @@ interface Env {
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_CHAT_ID?: string;
   TELEGRAM_PUBLIC_CHAT_ID?: string;
+  MP_ACCESS_TOKEN?: string;
+  MP_WEBHOOK_SECRET?: string;
+  MP_RETURN_URL?: string;
 }
 
 interface PlayerRow {
@@ -39,6 +48,21 @@ interface RegistrationRow {
   share_contact: number;
   registered_at: string;
   seat_number: number;
+}
+
+interface PaymentIntentRow {
+  id: string;
+  room_id: string;
+  free_fire_id: string;
+  seat_number: number;
+  external_reference: string;
+  mp_order_id: string | null;
+  checkout_url: string | null;
+  amount_ars: number;
+  status: "pending" | "approved" | "rejected" | "cancelled" | "expired" | "refunded" | "charged_back";
+  mp_status: string | null;
+  mp_status_detail: string | null;
+  expires_at: string;
 }
 
 interface RateLimitDecision {
@@ -477,7 +501,146 @@ async function isMyRegistration(
   return ok(Boolean(registration), cors);
 }
 
-async function registerForActiveRoom(
+async function getPaymentIntent(
+  env: Env,
+  paymentIntentId: string
+): Promise<PaymentIntentRow | null> {
+  return env.DB.prepare(
+    "SELECT id, room_id, free_fire_id, seat_number, external_reference, mp_order_id, checkout_url, " +
+    "amount_ars, status, mp_status, mp_status_detail, expires_at " +
+    "FROM sa_payment_intents WHERE id = ? LIMIT 1"
+  ).bind(paymentIntentId).first<PaymentIntentRow>();
+}
+
+async function confirmApprovedPayment(
+  env: Env,
+  intent: PaymentIntentRow,
+  order: MercadoPagoOrder,
+  ctx: ExecutionContext
+): Promise<void> {
+  const orderAmount = Number(order.total_amount);
+  const paidAmount = Number(order.total_paid_amount ?? order.total_amount);
+  if (
+    order.external_reference !== intent.external_reference ||
+    order.currency !== "ARS" ||
+    orderAmount !== intent.amount_ars ||
+    paidAmount !== intent.amount_ars
+  ) {
+    console.error("Mercado Pago order does not match its reserved payment intent.", {
+      paymentIntentId: intent.id,
+      orderId: order.id,
+      currency: order.currency,
+      totalAmount: order.total_amount,
+      totalPaidAmount: order.total_paid_amount
+    });
+    return;
+  }
+
+  const now = new Date().toISOString();
+  const results = await env.DB.batch([
+    env.DB.prepare(
+      "UPDATE sa_payment_intents SET status = 'approved', mp_order_id = ?, mp_status = ?, " +
+      "mp_status_detail = ?, confirmed_at = COALESCE(confirmed_at, ?), updated_at = ? " +
+      "WHERE id = ? AND status IN ('pending', 'approved') " +
+      "AND EXISTS (SELECT 1 FROM sa_active_room WHERE slot = 1 AND room_id = sa_payment_intents.room_id)"
+    ).bind(order.id ?? intent.mp_order_id, order.status ?? "processed", order.status_detail ?? "accredited", now, now, intent.id),
+    env.DB.prepare(
+      "INSERT INTO sa_room_registrations (id, room_id, free_fire_id, seat_number) " +
+      "SELECT ?, p.room_id, p.free_fire_id, p.seat_number " +
+      "FROM sa_payment_intents p " +
+      "WHERE p.id = ? AND p.status = 'approved' " +
+      "AND EXISTS (SELECT 1 FROM sa_active_room r WHERE r.slot = 1 AND r.room_id = p.room_id) " +
+      "ON CONFLICT(room_id, free_fire_id) DO NOTHING"
+    ).bind(crypto.randomUUID(), intent.id)
+  ]);
+
+  if (Number(results[1]?.meta.changes ?? 0) !== 1) return;
+
+  const player = await env.DB.prepare(
+    "SELECT p.nickname FROM sa_players p " +
+    "JOIN sa_payment_intents i ON i.free_fire_id = p.free_fire_id WHERE i.id = ? LIMIT 1"
+  ).bind(intent.id).first<{ nickname: string | null }>();
+  const count = await env.DB.prepare(
+    "SELECT COUNT(*) AS total FROM sa_room_registrations WHERE room_id = ?"
+  ).bind(intent.room_id).first<{ total: number }>();
+
+  ctx.waitUntil(notifyRegistration(env, {
+    seatNumber: intent.seat_number,
+    registeredCount: Number(count?.total ?? 0),
+    freeFireId: intent.free_fire_id,
+    nickname: player?.nickname ?? intent.free_fire_id
+  }).catch(error => console.error("No se pudo notificar el pago confirmado a Telegram:", error)));
+}
+
+async function applyMercadoPagoOrder(
+  env: Env,
+  intent: PaymentIntentRow,
+  order: MercadoPagoOrder,
+  ctx: ExecutionContext
+): Promise<void> {
+  if (order.external_reference !== intent.external_reference) {
+    console.error("Mercado Pago external_reference mismatch.", intent.id, order.id);
+    return;
+  }
+
+  if (order.status === "processed" && order.status_detail === "accredited") {
+    await confirmApprovedPayment(env, intent, order, ctx);
+    return;
+  }
+
+  let localStatus: PaymentIntentRow["status"] | null = null;
+  if (order.status === "failed") localStatus = "rejected";
+  else if (order.status === "expired") localStatus = "expired";
+  else if (order.status === "canceled" || order.status === "cancelled") localStatus = "cancelled";
+  else if (order.status === "refunded") localStatus = "refunded";
+  else if (order.status === "charged_back") localStatus = "charged_back";
+
+  await env.DB.prepare(
+    "UPDATE sa_payment_intents SET mp_order_id = ?, mp_status = ?, mp_status_detail = ?, " +
+    "status = CASE WHEN status = 'approved' THEN status ELSE COALESCE(?, status) END, updated_at = ? " +
+    "WHERE id = ? AND status IN ('pending', 'approved')"
+  ).bind(order.id ?? intent.mp_order_id, order.status ?? null, order.status_detail ?? null, localStatus, new Date().toISOString(), intent.id).run();
+}
+
+async function syncPaymentIntentWithMercadoPago(
+  env: Env,
+  intent: PaymentIntentRow,
+  ctx: ExecutionContext
+): Promise<PaymentIntentRow | null> {
+  if (!intent.mp_order_id) return intent;
+  const order = await getMercadoPagoOrder(env, intent.mp_order_id);
+  await applyMercadoPagoOrder(env, intent, order, ctx);
+  return getPaymentIntent(env, intent.id);
+}
+
+async function reconcileExpiredPaymentIntents(
+  env: Env,
+  ctx: ExecutionContext
+): Promise<void> {
+  const now = new Date().toISOString();
+  const result = await env.DB.prepare(
+    "SELECT id, room_id, free_fire_id, seat_number, external_reference, mp_order_id, checkout_url, " +
+    "amount_ars, status, mp_status, mp_status_detail, expires_at " +
+    "FROM sa_payment_intents WHERE status = 'pending' AND expires_at <= ? LIMIT 48"
+  ).bind(now).all<PaymentIntentRow>();
+
+  for (const intent of result.results ?? []) {
+    if (!intent.mp_order_id) {
+      await env.DB.prepare(
+        "UPDATE sa_payment_intents SET status = 'expired', updated_at = ? WHERE id = ? AND status = 'pending'"
+      ).bind(now, intent.id).run();
+      continue;
+    }
+    try {
+      await syncPaymentIntentWithMercadoPago(env, intent, ctx);
+    } catch (error) {
+      // Keep the seat reserved when Mercado Pago cannot be checked; never release a possibly paid seat.
+      console.error("No se pudo reconciliar un pago vencido:", intent.id, error);
+    }
+  }
+}
+
+async function createPaymentCheckout(
   request: Request,
   env: Env,
   ctx: ExecutionContext,
@@ -497,8 +660,10 @@ async function registerForActiveRoom(
     !profile.mp_alias ||
     profile.share_contact !== 1
   ) {
-    return fail("PROFILE_INCOMPLETE", "Completá y guardá todos los datos antes de inscribirte.", 400, cors);
+    return fail("PROFILE_INCOMPLETE", "Completá y guardá todos los datos antes de pagar.", 400, cors);
   }
+
+  await reconcileExpiredPaymentIntents(env, ctx);
 
   const room = await env.DB.prepare(
     "SELECT room_id, starts_at, phase FROM sa_active_room WHERE slot = 1 LIMIT 1"
@@ -508,99 +673,186 @@ async function registerForActiveRoom(
     return fail("ROOM_NOT_OPEN", "No hay una sala abierta para inscribirse.", 409, cors);
   }
 
-  const existing = await env.DB.prepare(
-    "SELECT id, seat_number FROM sa_room_registrations WHERE room_id = ? AND free_fire_id = ? LIMIT 1"
-  ).bind(room.room_id, playerId).first<{ id: string; seat_number: number }>();
-
-  if (existing) {
-    const count = await env.DB.prepare(
-      "SELECT COUNT(*) AS total FROM sa_room_registrations WHERE room_id = ?"
-    ).bind(room.room_id).first<{ total: number }>();
-    return ok({
-      id: existing.id,
-      seatNumber: existing.seat_number,
-      registeredCount: Number(count?.total ?? 0),
-      alreadyRegistered: true
-    }, cors);
+  const registered = await env.DB.prepare(
+    "SELECT seat_number FROM sa_room_registrations WHERE room_id = ? AND free_fire_id = ? LIMIT 1"
+  ).bind(room.room_id, playerId).first<{ seat_number: number }>();
+  if (registered) {
+    return ok({ alreadyRegistered: true, seatNumber: registered.seat_number }, cors);
   }
 
-  const registrationId = crypto.randomUUID();
-  let seatNumber = 0;
+  const existingPending = await env.DB.prepare(
+    "SELECT id, room_id, free_fire_id, seat_number, external_reference, mp_order_id, checkout_url, " +
+    "amount_ars, status, mp_status, mp_status_detail, expires_at " +
+    "FROM sa_payment_intents WHERE room_id = ? AND free_fire_id = ? AND status = 'pending' LIMIT 1"
+  ).bind(room.room_id, playerId).first<PaymentIntentRow>();
+
+  if (existingPending) {
+    const refreshed = existingPending.mp_order_id
+      ? await syncPaymentIntentWithMercadoPago(env, existingPending, ctx)
+      : existingPending;
+    if (refreshed?.status === "approved") {
+      return ok({ alreadyRegistered: true, seatNumber: refreshed.seat_number }, cors);
+    }
+    if (refreshed?.status === "pending" && refreshed.checkout_url) {
+      if (new Date(refreshed.expires_at).getTime() > Date.now()) {
+        return ok({
+          paymentId: refreshed.id,
+          checkoutUrl: refreshed.checkout_url,
+          seatNumber: refreshed.seat_number,
+          amountArs: refreshed.amount_ars,
+          expiresAt: refreshed.expires_at,
+          reused: true
+        }, cors);
+      }
+      return fail("PAYMENT_STILL_PENDING", "El pago anterior todavía está pendiente de confirmación. No vuelvas a pagar; estamos verificándolo.", 409, cors);
+    }
+  }
+
+  const paymentIntentId = crypto.randomUUID();
+  const externalReference = "SA_" + paymentIntentId.replace(/-/g, "");
+  const nowDate = new Date();
+  const now = nowDate.toISOString();
+  const expiresAt = new Date(nowDate.getTime() + 20 * 60 * 1000).toISOString();
+
+  const reserved = await env.DB.prepare(
+    "WITH RECURSIVE seat_candidates(seat_number) AS (" +
+      "SELECT 1 UNION ALL SELECT seat_number + 1 FROM seat_candidates WHERE seat_number < 48" +
+    ") " +
+    "INSERT INTO sa_payment_intents " +
+      "(id, room_id, free_fire_id, seat_number, external_reference, amount_ars, status, expires_at, created_at, updated_at) " +
+    "SELECT ?, r.room_id, ?, s.seat_number, ?, 1400, 'pending', ?, ?, ? " +
+    "FROM sa_active_room r JOIN seat_candidates s " +
+    "WHERE r.slot = 1 AND r.room_id = ? AND r.phase = 'published' AND r.starts_at > ? " +
+      "AND NOT EXISTS (SELECT 1 FROM sa_room_registrations x WHERE x.room_id = r.room_id AND x.seat_number = s.seat_number) " +
+      "AND NOT EXISTS (SELECT 1 FROM sa_payment_intents p WHERE p.room_id = r.room_id AND p.seat_number = s.seat_number AND p.status = 'pending') " +
+    "ORDER BY s.seat_number LIMIT 1 " +
+    "RETURNING id, room_id, free_fire_id, seat_number, external_reference, amount_ars, status, expires_at"
+  ).bind(paymentIntentId, playerId, externalReference, expiresAt, now, now, room.room_id, now)
+    .first<Pick<PaymentIntentRow, "id" | "room_id" | "free_fire_id" | "seat_number" | "external_reference" | "amount_ars" | "status" | "expires_at">>();
+
+  if (!reserved) {
+    return fail("ROOM_FULL", "La sala ya no tiene lugares disponibles o las inscripciones se cerraron.", 409, cors);
+  }
+
   try {
-    const inserted = await env.DB.prepare(
-      "INSERT INTO sa_room_registrations (id, room_id, free_fire_id, seat_number) " +
-      "SELECT ?, room_id, ?, COALESCE((" +
-      "SELECT MAX(seat_number) + 1 FROM sa_room_registrations " +
-      "WHERE room_id = sa_active_room.room_id), 1) " +
-      "FROM sa_active_room WHERE slot = 1 AND room_id = ? " +
-      "AND phase = 'published' AND starts_at > ? " +
-      "AND (SELECT COUNT(*) FROM sa_room_registrations " +
-      "WHERE room_id = sa_active_room.room_id) < 48 " +
-      "RETURNING seat_number"
-    ).bind(registrationId, playerId, room.room_id, new Date().toISOString())
-      .first<{ seat_number: number }>();
+    const order = await createMercadoPagoOrder(env, {
+      paymentIntentId,
+      externalReference,
+      returnBaseUrl: env.MP_RETURN_URL ?? "https://nachomor123.github.io/freefire-rooms/"
+    });
+    if (!order.id || !order.checkout_url) {
+      throw new Error("MERCADOPAGO_INVALID_ORDER_RESPONSE");
+    }
 
-    if (!inserted) {
-      const duplicate = await env.DB.prepare(
-        "SELECT id, seat_number FROM sa_room_registrations WHERE room_id = ? AND free_fire_id = ? LIMIT 1"
-      ).bind(room.room_id, playerId).first<{ id: string; seat_number: number }>();
-      if (duplicate) {
-        const count = await env.DB.prepare(
-          "SELECT COUNT(*) AS total FROM sa_room_registrations WHERE room_id = ?"
-        ).bind(room.room_id).first<{ total: number }>();
-        return ok({
-          id: duplicate.id,
-          seatNumber: duplicate.seat_number,
-          registeredCount: Number(count?.total ?? 0),
-          alreadyRegistered: true
-        }, cors);
-      }
-      return fail("ROOM_FULL", "La sala completó sus 48 lugares o cerró las inscripciones.", 409, cors);
-    }
-    seatNumber = inserted.seat_number;
+    await env.DB.prepare(
+      "UPDATE sa_payment_intents SET mp_order_id = ?, checkout_url = ?, mp_status = ?, " +
+      "mp_status_detail = ?, updated_at = ? WHERE id = ? AND status = 'pending'"
+    ).bind(order.id, order.checkout_url, order.status ?? "created", order.status_detail ?? "created", new Date().toISOString(), paymentIntentId).run();
+
+    return ok({
+      paymentId: paymentIntentId,
+      checkoutUrl: order.checkout_url,
+      seatNumber: reserved.seat_number,
+      amountArs: 1400,
+      expiresAt
+    }, cors, 201);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (message.includes("ROOM_FULL")) {
-      return fail("ROOM_FULL", "La sala ya completó sus 48 lugares.", 409, cors);
-    }
-    if (message.includes("UNIQUE constraint failed")) {
-      const duplicate = await env.DB.prepare(
-        "SELECT id, seat_number FROM sa_room_registrations WHERE room_id = ? AND free_fire_id = ? LIMIT 1"
-      ).bind(room.room_id, playerId).first<{ id: string; seat_number: number }>();
-      if (duplicate) {
-        const count = await env.DB.prepare(
-          "SELECT COUNT(*) AS total FROM sa_room_registrations WHERE room_id = ?"
-        ).bind(room.room_id).first<{ total: number }>();
-        return ok({
-          id: duplicate.id,
-          seatNumber: duplicate.seat_number,
-          registeredCount: Number(count?.total ?? 0),
-          alreadyRegistered: true
-        }, cors);
-      }
-    }
-    console.error("Error al inscribir jugador:", error);
-    return fail("REGISTRATION_FAILED", "No se pudo completar la inscripción.", 409, cors);
+    console.error("No se pudo crear la orden de Mercado Pago:", paymentIntentId, error);
+    await env.DB.prepare(
+      "UPDATE sa_payment_intents SET status = 'rejected', mp_status = 'creation_failed', updated_at = ? " +
+      "WHERE id = ? AND status = 'pending'"
+    ).bind(new Date().toISOString(), paymentIntentId).run();
+    return fail("MERCADOPAGO_CREATE_FAILED", "No se pudo iniciar el pago. No se realizó ningún cobro; intentá nuevamente.", 502, cors);
+  }
+}
+
+async function getPaymentStatus(
+  request: Request,
+  url: URL,
+  env: Env,
+  ctx: ExecutionContext,
+  cors: Headers
+): Promise<Response> {
+  const playerId = await requirePlayer(request, env, cors);
+  if (playerId instanceof Response) return playerId;
+
+  const prefix = "/v1/rooms/active/payments/";
+  const paymentIntentId = decodeURIComponent(url.pathname.slice(prefix.length));
+  if (!/^[0-9a-f-]{36}$/i.test(paymentIntentId)) {
+    return fail("INVALID_PAYMENT_ID", "El identificador del pago no es válido.", 400, cors);
   }
 
-  const count = await env.DB.prepare(
-    "SELECT COUNT(*) AS total FROM sa_room_registrations WHERE room_id = ?"
-  ).bind(room.room_id).first<{ total: number }>();
-  const registeredCount = Number(count?.total ?? 0);
+  let intent = await env.DB.prepare(
+    "SELECT id, room_id, free_fire_id, seat_number, external_reference, mp_order_id, checkout_url, " +
+    "amount_ars, status, mp_status, mp_status_detail, expires_at " +
+    "FROM sa_payment_intents WHERE id = ? AND free_fire_id = ? LIMIT 1"
+  ).bind(paymentIntentId, playerId).first<PaymentIntentRow>();
 
-  ctx.waitUntil(notifyRegistration(env, {
-    seatNumber,
-    registeredCount,
-    freeFireId: playerId,
-    nickname: profile.nickname
-  }).catch(error => console.error("No se pudo enviar el aviso de inscripción a Telegram:", error)));
+  if (!intent) return fail("PAYMENT_NOT_FOUND", "No encontramos ese intento de pago.", 404, cors);
+
+  if (intent.status === "pending" && intent.mp_order_id) {
+    try {
+      intent = await syncPaymentIntentWithMercadoPago(env, intent, ctx);
+    } catch (error) {
+      console.error("No se pudo consultar el estado del pago:", intent.id, error);
+    }
+  }
 
   return ok({
-    id: registrationId,
-    seatNumber,
-    registeredCount,
-    alreadyRegistered: false
-  }, cors, 201);
+    paymentId: intent?.id,
+    status: intent?.status,
+    seatNumber: intent?.seat_number,
+    amountArs: intent?.amount_ars,
+    expiresAt: intent?.expires_at
+  }, cors);
+}
+
+async function handleMercadoPagoWebhook(
+  request: Request,
+  url: URL,
+  env: Env,
+  ctx: ExecutionContext,
+  cors: Headers
+): Promise<Response> {
+  if (!env.MP_WEBHOOK_SECRET) {
+    return fail("WEBHOOK_NOT_CONFIGURED", "La firma de Mercado Pago todavía no está configurada.", 503, cors);
+  }
+
+  const body = await readJson(request);
+  const dataId = url.searchParams.get("data.id") ??
+    (typeof body?.data === "object" && body.data !== null && "id" in body.data
+      ? String((body.data as { id: unknown }).id)
+      : null);
+  const eventType = url.searchParams.get("type") ?? (typeof body?.type === "string" ? body.type : "");
+  if (eventType && eventType !== "order") return ok({ received: true, ignored: true }, cors);
+  if (!dataId) return fail("INVALID_WEBHOOK", "Falta el identificador de la orden.", 400, cors);
+
+  const validSignature = await verifyMercadoPagoWebhookSignature(
+    request.headers.get("x-signature"),
+    request.headers.get("x-request-id"),
+    dataId,
+    env.MP_WEBHOOK_SECRET
+  );
+  if (!validSignature) return fail("INVALID_WEBHOOK_SIGNATURE", "La firma de Mercado Pago no es válida.", 401, cors);
+
+  const order = await getMercadoPagoOrder(env, dataId);
+  if (!order.id || !order.external_reference) return ok({ received: true, ignored: true }, cors);
+
+  const intent = await env.DB.prepare(
+    "SELECT id, room_id, free_fire_id, seat_number, external_reference, mp_order_id, checkout_url, " +
+    "amount_ars, status, mp_status, mp_status_detail, expires_at " +
+    "FROM sa_payment_intents WHERE external_reference = ? LIMIT 1"
+  ).bind(order.external_reference).first<PaymentIntentRow>();
+
+  if (!intent || (intent.mp_order_id && intent.mp_order_id !== order.id)) {
+    return ok({ received: true, ignored: true }, cors);
+  }
+
+  await env.DB.prepare(
+    "UPDATE sa_payment_intents SET mp_order_id = ?, updated_at = ? WHERE id = ? AND mp_order_id IS NULL"
+  ).bind(order.id, new Date().toISOString(), intent.id).run();
+  await applyMercadoPagoOrder(env, intent, order, ctx);
+  return ok({ received: true }, cors);
 }
 
 async function adminSignature(expiry: string, secret: string): Promise<string> {
@@ -785,6 +1037,15 @@ async function getAdminRoster(
 }
 
 async function finishActiveRoom(env: Env, ctx: ExecutionContext, cors: Headers): Promise<Response> {
+  await reconcileExpiredPaymentIntents(env, ctx);
+  const pendingPayments = await env.DB.prepare(
+    "SELECT COUNT(*) AS total FROM sa_payment_intents p " +
+    "JOIN sa_active_room r ON r.room_id = p.room_id WHERE r.slot = 1 AND p.status = 'pending'"
+  ).first<{ total: number }>();
+  if (Number(pendingPayments?.total ?? 0) > 0) {
+    return fail("PENDING_PAYMENTS_EXIST", "Todavía hay pagos pendientes. Esperá su resolución antes de finalizar la sala.", 409, cors);
+  }
+
   const now = new Date().toISOString();
   const updated = await env.DB.prepare(
     "UPDATE sa_active_room SET phase = 'processing_payments', updated_at = ? " +
@@ -864,8 +1125,17 @@ export default {
       if (request.method === "GET" && url.pathname === "/v1/rooms/active/registrations/me") {
         return await isMyRegistration(request, env, cors);
       }
+      if (request.method === "POST" && url.pathname === "/v1/rooms/active/payments") {
+        return await createPaymentCheckout(request, env, ctx, cors);
+      }
+      if (request.method === "GET" && url.pathname.startsWith("/v1/rooms/active/payments/")) {
+        return await getPaymentStatus(request, url, env, ctx, cors);
+      }
       if (request.method === "POST" && url.pathname === "/v1/rooms/active/registrations") {
-        return await registerForActiveRoom(request, env, ctx, cors);
+        return fail("PAYMENT_REQUIRED", "La inscripción se confirma únicamente después de aprobar el pago.", 402, cors);
+      }
+      if (request.method === "POST" && url.pathname === "/v1/payments/mercadopago/webhook") {
+        return await handleMercadoPagoWebhook(request, url, env, ctx, cors);
       }
 
       if (url.pathname.startsWith("/v1/admin/")) {
@@ -894,5 +1164,13 @@ export default {
       console.error("Error interno de la API:", error);
       return fail("INTERNAL_ERROR", "Ocurrió un error interno.", 500, cors);
     }
+  },
+
+  async scheduled(
+    _controller: ScheduledController,
+    env: Env,
+    ctx: ExecutionContext
+  ): Promise<void> {
+    ctx.waitUntil(reconcileExpiredPaymentIntents(env, ctx));
   }
 };
