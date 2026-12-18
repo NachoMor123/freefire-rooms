@@ -93,14 +93,15 @@ export async function notifyRegistration(
   const full = registration.registeredCount >= 48;
 
   const privateMessage = [
-    "🟢 <b>Nueva inscripción registrada</b>",
+    "🟢 <b>NUEVA INSCRIPCIÓN CONFIRMADA</b>",
     "",
     `🪑 Lugar: <b>${seat}/48</b>`,
     `👥 Ocupación: <b>${registration.registeredCount}/48</b>`,
     `🎮 Jugador: ${escapeHtml(registration.nickname)}`,
     `🆔 ID Free Fire: <code>${escapeHtml(registration.freeFireId)}</code>`,
+    `💰 Importe: <b>$1.400 ARS</b>`,
     "",
-    "Estado: inscripción registrada. Este aviso no confirma un pago."
+    "✅ Pago aprobado y acreditado por Mercado Pago."
   ].join("\n");
 
   const publicMessage = full
