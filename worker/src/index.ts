@@ -1,6 +1,7 @@
 import { notifyProfileSaved, notifyRegistration, notifyRoomState } from "./telegram";
 import {
   createMercadoPagoPreference,
+  getMercadoPagoPreference,
   getMercadoPagoPayment,
   searchMercadoPagoPayments,
   searchMercadoPagoPreferences,
@@ -720,7 +721,18 @@ async function recoverMercadoPagoPreference(
   externalReference: string
 ): Promise<MercadoPagoPreference | null> {
   const preferences = await searchMercadoPagoPreferences(env, externalReference);
-  return preferences.find(item => item.external_reference === externalReference && item.id && item.init_point) ?? null;
+  const candidate = preferences.find(item => item.external_reference === externalReference && item.id);
+  if (!candidate?.id) return null;
+
+  const detail = await getMercadoPagoPreference(env, candidate.id);
+  if (
+    detail.external_reference !== externalReference ||
+    detail.preference_expired === true ||
+    !detail.init_point
+  ) {
+    return null;
+  }
+  return detail;
 }
 
 async function createOrRecoverCheckout(
