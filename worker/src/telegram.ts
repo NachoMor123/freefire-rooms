@@ -19,7 +19,7 @@ export interface RegistrationNotification {
   nickname: string;
 }
 
-export type RoomStateEvent = "published" | "finished" | "closed";
+export type RoomStateEvent = "published" | "finished";
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => ({
@@ -107,13 +107,16 @@ export async function notifyRegistration(
     ? [
         "🔴 <b>SALA COMPLETA</b>",
         "",
-        "🪑 Lugar <b>48/48</b> ocupado.",
+        `🪑 Lugar <b>${seat}/48</b> ocupado.`,
+        `🎮 Jugador: <b>${escapeHtml(registration.nickname)}</b>`,
+        `👥 Ocupación: <b>${registration.registeredCount}/48</b>`,
         "⛔ Cupos cerrados."
       ].join("\n")
     : [
         "🟢 <b>NUEVO LUGAR OCUPADO</b>",
         "",
         `🪑 Lugar <b>${seat}/48</b>`,
+        `🎮 Jugador: <b>${escapeHtml(registration.nickname)}</b>`,
         `👥 Ocupación: <b>${registration.registeredCount}/48</b>`,
         "✅ Cupos abiertos."
       ].join("\n");
@@ -142,12 +145,8 @@ export async function notifyRoomState(
       detail: "Inscripciones abiertas. Cupos: 0/48."
     },
     finished: {
-      title: "🏁 <b>SALA FINALIZADA</b>",
-      detail: "La jornada terminó."
-    },
-    closed: {
-      title: "🔒 <b>SALA CERRADA</b>",
-      detail: "La sala fue cerrada y sus lugares quedaron liberados."
+      title: "💳 <b>PROCESANDO PAGOS</b>",
+      detail: "La sala finalizó. Los pagos están en proceso."
     }
   };
   const selected = messages[event];
