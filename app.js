@@ -503,7 +503,7 @@ $("close-room").addEventListener("click",async()=>{
 
 async function handlePaymentReturn(){
   const params=new URLSearchParams(window.location.search);
-  let paymentId=params.get("payment_id");
+  let paymentId=params.get("sa_payment_intent");
   if(!paymentId){
     try{paymentId=localStorage.getItem("sa.pending.payment.id");}catch{}
   }
@@ -529,6 +529,7 @@ async function handlePaymentReturn(){
     const cleanUrl=new URL(window.location.href);
     cleanUrl.searchParams.delete("mp_payment");
     cleanUrl.searchParams.delete("payment_id");
+    cleanUrl.searchParams.delete("sa_payment_intent");
     window.history.replaceState({},document.title,cleanUrl.toString());
   }
 }
