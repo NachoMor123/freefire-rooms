@@ -32,7 +32,12 @@ Las pruebas realizadas en staging verificaron perfiles, recuperación, autentica
 - Notificaciones privadas: Telegram Bot, mediante secretos del Worker.
 - Canal público de Telegram: separado del chat privado de administración; el bot será el publicador.
 - YouTube Live: enlace opcional administrado por sala.
-- Mercado Pago Checkout Pro y webhook: no implementados en el alcance actual.
+- Mercado Pago Checkout Pro mediante Preferences API: implementación en curso en la rama de trabajo.
+- Importe fijo de inscripción: ARS $1.400.
+- El checkout mantiene los medios de pago predeterminados de Mercado Pago; no se excluye Dinero en cuenta. Salas Argentina no pide ni almacena un correo en el perfil.
+- Los intentos de pago reservan temporalmente un asiento. Solo un pago verificado como `approved/accredited` crea la inscripción.
+- Webhook con validación HMAC y reconciliación programada: código incluido; aún requiere configurar la firma de Webhooks y completar pruebas en staging.
+- La migración `0004_mercadopago_payments.sql` todavía debe aplicarse al D1 de staging antes del despliegue del código de pagos.
 
 El navegador no accede directamente a D1. Los secretos de administración y Telegram nunca deben estar en los archivos del frontend ni en Git.
 
@@ -54,11 +59,11 @@ El chat privado del administrador usa `TELEGRAM_CHAT_ID`. Conserva las notificac
 
 El canal público usa una variable independiente, `TELEGRAM_PUBLIC_CHAT_ID`. Por cada inscripción nueva se publica el número de asiento (01/48 a 48/48) y la ocupación. El lugar 48 publica el aviso de sala completa/cupos cerrados. También se publican los estados de apertura, finalización y cierre.
 
-No publicar nickname, ID de Free Fire, WhatsApp, alias, credenciales de sala ni datos de sesión en el canal público. El consentimiento actual para compartir contacto con inscriptos no habilita publicaciones públicas de datos personales.
+El canal público publica el nickname junto con el número de asiento y la ocupación, según el requisito acordado. No publica ID de Free Fire, WhatsApp, alias, credenciales de sala ni datos de sesión.
 
 La asignación de asientos 1–48 ocurre en una única sentencia de inserción en el servidor y está respaldada por un índice único y triggers D1. Los reintentos y registros duplicados conservan el asiento original y no generan otra notificación.
 
-El endpoint de inscripción actual registra el lugar, pero no verifica pagos. Hasta que exista una integración de pagos, los avisos deben decir "inscripción registrada" y nunca "pago confirmado".
+El endpoint anterior de inscripción directa queda deshabilitado cuando se integra el checkout. El Worker crea la inscripción solo después de verificar directamente en Mercado Pago un pago aprobado y acreditado; nunca confía únicamente en la URL de retorno del navegador.
 
 ## YouTube
 
@@ -66,14 +71,15 @@ Cada sala podrá tener un enlace de directo opcional, editable desde ADMIN. Si h
 
 El Worker valida URLs HTTPS de YouTube y almacena únicamente el ID del vídeo. El frontend genera el reproductor desde `youtube-nocookie.com`; no acepta HTML arbitrario ni URLs de otros dominios.
 
-## Alcance de próximas funciones
+## Integración de pagos
 
-Las próximas funciones solicitadas son únicamente:
-1. Canal público de Telegram con avisos por cada lugar ocupado y sala completa.
-2. Avisos privados al administrador sobre inscripciones y estados de sala.
-3. Enlace/reproductor de YouTube administrable por sala.
+Checkout Pro usa Preferences API para mantener el flujo alojado por Mercado Pago sin incorporar un campo de correo a los perfiles. Se deja la selección predeterminada de medios de pago; Dinero en cuenta no se excluye y puede aparecer junto con tarjetas u otras opciones disponibles para la cuenta compradora. El backend fija ARS $1.400, crea una reserva temporal y verifica el pago consultando Mercado Pago antes de confirmar el asiento.
 
-No agregar premios por Booyah, métricas, estadísticas, campañas, notificaciones por hitos ni otros módulos.
+No habilitar cobros reales ni publicar el cambio hasta probar en staging creación de preferencias, retorno, Webhooks, pago aprobado, rechazado, pendiente, duplicado y vencimiento de reservas.
+
+## Alcance acordado
+
+Las funciones activas del producto son salas SOLO de 48 jugadores, Telegram, YouTube y cobro de inscripción. No agregar premios por Booyah, métricas, estadísticas, campañas ni notificaciones por hitos.
 
 ## Reglas operativas
 
