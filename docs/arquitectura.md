@@ -58,9 +58,9 @@ Las futuras asignaciones de asiento del 1 al 48 deben realizarse atómicamente e
 
 ## Privacidad del roster
 
-El alias nunca se incluye en la respuesta del roster público. El WhatsApp se devuelve únicamente cuando el consentimiento está marcado.
+El endpoint `GET /v1/rooms/active/roster` exige una sesión de jugador válida y comprueba que ese jugador esté inscripto en la sala activa. Solo entonces devuelve nickname, ID y WhatsApp cuando el consentimiento está marcado. El contador agregado sigue disponible para visitantes a través de `GET /v1/rooms/active`.
 
-Antes de producción, revisar que la ruta de roster solo permita acceder a los datos de contacto a la audiencia prevista por el producto (los jugadores inscriptos). Una ruta HTTP pública no debe asumirse privada por el solo hecho de que la interfaz oculte el enlace.
+El alias nunca se incluye en la respuesta del roster de jugadores. La privacidad se aplica en el Worker, no solo ocultando elementos de la interfaz. Esta validación quedó incorporada en la rama de staging y pasó la validación automatizada de TypeScript.
 
 ## Telegram público
 
