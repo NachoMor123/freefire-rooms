@@ -822,10 +822,7 @@ async function closeActiveRoom(env: Env, ctx: ExecutionContext, cors: Headers): 
     return fail("ROOM_NOT_READY_TO_CLOSE", "Primero finalizá la sala y completá la liquidación manual.", 409, cors);
   }
 
-  // Los perfiles y las credenciales de los jugadores permanecen.
-  ctx.waitUntil(notifyRoomState(env, "closed").catch(error =>
-    console.error("No se pudo notificar el cierre de la sala:", error)
-  ));
+  // El cierre libera la sala sin enviar una notificación de Telegram.
   return ok({ closed: true, historyRetained: false }, cors);
 }
 
