@@ -436,7 +436,7 @@ async function getPublicRoster(
     "r.registered_at, r.seat_number " +
     "FROM sa_room_registrations r " +
     "JOIN sa_players p ON p.free_fire_id = r.free_fire_id " +
-    "WHERE r.room_id = ? ORDER BY r.registered_at, r.id LIMIT ? OFFSET ?"
+    "WHERE r.room_id = ? ORDER BY r.seat_number LIMIT ? OFFSET ?"
   ).bind(room.room_id, limit, offset).all<RegistrationRow>();
 
   const items = (result.results ?? []).map(row => ({
