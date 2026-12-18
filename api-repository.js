@@ -143,8 +143,12 @@ export const apiRepository={
     return adminRequest("/v1/admin/room/close",json("POST",{}));
   },
 
-  async registerForRoom(){
-    return playerRequest("/v1/rooms/active/registrations",json("POST",{}));
+  async createCheckoutForRoom(){
+    return playerRequest("/v1/rooms/active/payments",json("POST",{}));
+  },
+
+  async getPaymentStatus(paymentId){
+    return playerRequest("/v1/rooms/active/payments/"+encodeURIComponent(paymentId));
   },
 
   async isRegistered(){
