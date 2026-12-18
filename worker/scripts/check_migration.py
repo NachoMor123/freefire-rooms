@@ -63,6 +63,17 @@ assert (first_attempts, second_attempts, next_window_attempts) == (1, 2, 1), (
     "Rate-limit counters must increment within a window and reset in the next window."
 )
 
+# Duplicate player/room registration must be blocked independently
+# of seat allocation.
+try:
+    connection.execute(
+        "INSERT INTO sa_room_registrations (id, room_id, free_fire_id, seat_number) "
+        "VALUES ('registration-duplicate', 'room-one', '111111', 3)"
+    )
+    raise AssertionError("A duplicate registration was accepted.")
+except sqlite3.IntegrityError as error:
+    assert "UNIQUE constraint failed" in str(error)
+
 # Allocate seats with the same single-statement MAX + 1 strategy used by
 # the Worker. A single SQLite INSERT statement is atomic; the unique index
 # protects each room/seat pair and the existing trigger enforces 48 max.
@@ -91,16 +102,6 @@ seats = connection.execute(
 assert [row[0] for row in seats] == list(range(1, 49)), (
     "The room must assign exactly one ordered seat from 1 through 48."
 )
-
-# A duplicate player must be rejected by the unique room/player constraint.
-try:
-    connection.execute(
-        allocate_seat_sql,
-        ("registration-duplicate", "111111", "room-one"),
-    )
-    raise AssertionError("A duplicate registration was accepted.")
-except sqlite3.IntegrityError:
-    pass
 
 # A 49th player must be rejected by the room capacity constraint.
 connection.execute("INSERT INTO sa_players (free_fire_id) VALUES ('000049')")
@@ -146,7 +147,7 @@ remaining_sessions = connection.execute(
 ).fetchone()[0]
 
 assert remaining_registrations == 0, "Closing the room must cascade-delete its registrations."
-assert remaining_profiles == 51, "Closing the room must preserve player profiles."
+assert remaining_profiles == 50, "Closing the room must preserve player profiles."
 assert remaining_sessions == 1, "Closing the room must preserve player sessions."
 
 print("OK: legacy data preserved; duplicate and 49th registration blocked.")
