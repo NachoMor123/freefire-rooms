@@ -7,8 +7,8 @@ Contrato vigente para el frontend y Cloudflare Worker.
 - Entorno de staging: `https://freefire-rooms-api-staging.barbervip.workers.dev`.
 - Respuestas JSON UTF-8, sin caché.
 - Errores con HTTP adecuado y campos `error` y `message`.
-- Nunca enviar secretos de Telegram o administración al navegador.
-- Las rutas de jugador usan `Authorization: Bearer <player_token>`, salvo creación de sesión y lecturas explícitamente públicas.
+- Nunca enviar secretos de Mercado Pago, Telegram o administración al navegador.
+- Las rutas de jugador usan `Authorization: Bearer <player_token>`, salvo creación de sesión y Webhook de Mercado Pago.
 
 ## Jugador
 
@@ -18,7 +18,7 @@ Entrada: `{ "freeFireId": "..." }`. Emite o reemplaza la credencial de dispositi
 
 ### GET /v1/me y PUT /v1/me
 
-Leer y guardar el perfil del jugador autenticado. El guardado valida nickname, ID de sesión, WhatsApp, alias y consentimiento. Al confirmar el cambio puede emitir una notificación privada a Telegram.
+Leer y guardar el perfil del jugador autenticado. El guardado valida nickname, ID de sesión, WhatsApp, alias y consentimiento. Al confirmar el cambio puede emitir una notificación privada a Telegram. El perfil no guarda correo electrónico del pagador.
 
 ## Sala activa
 
@@ -39,14 +39,32 @@ Requiere una sesión válida y que el jugador esté inscripto en la sala activa.
 
 Requiere token de jugador. Devuelve si el jugador está inscripto.
 
+## Pagos
+
+### POST /v1/rooms/active/payments
+
+Requiere token de jugador y perfil completo. Crea o recupera un intento de pago, reserva temporalmente el siguiente asiento libre y genera una preferencia de Checkout Pro mediante Preferences API. Devuelve:
+- `paymentId`: ID interno del intento.
+- `checkoutUrl`: enlace alojado de Mercado Pago.
+- `seatNumber`: asiento reservado.
+- `amountArs`: importe fijo de 1400.
+- `expiresAt`: vencimiento inicial de la reserva.
+
+La preferencia no envía un correo de jugador desde Salas Argentina y no excluye los medios de pago predeterminados de Checkout Pro. Dinero en cuenta no se excluye; su disponibilidad depende de Mercado Pago y de la cuenta compradora.
+
+### GET /v1/rooms/active/payments/{paymentId}
+
+Requiere token del mismo jugador que inició el pago. Consulta el estado directamente a Mercado Pago y devuelve el estado interno del intento.
+
+### POST /v1/payments/mercadopago/webhook
+
+Endpoint público de notificaciones. Valida `x-signature` y `x-request-id` usando `MP_WEBHOOK_SECRET`, consulta el pago directamente en Mercado Pago y lo vincula mediante `external_reference`. Solo crea la inscripción si el pago tiene moneda ARS, importe exacto, estado `approved` y detalle `accredited`. Los eventos repetidos son idempotentes.
+
 ### POST /v1/rooms/active/registrations
 
-Requiere token y perfil completo. Inscribe el ID autenticado y devuelve:
-- `seatNumber`: número estable del 1 al 48;
-- `registeredCount`: ocupación actual;
-- `alreadyRegistered`: indica si era una inscripción previa.
+La inscripción directa sin pago está deshabilitada y devuelve `PAYMENT_REQUIRED`. Los asientos se confirman mediante el flujo de pago.
 
-D1 rechaza duplicados y la inscripción número 49. Los reintentos devuelven el asiento ya asignado. Solo una inserción nueva emite avisos a Telegram. El endpoint no verifica pagos ni debe presentarse como confirmación de pago.
+Los intentos de pago vencidos se reconcilian mediante el cron del Worker. Los pagos que Mercado Pago todavía informa como pendientes mantienen la reserva hasta que el resultado pueda resolverse.
 
 ## Administración
 
@@ -55,22 +73,20 @@ Todas las rutas requieren sesión administrativa validada en el Worker.
 - GET /v1/admin/room — consultar la sala activa y su `youtubeVideoId`.
 - PUT /v1/admin/room — crear o actualizar sala. Acepta `startAt`, `gameRoomId`, `gameRoomPassword` y `youtubeLiveUrl` opcional. El Worker valida el dominio y extrae el ID de YouTube.
 - GET /v1/admin/roster — roster actual con asiento, WhatsApp y alias.
-- POST /v1/admin/room/finish — finalizar sala.
-- POST /v1/admin/room/close — cerrar jornada y eliminar sala e inscripciones, conservando perfiles.
-
-La publicación, finalización y cierre generan avisos de estado en los destinos Telegram configurados.
+- POST /v1/admin/room/finish — finalizar sala. No permite finalizar mientras existan pagos sin resolver.
+- POST /v1/admin/room/close — cerrar jornada y eliminar sala, inscripciones e intentos de pago, conservando perfiles y sesiones.
 
 ## Telegram
 
 - `TELEGRAM_CHAT_ID`: chat privado de administración.
 - `TELEGRAM_PUBLIC_CHAT_ID`: canal público.
 
-Los anuncios públicos incluyen asiento y ocupación, pero no datos personales. Al ocupar el lugar 48 se publica sala completa/cupos cerrados.
+Los anuncios públicos incluyen nickname, asiento y ocupación, pero no ID de Free Fire, WhatsApp ni alias. Al ocupar el lugar 48 se publica sala completa/cupos cerrados. Tras el pago acreditado se envían los avisos de inscripción.
 
 ## YouTube
 
 Se aceptan enlaces HTTPS de YouTube en formatos watch, youtu.be, live, embed o shorts con ID válido. El navegador solo recibe el ID y construye un reproductor fijo; no se admite HTML arbitrario.
 
-## Kills y pagos
+## Kills
 
-No existen rutas para cargar kills, ranking ni calcular premios. Las kills se revisan manualmente dentro de Free Fire. Mercado Pago Checkout Pro y webhook no forman parte de este alcance implementado; el alias es solo un dato de perfil y los mensajes de Telegram no confirman pagos.
+No existen rutas para cargar kills, ranking ni calcular premios. Las kills se revisan manualmente dentro de Free Fire.
