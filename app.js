@@ -503,7 +503,10 @@ $("close-room").addEventListener("click",async()=>{
 
 async function handlePaymentReturn(){
   const params=new URLSearchParams(window.location.search);
-  const paymentId=params.get("payment_id");
+  let paymentId=params.get("payment_id");
+  if(!paymentId){
+    try{paymentId=localStorage.getItem("sa.pending.payment.id");}catch{}
+  }
   if(!paymentId)return;
   try{
     const result=await repository.getPaymentStatus(paymentId);
