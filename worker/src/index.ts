@@ -659,6 +659,7 @@ async function syncPaymentIntentWithMercadoPago(
   let payment = chooseRelevantPayment(payments);
   if (!payment && intent.mp_payment_id) {
     payment = await getMercadoPagoPayment(env, intent.mp_payment_id);
+    if (payment) payments.push(payment);
   }
 
   if (payment) {
@@ -827,7 +828,13 @@ async function createPaymentCheckout(
       }
 
       try {
-        const checkout = await createOrRecoverCheckout(env, refreshed, env.MP_RETURN_URL ?? "https://nachomor123.github.io/freefire-rooms/");
+        const recovered = await recoverMercadoPagoPreference(env, refreshed.external_reference);
+        if (!recovered && refreshed.mp_status === "preference_creation_unconfirmed") {
+          return fail("MERCADOPAGO_CREATE_UNCONFIRMED", "Estamos verificando si Mercado Pago alcanzó a crear tu checkout. No vuelvas a iniciar otro pago; probá nuevamente en unos minutos.", 409, cors);
+        }
+        const checkout = recovered
+          ? { preferenceId: recovered.id!, checkoutUrl: recovered.init_point! }
+          : await createOrRecoverCheckout(env, refreshed, env.MP_RETURN_URL ?? "https://nachomor123.github.io/freefire-rooms/");
         await env.DB.prepare(
           "UPDATE sa_payment_intents SET mp_preference_id = ?, checkout_url = ?, mp_status = 'preference_created', " +
           "updated_at = ? WHERE id = ? AND status = 'pending'"
