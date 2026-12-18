@@ -600,10 +600,11 @@ async function applyMercadoPagoPayment(
     return;
   }
 
+  // A rejected/cancelled attempt does not necessarily close the preference:
+  // Checkout Pro can let the buyer retry another available payment method.
+  // Keep the seat reserved until the preference expires and all attempts are terminal.
   let localStatus: PaymentIntentRow["status"] | null = null;
-  if (payment.status === "rejected") localStatus = "rejected";
-  else if (payment.status === "cancelled") localStatus = "cancelled";
-  else if (payment.status === "refunded") localStatus = "refunded";
+  if (payment.status === "refunded") localStatus = "refunded";
   else if (payment.status === "charged_back") localStatus = "charged_back";
 
   await env.DB.prepare(
@@ -622,21 +623,55 @@ async function applyMercadoPagoPayment(
   ).run();
 }
 
+function chooseRelevantPayment(payments: MercadoPagoPayment[]): MercadoPagoPayment | null {
+  const matching = payments.filter(payment => payment.external_reference);
+  if (!matching.length) return null;
+  const priority = (payment: MercadoPagoPayment): number => {
+    if (payment.status === "approved" && payment.status_detail === "accredited") return 4;
+    if (payment.status === "pending" || payment.status === "in_process") return 3;
+    if (payment.status === "rejected" || payment.status === "cancelled") return 2;
+    return 1;
+  };
+  return matching.sort((left, right) => {
+    const priorityDifference = priority(right) - priority(left);
+    if (priorityDifference !== 0) return priorityDifference;
+    const leftDate = Date.parse(String(left.date_created ?? "")) || 0;
+    const rightDate = Date.parse(String(right.date_created ?? "")) || 0;
+    return rightDate - leftDate;
+  })[0] ?? null;
+}
+
 async function syncPaymentIntentWithMercadoPago(
   env: Env,
   intent: PaymentIntentRow,
   ctx: ExecutionContext
 ): Promise<PaymentIntentRow | null> {
-  let payment: MercadoPagoPayment | null = null;
-  if (intent.mp_payment_id) {
+  // Search every attempt for this preference so a declined card followed by
+  // a successful wallet/card retry cannot leave the seat unconfirmed.
+  const payments = await searchMercadoPagoPayments(env, intent.external_reference);
+  let payment = chooseRelevantPayment(payments);
+  if (!payment && intent.mp_payment_id) {
     payment = await getMercadoPagoPayment(env, intent.mp_payment_id);
-  } else {
-    const payments = await searchMercadoPagoPayments(env, intent.external_reference);
-    payment = payments.find(item => item.external_reference === intent.external_reference) ?? null;
   }
 
   if (payment) {
     await applyMercadoPagoPayment(env, intent, payment, ctx);
+    const refreshed = await getPaymentIntent(env, intent.id);
+    if (refreshed?.status !== "pending" || new Date(intent.expires_at).getTime() > Date.now()) {
+      return refreshed;
+    }
+
+    const hasPendingAttempt = payments.some(item =>
+      item.status === "pending" || item.status === "in_process"
+    );
+    if (hasPendingAttempt) return refreshed;
+
+    const hasRejectedAttempt = payments.some(item =>
+      item.status === "rejected" || item.status === "cancelled"
+    );
+    await env.DB.prepare(
+      "UPDATE sa_payment_intents SET status = ?, updated_at = ? WHERE id = ? AND status = 'pending'"
+    ).bind(hasRejectedAttempt ? "rejected" : "expired", new Date().toISOString(), intent.id).run();
     return getPaymentIntent(env, intent.id);
   }
 
@@ -749,17 +784,7 @@ async function createPaymentCheckout(
   ).bind(room.room_id, playerId).first<PaymentIntentRow>();
 
   if (existingPending) {
-    let refreshed = existingPending;
-    if (existingPending.mp_payment_id) {
-      refreshed = (await syncPaymentIntentWithMercadoPago(env, existingPending, ctx)) ?? existingPending;
-    } else {
-      const payments = await searchMercadoPagoPayments(env, existingPending.external_reference);
-      const existingPayment = payments.find(item => item.external_reference === existingPending.external_reference);
-      if (existingPayment) {
-        await applyMercadoPagoPayment(env, existingPending, existingPayment, ctx);
-        refreshed = (await getPaymentIntent(env, existingPending.id)) ?? existingPending;
-      }
-    }
+    const refreshed = (await syncPaymentIntentWithMercadoPago(env, existingPending, ctx)) ?? existingPending;
 
     if (refreshed.status === "approved") {
       return ok({ alreadyRegistered: true, seatNumber: refreshed.seat_number }, cors);
