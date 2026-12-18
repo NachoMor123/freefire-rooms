@@ -1,46 +1,44 @@
-# Próximas funciones — Salas Argentina
+# Alcance y estado — Salas Argentina
 
-Alcance acordado: solo Telegram, YouTube y numeración de lugares. No agregar premios por Booyah, métricas, estadísticas, campañas, notificaciones por hitos ni otras funciones no solicitadas.
+El producto se limita a una única sala privada de Free Fire en modo SOLO, hasta 48 jugadores, con Telegram, YouTube y cobro de inscripción. No agregar premios por Booyah, métricas, estadísticas, campañas, notificaciones por hitos ni módulos no solicitados.
 
-## 1. Telegram público
+## 1. Telegram — probado en staging
 
-Crear un canal público unidireccional. El bot existente `@barber_vip_registros_bot` será administrador y único publicador automatizado.
+- Canal público unidireccional `@SalasArgentina`.
+- Por cada inscripción confirmada se publica nickname, número de asiento y ocupación.
+- Al ocupar 48/48 se publica sala completa/cupos cerrados.
+- Al finalizar la sala se publica "PROCESANDO PAGOS".
+- Al cerrar la sala no se envía un aviso público ni privado.
+- Chat privado de administración con avisos de perfil, inscripción confirmada y estado de sala.
+- Destinos separados: `TELEGRAM_CHAT_ID` y `TELEGRAM_PUBLIC_CHAT_ID`.
 
-Por cada inscripción aceptada por el backend, publicar un aviso sencillo:
-- "Lugar 01/48 ocupado — 1/48"
-- "Lugar 02/48 ocupado — 2/48"
-- y así hasta el lugar 48.
+## 2. YouTube — probado en staging
 
-Al llegar a 48/48, publicar "SALA COMPLETA — CUPOS CERRADOS". No enviar mensajes de hitos intermedios ni anuncios adicionales.
+- ADMIN acepta un enlace opcional del directo de YouTube por sala.
+- La vista de sala muestra el reproductor y el enlace para abrir YouTube.
+- El Worker valida la URL y guarda únicamente el ID del vídeo.
 
-No publicar nickname, ID de Free Fire, WhatsApp, alias Mercado Pago, credenciales de la sala ni datos personales.
+## 3. Mercado Pago — implementación en curso, solo staging
 
-La asignación de asiento debe ocurrir en el servidor y ser atómica. Un jugador duplicado conserva su asiento; los reintentos no generan un asiento ni una notificación adicional.
+- Checkout Pro mediante Preferences API.
+- Precio fijo: ARS $1.400.
+- No agregar un campo de correo electrónico al perfil ni guardar el correo del comprador en Salas Argentina.
+- Mantener los medios de pago predeterminados de Checkout Pro; no excluir Dinero en cuenta. El medio exacto disponible depende de la cuenta del comprador y de Mercado Pago.
+- Reservar temporalmente un asiento al iniciar el checkout.
+- Crear la inscripción y avisar por Telegram solo después de verificar con la API de Mercado Pago que el pago esté `approved` y `accredited`, en ARS y por el importe exacto.
+- Webhook con verificación de firma, consultas de respaldo, protección contra duplicados y liberación de reservas vencidas cuando no haya un pago pendiente.
 
-El canal público utiliza una variable separada `TELEGRAM_PUBLIC_CHAT_ID`. El chat privado del administrador conserva `TELEGRAM_CHAT_ID`.
+Antes de desplegar la integración:
+1. Cambiar la API integrada de la aplicación de Mercado Pago a Preferences API y verificar el Access Token de prueba.
+2. Configurar el Webhook de pagos para la URL de staging y guardar su firma como secreto `MP_WEBHOOK_SECRET`.
+3. Aplicar la migración `0004_mercadopago_payments.sql` en D1 staging.
+4. Ejecutar validaciones locales, desplegar el Worker de staging y probar pagos aprobados, rechazados, pendientes, reintentos, vencimiento y notificaciones.
 
-## 2. Telegram privado de administración
+No habilitar cobros reales hasta completar las pruebas y revisar las comisiones y condiciones de disponibilidad del dinero de la cuenta.
 
-Conservar las notificaciones actuales de nuevo perfil y perfil actualizado.
+## Reglas permanentes
 
-Agregar un aviso privado cuando se confirme una nueva inscripción, con el lugar asignado y la ocupación actual. Agregar avisos privados cuando la sala se publique, se finalice y se cierre.
-
-No afirmar que una inscripción fue pagada: el flujo actual de inscripción no verifica pagos. Hasta que exista integración y webhook de Mercado Pago, el mensaje debe decir "inscripción registrada", no "pago confirmado".
-
-## 3. YouTube por sala
-
-Agregar en ADMIN un campo opcional para pegar el enlace del directo de YouTube de esa sala.
-
-Si hay enlace, mostrar en la vista de la sala un botón "VER EN VIVO" y el reproductor de YouTube. Si no hay enlace, ocultar el módulo.
-
-Validar que la URL sea de YouTube y extraer el ID del vídeo en el Worker. No permitir HTML o iframe arbitrario.
-
-## Orden de implementación
-
-1. Desplegar en staging la protección de roster ya incorporada y probar acceso autorizado/no autorizado.
-2. Agregar asiento 1–48 en D1 y asignación atómica.
-3. Implementar avisos privados y publicaciones del canal público sin duplicados.
-4. Añadir el enlace YouTube por sala y el reproductor.
-5. Probar todo en staging. No desplegar en producción hasta completar estas pruebas.
-
-No implementar métricas, premios por Booyah, anuncios por hitos ni funcionalidades adicionales.
+- No tocar el Worker ni la D1 históricos de producción durante el trabajo de staging.
+- Mantener secretos fuera del frontend y de GitHub.
+- No confirmar inscripción a partir de la URL de retorno; la fuente de verdad es la consulta del servidor a Mercado Pago.
+- Al cerrar la jornada se eliminan sala, inscripciones e intentos de pago; perfiles y sesiones permanecen.
