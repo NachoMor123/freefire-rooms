@@ -35,7 +35,12 @@ export const demoRepository={
     if(changed)write(KEYS.registrations,updated);
     return clone(saved);
   },
-  async getActiveRoom(){return clone(rooms().find(room=>room.status==="active")||null);},
+  async getActiveRoom(){
+    const room=rooms().find(item=>item.status==="active")||null;
+    if(!room)return null;
+    const registeredCount=registrations().filter(item=>item.roomId===room.id).length;
+    return clone({...room,registeredCount});
+  },
   async listRooms(){return clone(rooms().sort((a,b)=>b.createdAt.localeCompare(a.createdAt)));},
   async createRoom(input){
     const data=rooms();
