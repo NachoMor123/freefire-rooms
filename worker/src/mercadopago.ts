@@ -7,6 +7,7 @@ export interface MercadoPagoPreference {
   init_point?: string;
   external_reference?: string;
   expiration_date_to?: string;
+  preference_expired?: boolean;
   [key: string]: unknown;
 }
 
@@ -109,6 +110,17 @@ export async function createMercadoPagoPreference(
   });
 }
 
+export async function getMercadoPagoPreference(
+  env: MercadoPagoEnv,
+  preferenceId: string
+): Promise<MercadoPagoPreference> {
+  return mercadoPagoRequest<MercadoPagoPreference>(
+    env,
+    "/checkout/preferences/" + encodeURIComponent(preferenceId),
+    { method: "GET" }
+  );
+}
+
 export async function searchMercadoPagoPreferences(
   env: MercadoPagoEnv,
   externalReference: string
@@ -145,6 +157,9 @@ export async function searchMercadoPagoPayments(
     external_reference: externalReference,
     sort: "date_created",
     criteria: "desc",
+    range: "date_created",
+    begin_date: "NOW-3MONTHS",
+    end_date: "NOW",
     limit: "10",
     offset: "0"
   });
