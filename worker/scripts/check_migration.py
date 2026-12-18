@@ -34,6 +34,48 @@ connection.execute("INSERT INTO sa_room_registrations (id, room_id, free_fire_id
 
 connection.executescript((migration_dir / "0003_seats_youtube.sql").read_text(encoding="utf-8"))
 
+# Add payment intents and temporary seat reservations.
+connection.executescript((migration_dir / "0004_mercadopago_payments.sql").read_text(encoding="utf-8"))
+connection.execute(
+    "INSERT INTO sa_payment_intents "
+    "(id, room_id, free_fire_id, seat_number, external_reference, checkout_url, amount_ars, status, expires_at) "
+    "VALUES ('payment-one', 'room-one', '000003', 3, 'sa-test-payment-one', 'https://example.test/checkout', 1400, 'pending', '2099-12-31T23:59:59Z')"
+)
+
+# A pending reservation cannot duplicate a player's pending checkout or another pending seat.
+for statement in (
+    "INSERT INTO sa_payment_intents "
+    "(id, room_id, free_fire_id, seat_number, external_reference, amount_ars, status, expires_at) "
+    "VALUES ('payment-duplicate-player', 'room-one', '000003', 4, 'sa-test-payment-duplicate-player', 1400, 'pending', '2099-12-31T23:59:59Z')",
+    "INSERT INTO sa_payment_intents "
+    "(id, room_id, free_fire_id, seat_number, external_reference, amount_ars, status, expires_at) "
+    "VALUES ('payment-duplicate-seat', 'room-one', '000004', 3, 'sa-test-payment-duplicate-seat', 1400, 'pending', '2099-12-31T23:59:59Z')",
+):
+    try:
+        connection.execute(statement)
+        raise AssertionError("A duplicate pending payment reservation was accepted.")
+    except sqlite3.IntegrityError as error:
+        assert "UNIQUE constraint failed" in str(error)
+
+try:
+    connection.execute(
+        "INSERT INTO sa_payment_intents "
+        "(id, room_id, free_fire_id, seat_number, external_reference, amount_ars, status, expires_at) "
+        "VALUES ('payment-wrong-amount', 'room-one', '000005', 4, 'sa-test-payment-wrong-amount', 1500, 'pending', '2099-12-31T23:59:59Z')"
+    )
+    raise AssertionError("A payment intent with a non-fixed amount was accepted.")
+except sqlite3.IntegrityError as error:
+    assert "CHECK constraint failed" in str(error)
+
+connection.execute(
+    "UPDATE sa_payment_intents SET status = 'approved', confirmed_at = '2026-12-18T00:00:00Z' WHERE id = 'payment-one'"
+)
+connection.execute(
+    "INSERT INTO sa_room_registrations (id, room_id, free_fire_id, seat_number) "
+    "VALUES ('registration-paid-three', 'room-one', '000003', 3)"
+)
+
+
 legacy = connection.execute(
     "SELECT COUNT(*) FROM players WHERE firebase_uid = 'legacy-uid'"
 ).fetchone()[0]
@@ -142,10 +184,14 @@ remaining_profiles = connection.execute(
 remaining_sessions = connection.execute(
     "SELECT COUNT(*) FROM sa_player_sessions"
 ).fetchone()[0]
+remaining_payment_intents = connection.execute(
+    "SELECT COUNT(*) FROM sa_payment_intents"
+).fetchone()[0]
 
 assert remaining_registrations == 0, "Closing the room must cascade-delete its registrations."
 assert remaining_profiles == 50, "Closing the room must preserve player profiles."
 assert remaining_sessions == 1, "Closing the room must preserve player sessions."
+assert remaining_payment_intents == 0, "Closing the room must cascade-delete payment intents."
 
 print("OK: legacy data preserved; duplicate and 49th registration blocked.")
 print("OK: existing registrations backfilled; seats 01-48 assigned uniquely and in order.")
