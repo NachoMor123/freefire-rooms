@@ -29,14 +29,14 @@ async function mercadoPagoRequest<T>(
     throw new Error("MERCADOPAGO_NOT_CONFIGURED");
   }
 
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", "Bearer " + env.MP_ACCESS_TOKEN);
+  headers.set("Content-Type", "application/json");
+  headers.set("Accept", "application/json");
+
   const response = await fetch("https://api.mercadopago.com" + path, {
     ...init,
-    headers: {
-      "Authorization": "Bearer " + env.MP_ACCESS_TOKEN,
-      "Content-Type": "application/json",
-      "Accept": "application/json",
-      ...(init.headers ?? {})
-    }
+    headers
   });
 
   const payload: unknown = await response.json().catch(() => null);
