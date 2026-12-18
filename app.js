@@ -269,7 +269,7 @@ async function refreshRoom(){
   $("game-room-id").textContent=isRegistered?activeRoom.gameRoomId:"Disponible al inscribirte";
   $("game-room-password").textContent=isRegistered?activeRoom.gameRoomPassword:"••••••••";
   $("register-room").disabled=!!isRegistered||alreadyFull||roomPhase(activeRoom)!=="published";
-  $("register-room").innerHTML=isRegistered?"YA ESTÁS INSCRIPTO":alreadyFull?"SALA COMPLETA":!validation.valid?"COMPLETAR MIS DATOS <span>→</span>":'INSCRIBIRME <span>→</span>';
+  $("register-room").innerHTML=isRegistered?"YA ESTÁS INSCRIPTO":alreadyFull?"SALA COMPLETA":!validation.valid?"COMPLETAR MIS DATOS <span>→</span>":'PAGAR $1.400 <span>→</span>';
   roomRosterState={
     roomId:activeRoom.id,
     items:first.items,
@@ -390,11 +390,20 @@ $("register-room").addEventListener("click",async()=>{
     if(!activeRoom){toast("No hay una sala activa.");await refreshRoom();return;}
     const button=$("register-room");
     button.disabled=true;
-    const result=await repository.registerForRoom(activeRoom.id);
-    clearRosterCache(activeRoom.id);
-    toast(result.alreadyRegistered?"Ya estabas inscripto.":"¡Ya estás en la sala!");
-    await refreshRoom();
-    await refreshHome();
+    const result=await repository.createCheckoutForRoom(activeRoom.id);
+    if(result.alreadyRegistered){
+      clearRosterCache(activeRoom.id);
+      toast("Ya estás inscripto. Tu pago está confirmado.");
+      await refreshRoom();
+      await refreshHome();
+      return;
+    }
+    if(!result.checkoutUrl||!result.paymentId){
+      throw new Error("Mercado Pago no devolvió el enlace de pago.");
+    }
+    try{localStorage.setItem("sa.pending.payment.id",result.paymentId);}catch{}
+    toast("Abriendo Mercado Pago para pagar $1.400...");
+    window.location.assign(result.checkoutUrl);
   }catch(error){
     console.error(error);
     toast(error.message||"No se pudo completar la inscripción.");
@@ -492,6 +501,35 @@ $("close-room").addEventListener("click",async()=>{
   }
 });
 
+async function handlePaymentReturn(){
+  const params=new URLSearchParams(window.location.search);
+  const paymentId=params.get("payment_id");
+  if(!paymentId)return;
+  try{
+    const result=await repository.getPaymentStatus(paymentId);
+    if(result.status==="approved"){
+      try{localStorage.removeItem("sa.pending.payment.id");}catch{}
+      toast("¡Pago aprobado! Tu lugar quedó confirmado.");
+      clearRosterCache(activeRoom?.id);
+      await refreshHome();
+      await refreshRoom();
+    }else if(result.status==="pending"){
+      toast("Mercado Pago todavía está procesando el pago. No vuelvas a pagar.");
+    }else if(result.status==="rejected"||result.status==="cancelled"||result.status==="expired"){
+      try{localStorage.removeItem("sa.pending.payment.id");}catch{}
+      toast("El pago no fue aprobado. Podés intentar nuevamente.");
+    }
+  }catch(error){
+    console.error(error);
+    toast("Volviste de Mercado Pago. Estamos verificando el estado del pago.");
+  }finally{
+    const cleanUrl=new URL(window.location.href);
+    cleanUrl.searchParams.delete("mp_payment");
+    cleanUrl.searchParams.delete("payment_id");
+    window.history.replaceState({},document.title,cleanUrl.toString());
+  }
+}
+
 async function boot(){
   if($("recover-profile"))$("recover-profile").hidden=repository.mode!=="api";
   currentProfile=await repository.getProfile();
@@ -503,6 +541,7 @@ async function boot(){
     $("share-contact").checked=!!currentProfile.shareContact;
   }
   await refreshHome();
+  await handlePaymentReturn();
   updateWelcome();
   setInterval(updateWelcome,60000);
   startLocalTimer();
