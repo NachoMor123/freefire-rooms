@@ -2,13 +2,11 @@ from pathlib import Path
 import sqlite3
 
 migration_dir = Path(__file__).resolve().parents[1] / "migrations"
-migration_path = migration_dir / "0001_salas_argentina.sql"
-rate_limit_migration_path = migration_dir / "0002_auth_rate_limits.sql"
 connection = sqlite3.connect(":memory:")
 connection.execute("PRAGMA foreign_keys = ON")
 
-# Simulate the existing legacy table and one old player. The new migration
-# must leave this legacy data untouched.
+# Simulate an existing legacy schema and verify every additive migration
+# leaves its data untouched.
 connection.executescript("""
 CREATE TABLE players (
   firebase_uid TEXT PRIMARY KEY,
@@ -19,15 +17,36 @@ CREATE TABLE players (
 INSERT INTO players VALUES ('legacy-uid', 'legacy@example.test', 'Legacy', '999000');
 """)
 
-connection.executescript(migration_path.read_text(encoding="utf-8"))
-connection.executescript(rate_limit_migration_path.read_text(encoding="utf-8"))
+for migration_name in (
+    "0001_salas_argentina.sql",
+    "0002_auth_rate_limits.sql",
+):
+    connection.executescript((migration_dir / migration_name).read_text(encoding="utf-8"))
+
+# Seed a room and two registrations using the pre-0003 schema so that the
+# seat migration must backfill their positions deterministically.
+connection.execute("INSERT INTO sa_players (free_fire_id) VALUES ('111111')")
+connection.execute("INSERT INTO sa_player_sessions (free_fire_id, token_hash) VALUES ('111111', 'hash-one')")
+connection.execute("INSERT INTO sa_players (free_fire_id) VALUES ('222222')")
+connection.execute("INSERT INTO sa_active_room (slot, room_id, starts_at, game_room_id, game_room_password) VALUES (1, 'room-one', '2026-12-20T18:00:00Z', '12345', 'secret')")
+connection.execute("INSERT INTO sa_room_registrations (id, room_id, free_fire_id, registered_at) VALUES ('registration-one', 'room-one', '111111', '2026-12-17T10:00:00Z')")
+connection.execute("INSERT INTO sa_room_registrations (id, room_id, free_fire_id, registered_at) VALUES ('registration-two', 'room-one', '222222', '2026-12-17T10:01:00Z')")
+
+connection.executescript((migration_dir / "0003_seats_youtube.sql").read_text(encoding="utf-8"))
 
 legacy = connection.execute(
     "SELECT COUNT(*) FROM players WHERE firebase_uid = 'legacy-uid'"
 ).fetchone()[0]
-assert legacy == 1, "The migration must preserve the legacy player row."
+assert legacy == 1, "The migrations must preserve the legacy player row."
 
-# Exercise the same atomic fixed-window UPSERT used by the Worker.
+backfilled = connection.execute(
+    "SELECT free_fire_id, seat_number FROM sa_room_registrations ORDER BY seat_number"
+).fetchall()
+assert backfilled == [("111111", 1), ("222222", 2)], (
+    "Existing registrations must receive stable seat numbers in registration order."
+)
+
+# Exercise the same fixed-window UPSERT used by the Worker.
 rate_limit_upsert = (
     "INSERT INTO sa_auth_rate_limits (rate_key, window_start, attempts) "
     "VALUES (?, ?, 1) "
@@ -44,53 +63,72 @@ assert (first_attempts, second_attempts, next_window_attempts) == (1, 2, 1), (
     "Rate-limit counters must increment within a window and reset in the next window."
 )
 
-connection.execute("INSERT INTO sa_players (free_fire_id) VALUES ('111111')")
-connection.execute(
-    "INSERT INTO sa_player_sessions (free_fire_id, token_hash) VALUES ('111111', 'hash-one')"
-)
-connection.execute(
-    "INSERT INTO sa_active_room (slot, room_id, starts_at, game_room_id, game_room_password) "
-    "VALUES (1, 'room-one', '2026-12-17T18:00:00Z', '12345', 'secret')"
-)
-connection.execute(
-    "INSERT INTO sa_room_registrations (id, room_id, free_fire_id) "
-    "VALUES ('registration-one', 'room-one', '111111')"
+# Allocate seats with the same single-statement MAX + 1 strategy used by
+# the Worker. A single SQLite INSERT statement is atomic; the unique index
+# protects each room/seat pair and the existing trigger enforces 48 max.
+allocate_seat_sql = (
+    "INSERT INTO sa_room_registrations (id, room_id, free_fire_id, seat_number) "
+    "SELECT ?, room_id, ?, "
+    "COALESCE((SELECT MAX(seat_number) + 1 FROM sa_room_registrations "
+    "WHERE room_id = sa_active_room.room_id), 1) "
+    "FROM sa_active_room "
+    "WHERE slot = 1 AND room_id = ? "
+    "AND (SELECT COUNT(*) FROM sa_room_registrations "
+    "WHERE room_id = sa_active_room.room_id) < 48"
 )
 
+for index in range(3, 49):
+    player_id = f"{index:06d}"
+    connection.execute("INSERT INTO sa_players (free_fire_id) VALUES (?)", (player_id,))
+    connection.execute(
+        allocate_seat_sql,
+        (f"registration-{index}", player_id, "room-one"),
+    )
+
+seats = connection.execute(
+    "SELECT seat_number FROM sa_room_registrations WHERE room_id = 'room-one' ORDER BY seat_number"
+).fetchall()
+assert [row[0] for row in seats] == list(range(1, 49)), (
+    "The room must assign exactly one ordered seat from 1 through 48."
+)
+
+# A duplicate player must be rejected by the unique room/player constraint.
 try:
     connection.execute(
-        "INSERT INTO sa_room_registrations (id, room_id, free_fire_id) "
-        "VALUES ('registration-duplicate', 'room-one', '111111')"
+        allocate_seat_sql,
+        ("registration-duplicate", "111111", "room-one"),
     )
     raise AssertionError("A duplicate registration was accepted.")
 except sqlite3.IntegrityError:
     pass
 
-for index in range(2, 49):
-    player_id = f"{index:06d}"
-    connection.execute(
-        "INSERT INTO sa_players (free_fire_id) VALUES (?)", (player_id,)
-    )
-    connection.execute(
-        "INSERT INTO sa_room_registrations (id, room_id, free_fire_id) "
-        "VALUES (?, 'room-one', ?)",
-        (f"registration-{index}", player_id),
-    )
-
+# A 49th player must be rejected by the room capacity constraint.
 connection.execute("INSERT INTO sa_players (free_fire_id) VALUES ('000049')")
 try:
     connection.execute(
-        "INSERT INTO sa_room_registrations (id, room_id, free_fire_id) "
-        "VALUES ('registration-49', 'room-one', '000049')"
+        allocate_seat_sql,
+        ("registration-49", "000049", "room-one"),
     )
     raise AssertionError("The 49th registration was accepted.")
 except sqlite3.IntegrityError as error:
     assert "ROOM_FULL" in str(error), f"Unexpected capacity error: {error}"
 
+# A seat outside 1..48 must never be insertable.
+connection.execute("INSERT INTO sa_players (free_fire_id) VALUES ('000050')")
+try:
+    connection.execute(
+        "INSERT INTO sa_room_registrations (id, room_id, free_fire_id, seat_number) "
+        "VALUES ('bad-seat', 'room-one', '000050', 0)"
+    )
+    raise AssertionError("An invalid seat number was accepted.")
+except sqlite3.IntegrityError as error:
+    assert "INVALID_SEAT_NUMBER" in str(error)
+
+# Only one active room may exist at a time.
 try:
     connection.execute(
         "INSERT INTO sa_active_room (slot, room_id, starts_at, game_room_id, game_room_password) "
-        "VALUES (1, 'room-two', '2026-12-18T18:00:00Z', '67890', 'secret')"
+        "VALUES (1, 'room-two', '2026-12-21T18:00:00Z', '67890', 'secret')"
     )
     raise AssertionError("A second active room was accepted.")
 except sqlite3.IntegrityError:
@@ -108,9 +146,11 @@ remaining_sessions = connection.execute(
 ).fetchone()[0]
 
 assert remaining_registrations == 0, "Closing the room must cascade-delete its registrations."
-assert remaining_profiles == 49, "Closing the room must preserve player profiles."
+assert remaining_profiles == 51, "Closing the room must preserve player profiles."
 assert remaining_sessions == 1, "Closing the room must preserve player sessions."
 
-print("OK: legacy data preserved; duplicate and 49th registration blocked;")
+print("OK: legacy data preserved; duplicate and 49th registration blocked.")
+print("OK: existing registrations backfilled; seats 01-48 assigned uniquely and in order.")
 print("OK: only one active room; closing it removes registrations but preserves profiles.")
-print("OK: rate-limit counters increment within a window and reset at the next window.")
+print("OK: invalid seat numbers rejected.")
+print("OK: rate-limit counters increment within a window and reset in the next window.")
