@@ -6,7 +6,8 @@ CREATE TABLE IF NOT EXISTS sa_payment_intents (
   free_fire_id TEXT NOT NULL,
   seat_number INTEGER NOT NULL CHECK (seat_number BETWEEN 1 AND 48),
   external_reference TEXT NOT NULL UNIQUE,
-  mp_order_id TEXT UNIQUE,
+  mp_preference_id TEXT UNIQUE,
+  mp_payment_id TEXT UNIQUE,
   checkout_url TEXT,
   amount_ars INTEGER NOT NULL CHECK (amount_ars = 1400),
   status TEXT NOT NULL DEFAULT 'pending'
