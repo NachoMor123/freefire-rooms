@@ -36,22 +36,22 @@ connection.executescript((migration_dir / "0003_seats_youtube.sql").read_text(en
 
 # Add payment intents and temporary seat reservations.
 connection.executescript((migration_dir / "0004_mercadopago_payments.sql").read_text(encoding="utf-8"))
-for payment_player_id in ("000003", "000004", "000005"):
+for payment_player_id in ("900003", "900004", "900005"):
     connection.execute("INSERT INTO sa_players (free_fire_id) VALUES (?)", (payment_player_id,))
 connection.execute(
     "INSERT INTO sa_payment_intents "
     "(id, room_id, free_fire_id, seat_number, external_reference, checkout_url, amount_ars, status, expires_at) "
-    "VALUES ('payment-one', 'room-one', '000003', 3, 'sa-test-payment-one', 'https://example.test/checkout', 1400, 'pending', '2099-12-31T23:59:59Z')"
+    "VALUES ('payment-one', 'room-one', '900003', 3, 'sa-test-payment-one', 'https://example.test/checkout', 1400, 'pending', '2099-12-31T23:59:59Z')"
 )
 
 # A pending reservation cannot duplicate a player's pending checkout or another pending seat.
 for statement in (
     "INSERT INTO sa_payment_intents "
     "(id, room_id, free_fire_id, seat_number, external_reference, amount_ars, status, expires_at) "
-    "VALUES ('payment-duplicate-player', 'room-one', '000003', 4, 'sa-test-payment-duplicate-player', 1400, 'pending', '2099-12-31T23:59:59Z')",
+    "VALUES ('payment-duplicate-player', 'room-one', '900003', 4, 'sa-test-payment-duplicate-player', 1400, 'pending', '2099-12-31T23:59:59Z')",
     "INSERT INTO sa_payment_intents "
     "(id, room_id, free_fire_id, seat_number, external_reference, amount_ars, status, expires_at) "
-    "VALUES ('payment-duplicate-seat', 'room-one', '000004', 3, 'sa-test-payment-duplicate-seat', 1400, 'pending', '2099-12-31T23:59:59Z')",
+    "VALUES ('payment-duplicate-seat', 'room-one', '900004', 3, 'sa-test-payment-duplicate-seat', 1400, 'pending', '2099-12-31T23:59:59Z')",
 ):
     try:
         connection.execute(statement)
@@ -63,7 +63,7 @@ try:
     connection.execute(
         "INSERT INTO sa_payment_intents "
         "(id, room_id, free_fire_id, seat_number, external_reference, amount_ars, status, expires_at) "
-        "VALUES ('payment-wrong-amount', 'room-one', '000005', 4, 'sa-test-payment-wrong-amount', 1500, 'pending', '2099-12-31T23:59:59Z')"
+        "VALUES ('payment-wrong-amount', 'room-one', '900005', 4, 'sa-test-payment-wrong-amount', 1500, 'pending', '2099-12-31T23:59:59Z')"
     )
     raise AssertionError("A payment intent with a non-fixed amount was accepted.")
 except sqlite3.IntegrityError as error:
@@ -187,7 +187,7 @@ remaining_payment_intents = connection.execute(
 ).fetchone()[0]
 
 assert remaining_registrations == 0, "Closing the room must cascade-delete its registrations."
-assert remaining_profiles == 50, "Closing the room must preserve player profiles."
+assert remaining_profiles == 53, "Closing the room must preserve player profiles."
 assert remaining_sessions == 1, "Closing the room must preserve player sessions."
 assert remaining_payment_intents == 0, "Closing the room must cascade-delete payment intents."
 
