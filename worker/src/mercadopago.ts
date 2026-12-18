@@ -159,7 +159,7 @@ export async function getMercadoPagoPayment(
 export async function getMercadoPagoCollectorId(env: MercadoPagoEnv): Promise<string> {
   if (cachedCollectorId) return cachedCollectorId;
   const user = await mercadoPagoRequest<MercadoPagoCurrentUser>(env, "/users/me", { method: "GET" });
-  if (user.id === undefined || !/^\\d+$/.test(String(user.id))) {
+  if (user.id === undefined || !/^\d+$/.test(String(user.id))) {
     throw new Error("MERCADOPAGO_COLLECTOR_ID_UNAVAILABLE");
   }
   cachedCollectorId = String(user.id);
