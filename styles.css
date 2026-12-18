@@ -239,16 +239,30 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 }
 .room-rules>strong{color:#ffd28f;font-size:10px;font-weight:900;letter-spacing:.13em}
 .room-rules p{margin:7px 0 0;color:#c9d7df;font-size:9px;line-height:1.6}
+
+.youtube-live{margin-top:16px;padding:12px;border:1px solid #4b6380;border-radius:10px;background:#081b2e}
+.youtube-live-title{margin-bottom:10px;color:#ff9ca5;font-size:10px;font-weight:900;letter-spacing:.12em}
+.youtube-frame{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:8px;background:#020811}
+.youtube-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.youtube-open{display:flex;justify-content:center;margin-top:10px;padding:10px;border:1px solid #934b56;border-radius:7px;background:#351f2a;color:#ffc0c6;text-decoration:none;font-size:9px;font-weight:900;letter-spacing:.1em}
+.youtube-open:hover{background:#512935;color:#fff}
 .roster-title{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:14px;border-bottom:1px solid #2b506f}
 .roster-title h2,.admin-layout h2{margin:0;font-family:'Barlow Condensed',sans-serif;font-size:28px;font-weight:900;letter-spacing:.04em}
 .roster-title span{color:#91e4f6;font-size:10px;font-weight:900;white-space:nowrap}
 .roster-list,.admin-roster{display:grid;gap:8px;padding:13px 0 3px}
 .roster-row{
-  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;
+  display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:10px;
   min-width:0;padding:11px 12px;border:1px solid #2a5474;border-radius:9px;
   background:linear-gradient(105deg,#102e4b,#0a1d32 76%,#132e47);
   box-shadow:inset 3px 0 0 #3baed4;
 }
+.seat-number,.seat-number-inline{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-width:34px;min-height:30px;padding:4px 7px;border:1px solid #367da0;border-radius:7px;
+  background:#0a253c;color:#a7eafb;font-family:'Barlow Condensed',sans-serif;
+  font-size:16px;font-weight:900;letter-spacing:.04em;
+}
+.seat-number-inline{min-width:26px;min-height:22px;margin-right:5px;font-size:12px;vertical-align:middle}
 .roster-name{min-width:0;display:grid;gap:4px}
 .roster-name strong{color:#f4f9ff;font-size:11px;overflow-wrap:anywhere;unicode-bidi:plaintext}
 .roster-name small{color:#9fb9cc;font-size:8px;overflow-wrap:anywhere}
