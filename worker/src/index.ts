@@ -25,6 +25,7 @@ interface RoomRow {
   phase: "published" | "playing" | "processing_payments";
   created_at: string;
   updated_at: string;
+  registration_count?: number;
 }
 
 interface RegistrationRow {
@@ -344,7 +345,8 @@ async function getActiveRoom(
   cors: Headers
 ): Promise<Response> {
   const room = await env.DB.prepare(
-    "SELECT room_id, starts_at, game_room_id, game_room_password, phase, created_at, updated_at " +
+    "SELECT room_id, starts_at, game_room_id, game_room_password, phase, created_at, updated_at, " +
+    "(SELECT COUNT(*) FROM sa_room_registrations r WHERE r.room_id = sa_active_room.room_id) AS registration_count " +
     "FROM sa_active_room WHERE slot = 1 LIMIT 1"
   ).first<RoomRow>();
 
@@ -359,7 +361,10 @@ async function getActiveRoom(
     includeCredentials = Boolean(registration);
   }
 
-  return ok(roomForClient(room, includeCredentials), cors);
+  return ok({
+    ...roomForClient(room, includeCredentials),
+    registeredCount: Number(room.registration_count ?? 0)
+  }, cors);
 }
 
 function pageOptions(url: URL): { limit: number; offset: number } {
@@ -372,15 +377,26 @@ function pageOptions(url: URL): { limit: number; offset: number } {
 }
 
 async function getPublicRoster(
+  request: Request,
   url: URL,
   env: Env,
   cors: Headers
 ): Promise<Response> {
+  const playerId = await requirePlayer(request, env, cors);
+  if (playerId instanceof Response) return playerId;
+
   const room = await env.DB.prepare(
     "SELECT room_id FROM sa_active_room WHERE slot = 1 LIMIT 1"
   ).first<{ room_id: string }>();
 
   if (!room) return ok({ items: [], total: 0, nextCursor: null }, cors);
+
+  const registration = await env.DB.prepare(
+    "SELECT id FROM sa_room_registrations WHERE room_id = ? AND free_fire_id = ? LIMIT 1"
+  ).bind(room.room_id, playerId).first<{ id: string }>();
+  if (!registration) {
+    return fail("ROSTER_ACCESS_REQUIRED", "El roster está disponible únicamente para jugadores inscriptos en la sala activa.", 403, cors);
+  }
 
   const { limit, offset } = pageOptions(url);
   const count = await env.DB.prepare(
@@ -738,7 +754,7 @@ export default {
         return await getActiveRoom(request, env, cors);
       }
       if (request.method === "GET" && url.pathname === "/v1/rooms/active/roster") {
-        return await getPublicRoster(url, env, cors);
+        return await getPublicRoster(request, url, env, cors);
       }
       if (request.method === "GET" && url.pathname === "/v1/rooms/active/registrations/me") {
         return await isMyRegistration(request, env, cors);
