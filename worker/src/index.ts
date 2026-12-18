@@ -1,9 +1,12 @@
 import { notifyProfileSaved, notifyRegistration, notifyRoomState } from "./telegram";
 import {
-  createMercadoPagoOrder,
-  getMercadoPagoOrder,
+  createMercadoPagoPreference,
+  getMercadoPagoPayment,
+  searchMercadoPagoPayments,
+  searchMercadoPagoPreferences,
   verifyMercadoPagoWebhookSignature,
-  type MercadoPagoOrder
+  type MercadoPagoPayment,
+  type MercadoPagoPreference
 } from "./mercadopago";
 
 interface Env {
@@ -56,7 +59,8 @@ interface PaymentIntentRow {
   free_fire_id: string;
   seat_number: number;
   external_reference: string;
-  mp_order_id: string | null;
+  mp_preference_id: string | null;
+  mp_payment_id: string | null;
   checkout_url: string | null;
   amount_ars: number;
   status: "pending" | "approved" | "rejected" | "cancelled" | "expired" | "refunded" | "charged_back";
@@ -506,7 +510,7 @@ async function getPaymentIntent(
   paymentIntentId: string
 ): Promise<PaymentIntentRow | null> {
   return env.DB.prepare(
-    "SELECT id, room_id, free_fire_id, seat_number, external_reference, mp_order_id, checkout_url, " +
+    "SELECT id, room_id, free_fire_id, seat_number, external_reference, mp_preference_id, mp_payment_id, checkout_url, " +
     "amount_ars, status, mp_status, mp_status_detail, expires_at " +
     "FROM sa_payment_intents WHERE id = ? LIMIT 1"
   ).bind(paymentIntentId).first<PaymentIntentRow>();
@@ -515,23 +519,26 @@ async function getPaymentIntent(
 async function confirmApprovedPayment(
   env: Env,
   intent: PaymentIntentRow,
-  order: MercadoPagoOrder,
+  payment: MercadoPagoPayment,
   ctx: ExecutionContext
 ): Promise<void> {
-  const orderAmount = Number(order.total_amount);
-  const paidAmount = Number(order.total_paid_amount ?? order.total_amount);
+  const paidAmount = Number(payment.transaction_amount);
   if (
-    order.external_reference !== intent.external_reference ||
-    order.currency !== "ARS" ||
-    orderAmount !== intent.amount_ars ||
-    paidAmount !== intent.amount_ars
+    String(payment.id ?? "") === "" ||
+    payment.external_reference !== intent.external_reference ||
+    payment.currency_id !== "ARS" ||
+    paidAmount !== intent.amount_ars ||
+    payment.status !== "approved" ||
+    payment.status_detail !== "accredited" ||
+    (intent.mp_preference_id && payment.preference_id && payment.preference_id !== intent.mp_preference_id)
   ) {
-    console.error("Mercado Pago order does not match its reserved payment intent.", {
+    console.error("Mercado Pago payment does not match its reserved payment intent.", {
       paymentIntentId: intent.id,
-      orderId: order.id,
-      currency: order.currency,
-      totalAmount: order.total_amount,
-      totalPaidAmount: order.total_paid_amount
+      paymentId: payment.id,
+      currency: payment.currency_id,
+      amount: payment.transaction_amount,
+      status: payment.status,
+      statusDetail: payment.status_detail
     });
     return;
   }
@@ -539,11 +546,12 @@ async function confirmApprovedPayment(
   const now = new Date().toISOString();
   const results = await env.DB.batch([
     env.DB.prepare(
-      "UPDATE sa_payment_intents SET status = 'approved', mp_order_id = ?, mp_status = ?, " +
-      "mp_status_detail = ?, confirmed_at = COALESCE(confirmed_at, ?), updated_at = ? " +
+      "UPDATE sa_payment_intents SET status = 'approved', mp_preference_id = COALESCE(mp_preference_id, ?), " +
+      "mp_payment_id = ?, mp_status = ?, mp_status_detail = ?, " +
+      "confirmed_at = COALESCE(confirmed_at, ?), updated_at = ? " +
       "WHERE id = ? AND status IN ('pending', 'approved') " +
       "AND EXISTS (SELECT 1 FROM sa_active_room WHERE slot = 1 AND room_id = sa_payment_intents.room_id)"
-    ).bind(order.id ?? intent.mp_order_id, order.status ?? "processed", order.status_detail ?? "accredited", now, now, intent.id),
+    ).bind(payment.preference_id ?? intent.mp_preference_id, String(payment.id), payment.status, payment.status_detail, now, now, intent.id),
     env.DB.prepare(
       "INSERT INTO sa_room_registrations (id, room_id, free_fire_id, seat_number) " +
       "SELECT ?, p.room_id, p.free_fire_id, p.seat_number " +
@@ -572,34 +580,46 @@ async function confirmApprovedPayment(
   }).catch(error => console.error("No se pudo notificar el pago confirmado a Telegram:", error)));
 }
 
-async function applyMercadoPagoOrder(
+async function applyMercadoPagoPayment(
   env: Env,
   intent: PaymentIntentRow,
-  order: MercadoPagoOrder,
+  payment: MercadoPagoPayment,
   ctx: ExecutionContext
 ): Promise<void> {
-  if (order.external_reference !== intent.external_reference) {
-    console.error("Mercado Pago external_reference mismatch.", intent.id, order.id);
+  if (payment.external_reference !== intent.external_reference) {
+    console.error("Mercado Pago payment external_reference mismatch.", intent.id, payment.id);
+    return;
+  }
+  if (intent.mp_preference_id && payment.preference_id && intent.mp_preference_id !== payment.preference_id) {
+    console.error("Mercado Pago payment preference mismatch.", intent.id, payment.id);
     return;
   }
 
-  if (order.status === "processed" && order.status_detail === "accredited") {
-    await confirmApprovedPayment(env, intent, order, ctx);
+  if (payment.status === "approved" && payment.status_detail === "accredited") {
+    await confirmApprovedPayment(env, intent, payment, ctx);
     return;
   }
 
   let localStatus: PaymentIntentRow["status"] | null = null;
-  if (order.status === "failed") localStatus = "rejected";
-  else if (order.status === "expired") localStatus = "expired";
-  else if (order.status === "canceled" || order.status === "cancelled") localStatus = "cancelled";
-  else if (order.status === "refunded") localStatus = "refunded";
-  else if (order.status === "charged_back") localStatus = "charged_back";
+  if (payment.status === "rejected") localStatus = "rejected";
+  else if (payment.status === "cancelled") localStatus = "cancelled";
+  else if (payment.status === "refunded") localStatus = "refunded";
+  else if (payment.status === "charged_back") localStatus = "charged_back";
 
   await env.DB.prepare(
-    "UPDATE sa_payment_intents SET mp_order_id = ?, mp_status = ?, mp_status_detail = ?, " +
+    "UPDATE sa_payment_intents SET mp_preference_id = COALESCE(mp_preference_id, ?), " +
+    "mp_payment_id = ?, mp_status = ?, mp_status_detail = ?, " +
     "status = CASE WHEN status = 'approved' THEN status ELSE COALESCE(?, status) END, updated_at = ? " +
     "WHERE id = ? AND status IN ('pending', 'approved')"
-  ).bind(order.id ?? intent.mp_order_id, order.status ?? null, order.status_detail ?? null, localStatus, new Date().toISOString(), intent.id).run();
+  ).bind(
+    payment.preference_id ?? intent.mp_preference_id,
+    payment.id === undefined ? intent.mp_payment_id : String(payment.id),
+    payment.status ?? null,
+    payment.status_detail ?? null,
+    localStatus,
+    new Date().toISOString(),
+    intent.id
+  ).run();
 }
 
 async function syncPaymentIntentWithMercadoPago(
@@ -607,10 +627,28 @@ async function syncPaymentIntentWithMercadoPago(
   intent: PaymentIntentRow,
   ctx: ExecutionContext
 ): Promise<PaymentIntentRow | null> {
-  if (!intent.mp_order_id) return intent;
-  const order = await getMercadoPagoOrder(env, intent.mp_order_id);
-  await applyMercadoPagoOrder(env, intent, order, ctx);
-  return getPaymentIntent(env, intent.id);
+  let payment: MercadoPagoPayment | null = null;
+  if (intent.mp_payment_id) {
+    payment = await getMercadoPagoPayment(env, intent.mp_payment_id);
+  } else {
+    const payments = await searchMercadoPagoPayments(env, intent.external_reference);
+    payment = payments.find(item => item.external_reference === intent.external_reference) ?? null;
+  }
+
+  if (payment) {
+    await applyMercadoPagoPayment(env, intent, payment, ctx);
+    return getPaymentIntent(env, intent.id);
+  }
+
+  if (new Date(intent.expires_at).getTime() <= Date.now()) {
+    await env.DB.prepare(
+      "UPDATE sa_payment_intents SET status = 'expired', mp_status = COALESCE(mp_status, 'no_payment_found'), " +
+      "updated_at = ? WHERE id = ? AND status = 'pending'"
+    ).bind(new Date().toISOString(), intent.id).run();
+    return getPaymentIntent(env, intent.id);
+  }
+
+  return intent;
 }
 
 async function reconcileExpiredPaymentIntents(
@@ -619,25 +657,49 @@ async function reconcileExpiredPaymentIntents(
 ): Promise<void> {
   const now = new Date().toISOString();
   const result = await env.DB.prepare(
-    "SELECT id, room_id, free_fire_id, seat_number, external_reference, mp_order_id, checkout_url, " +
+    "SELECT id, room_id, free_fire_id, seat_number, external_reference, mp_preference_id, mp_payment_id, checkout_url, " +
     "amount_ars, status, mp_status, mp_status_detail, expires_at " +
     "FROM sa_payment_intents WHERE status = 'pending' AND expires_at <= ? LIMIT 48"
   ).bind(now).all<PaymentIntentRow>();
 
   for (const intent of result.results ?? []) {
-    if (!intent.mp_order_id) {
-      await env.DB.prepare(
-        "UPDATE sa_payment_intents SET status = 'expired', updated_at = ? WHERE id = ? AND status = 'pending'"
-      ).bind(now, intent.id).run();
-      continue;
-    }
     try {
+      // Search by our unguessable external reference before releasing any expired seat.
+      // A payment that was initiated with an offline method may still be pending here.
       await syncPaymentIntentWithMercadoPago(env, intent, ctx);
     } catch (error) {
       // Keep the seat reserved when Mercado Pago cannot be checked; never release a possibly paid seat.
       console.error("No se pudo reconciliar un pago vencido:", intent.id, error);
     }
   }
+}
+
+async function recoverMercadoPagoPreference(
+  env: Env,
+  externalReference: string
+): Promise<MercadoPagoPreference | null> {
+  const preferences = await searchMercadoPagoPreferences(env, externalReference);
+  return preferences.find(item => item.external_reference === externalReference && item.id && item.init_point) ?? null;
+}
+
+async function createOrRecoverCheckout(
+  env: Env,
+  intent: PaymentIntentRow,
+  returnBaseUrl: string
+): Promise<{ preferenceId: string; checkoutUrl: string }> {
+  // Recover a preference if the API created it but the request timed out before D1 was updated.
+  const recovered = await recoverMercadoPagoPreference(env, intent.external_reference);
+  const preference = recovered ?? await createMercadoPagoPreference(env, {
+    paymentIntentId: intent.id,
+    externalReference: intent.external_reference,
+    returnBaseUrl,
+    expiresAt: intent.expires_at
+  });
+
+  if (!preference.id || !preference.init_point) {
+    throw new Error("MERCADOPAGO_INVALID_PREFERENCE_RESPONSE");
+  }
+  return { preferenceId: preference.id, checkoutUrl: preference.init_point };
 }
 
 async function createPaymentCheckout(
@@ -681,20 +743,32 @@ async function createPaymentCheckout(
   }
 
   const existingPending = await env.DB.prepare(
-    "SELECT id, room_id, free_fire_id, seat_number, external_reference, mp_order_id, checkout_url, " +
+    "SELECT id, room_id, free_fire_id, seat_number, external_reference, mp_preference_id, mp_payment_id, checkout_url, " +
     "amount_ars, status, mp_status, mp_status_detail, expires_at " +
     "FROM sa_payment_intents WHERE room_id = ? AND free_fire_id = ? AND status = 'pending' LIMIT 1"
   ).bind(room.room_id, playerId).first<PaymentIntentRow>();
 
   if (existingPending) {
-    const refreshed = existingPending.mp_order_id
-      ? await syncPaymentIntentWithMercadoPago(env, existingPending, ctx)
-      : existingPending;
-    if (refreshed?.status === "approved") {
+    let refreshed = existingPending;
+    if (existingPending.mp_payment_id) {
+      refreshed = (await syncPaymentIntentWithMercadoPago(env, existingPending, ctx)) ?? existingPending;
+    } else {
+      const payments = await searchMercadoPagoPayments(env, existingPending.external_reference);
+      const existingPayment = payments.find(item => item.external_reference === existingPending.external_reference);
+      if (existingPayment) {
+        await applyMercadoPagoPayment(env, existingPending, existingPayment, ctx);
+        refreshed = (await getPaymentIntent(env, existingPending.id)) ?? existingPending;
+      }
+    }
+
+    if (refreshed.status === "approved") {
       return ok({ alreadyRegistered: true, seatNumber: refreshed.seat_number }, cors);
     }
-    if (refreshed?.status === "pending" && refreshed.checkout_url) {
-      if (new Date(refreshed.expires_at).getTime() > Date.now()) {
+    if (refreshed.status === "pending") {
+      if (new Date(refreshed.expires_at).getTime() <= Date.now()) {
+        return fail("PAYMENT_STILL_PENDING", "El pago anterior todavía está pendiente de resolución. No vuelvas a pagar; lo estamos verificando.", 409, cors);
+      }
+      if (refreshed.checkout_url) {
         return ok({
           paymentId: refreshed.id,
           checkoutUrl: refreshed.checkout_url,
@@ -704,7 +778,25 @@ async function createPaymentCheckout(
           reused: true
         }, cors);
       }
-      return fail("PAYMENT_STILL_PENDING", "El pago anterior todavía está pendiente de confirmación. No vuelvas a pagar; estamos verificándolo.", 409, cors);
+
+      try {
+        const checkout = await createOrRecoverCheckout(env, refreshed, env.MP_RETURN_URL ?? "https://nachomor123.github.io/freefire-rooms/");
+        await env.DB.prepare(
+          "UPDATE sa_payment_intents SET mp_preference_id = ?, checkout_url = ?, mp_status = 'preference_created', " +
+          "updated_at = ? WHERE id = ? AND status = 'pending'"
+        ).bind(checkout.preferenceId, checkout.checkoutUrl, new Date().toISOString(), refreshed.id).run();
+        return ok({
+          paymentId: refreshed.id,
+          checkoutUrl: checkout.checkoutUrl,
+          seatNumber: refreshed.seat_number,
+          amountArs: refreshed.amount_ars,
+          expiresAt: refreshed.expires_at,
+          reused: true
+        }, cors);
+      } catch (error) {
+        console.error("No se pudo recuperar el checkout de Mercado Pago:", refreshed.id, error);
+        return fail("MERCADOPAGO_CREATE_UNCONFIRMED", "No pudimos confirmar el enlace de pago. No intentes pagar por otro medio todavía; volvé a intentar en unos minutos.", 502, cors);
+      }
     }
   }
 
@@ -735,34 +827,42 @@ async function createPaymentCheckout(
   }
 
   try {
-    const order = await createMercadoPagoOrder(env, {
-      paymentIntentId,
-      externalReference,
-      returnBaseUrl: env.MP_RETURN_URL ?? "https://nachomor123.github.io/freefire-rooms/"
-    });
-    if (!order.id || !order.checkout_url) {
-      throw new Error("MERCADOPAGO_INVALID_ORDER_RESPONSE");
-    }
+    const checkout = await createOrRecoverCheckout(env, {
+      id: paymentIntentId,
+      room_id: room.room_id,
+      free_fire_id: playerId,
+      seat_number: reserved.seat_number,
+      external_reference: externalReference,
+      mp_preference_id: null,
+      mp_payment_id: null,
+      checkout_url: null,
+      amount_ars: 1400,
+      status: "pending",
+      mp_status: null,
+      mp_status_detail: null,
+      expires_at: expiresAt
+    }, env.MP_RETURN_URL ?? "https://nachomor123.github.io/freefire-rooms/");
 
     await env.DB.prepare(
-      "UPDATE sa_payment_intents SET mp_order_id = ?, checkout_url = ?, mp_status = ?, " +
-      "mp_status_detail = ?, updated_at = ? WHERE id = ? AND status = 'pending'"
-    ).bind(order.id, order.checkout_url, order.status ?? "created", order.status_detail ?? "created", new Date().toISOString(), paymentIntentId).run();
+      "UPDATE sa_payment_intents SET mp_preference_id = ?, checkout_url = ?, mp_status = 'preference_created', " +
+      "updated_at = ? WHERE id = ? AND status = 'pending'"
+    ).bind(checkout.preferenceId, checkout.checkoutUrl, new Date().toISOString(), paymentIntentId).run();
 
     return ok({
       paymentId: paymentIntentId,
-      checkoutUrl: order.checkout_url,
+      checkoutUrl: checkout.checkoutUrl,
       seatNumber: reserved.seat_number,
       amountArs: 1400,
       expiresAt
     }, cors, 201);
   } catch (error) {
-    console.error("No se pudo crear la orden de Mercado Pago:", paymentIntentId, error);
+    console.error("No se pudo crear o recuperar la preferencia de Mercado Pago:", paymentIntentId, error);
+    // Keep the hold: the preference may have been created even if the network response was lost.
     await env.DB.prepare(
-      "UPDATE sa_payment_intents SET status = 'rejected', mp_status = 'creation_failed', updated_at = ? " +
+      "UPDATE sa_payment_intents SET mp_status = 'preference_creation_unconfirmed', updated_at = ? " +
       "WHERE id = ? AND status = 'pending'"
     ).bind(new Date().toISOString(), paymentIntentId).run();
-    return fail("MERCADOPAGO_CREATE_FAILED", "No se pudo iniciar el pago. No se realizó ningún cobro; intentá nuevamente.", 502, cors);
+    return fail("MERCADOPAGO_CREATE_UNCONFIRMED", "No pudimos confirmar el enlace de pago. No intentes pagar por otro medio todavía; volvé a intentar en unos minutos.", 502, cors);
   }
 }
 
@@ -783,14 +883,14 @@ async function getPaymentStatus(
   }
 
   let intent = await env.DB.prepare(
-    "SELECT id, room_id, free_fire_id, seat_number, external_reference, mp_order_id, checkout_url, " +
+    "SELECT id, room_id, free_fire_id, seat_number, external_reference, mp_preference_id, mp_payment_id, checkout_url, " +
     "amount_ars, status, mp_status, mp_status_detail, expires_at " +
     "FROM sa_payment_intents WHERE id = ? AND free_fire_id = ? LIMIT 1"
   ).bind(paymentIntentId, playerId).first<PaymentIntentRow>();
 
   if (!intent) return fail("PAYMENT_NOT_FOUND", "No encontramos ese intento de pago.", 404, cors);
 
-  if (intent.status === "pending" && intent.mp_order_id) {
+  if (intent.status === "pending") {
     try {
       intent = await syncPaymentIntentWithMercadoPago(env, intent, ctx);
     } catch (error) {
@@ -824,8 +924,8 @@ async function handleMercadoPagoWebhook(
       ? String((body.data as { id: unknown }).id)
       : null);
   const eventType = url.searchParams.get("type") ?? (typeof body?.type === "string" ? body.type : "");
-  if (eventType && eventType !== "order") return ok({ received: true, ignored: true }, cors);
-  if (!dataId) return fail("INVALID_WEBHOOK", "Falta el identificador de la orden.", 400, cors);
+  if (eventType && eventType !== "payment") return ok({ received: true, ignored: true }, cors);
+  if (!dataId) return fail("INVALID_WEBHOOK", "Falta el identificador del pago.", 400, cors);
 
   const validSignature = await verifyMercadoPagoWebhookSignature(
     request.headers.get("x-signature"),
@@ -835,23 +935,17 @@ async function handleMercadoPagoWebhook(
   );
   if (!validSignature) return fail("INVALID_WEBHOOK_SIGNATURE", "La firma de Mercado Pago no es válida.", 401, cors);
 
-  const order = await getMercadoPagoOrder(env, dataId);
-  if (!order.id || !order.external_reference) return ok({ received: true, ignored: true }, cors);
+  const payment = await getMercadoPagoPayment(env, dataId);
+  if (!payment.id || !payment.external_reference) return ok({ received: true, ignored: true }, cors);
 
   const intent = await env.DB.prepare(
-    "SELECT id, room_id, free_fire_id, seat_number, external_reference, mp_order_id, checkout_url, " +
+    "SELECT id, room_id, free_fire_id, seat_number, external_reference, mp_preference_id, mp_payment_id, checkout_url, " +
     "amount_ars, status, mp_status, mp_status_detail, expires_at " +
     "FROM sa_payment_intents WHERE external_reference = ? LIMIT 1"
-  ).bind(order.external_reference).first<PaymentIntentRow>();
+  ).bind(payment.external_reference).first<PaymentIntentRow>();
 
-  if (!intent || (intent.mp_order_id && intent.mp_order_id !== order.id)) {
-    return ok({ received: true, ignored: true }, cors);
-  }
-
-  await env.DB.prepare(
-    "UPDATE sa_payment_intents SET mp_order_id = ?, updated_at = ? WHERE id = ? AND mp_order_id IS NULL"
-  ).bind(order.id, new Date().toISOString(), intent.id).run();
-  await applyMercadoPagoOrder(env, intent, order, ctx);
+  if (!intent) return ok({ received: true, ignored: true }, cors);
+  await applyMercadoPagoPayment(env, intent, payment, ctx);
   return ok({ received: true }, cors);
 }
 
