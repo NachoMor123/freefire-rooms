@@ -36,6 +36,8 @@ connection.executescript((migration_dir / "0003_seats_youtube.sql").read_text(en
 
 # Add payment intents and temporary seat reservations.
 connection.executescript((migration_dir / "0004_mercadopago_payments.sql").read_text(encoding="utf-8"))
+for payment_player_id in ("000003", "000004", "000005"):
+    connection.execute("INSERT INTO sa_players (free_fire_id) VALUES (?)", (payment_player_id,))
 connection.execute(
     "INSERT INTO sa_payment_intents "
     "(id, room_id, free_fire_id, seat_number, external_reference, checkout_url, amount_ars, status, expires_at) "
@@ -68,11 +70,7 @@ except sqlite3.IntegrityError as error:
     assert "CHECK constraint failed" in str(error)
 
 connection.execute(
-    "UPDATE sa_payment_intents SET status = 'approved', confirmed_at = '2026-12-18T00:00:00Z' WHERE id = 'payment-one'"
-)
-connection.execute(
-    "INSERT INTO sa_room_registrations (id, room_id, free_fire_id, seat_number) "
-    "VALUES ('registration-paid-three', 'room-one', '000003', 3)"
+    "UPDATE sa_payment_intents SET status = 'cancelled' WHERE id = 'payment-one'"
 )
 
 
