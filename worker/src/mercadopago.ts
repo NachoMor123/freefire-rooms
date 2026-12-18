@@ -37,6 +37,12 @@ interface PaymentSearchResponse {
   results?: MercadoPagoPayment[];
 }
 
+interface MercadoPagoCurrentUser {
+  id?: number | string;
+}
+
+let cachedCollectorId: string | null = null;
+
 async function mercadoPagoRequest<T>(
   env: MercadoPagoEnv,
   path: string,
@@ -150,12 +156,24 @@ export async function getMercadoPagoPayment(
   );
 }
 
+export async function getMercadoPagoCollectorId(env: MercadoPagoEnv): Promise<string> {
+  if (cachedCollectorId) return cachedCollectorId;
+  const user = await mercadoPagoRequest<MercadoPagoCurrentUser>(env, "/users/me", { method: "GET" });
+  if (user.id === undefined || !/^\\d+$/.test(String(user.id))) {
+    throw new Error("MERCADOPAGO_COLLECTOR_ID_UNAVAILABLE");
+  }
+  cachedCollectorId = String(user.id);
+  return cachedCollectorId;
+}
+
 export async function searchMercadoPagoPayments(
   env: MercadoPagoEnv,
-  externalReference: string
+  externalReference: string,
+  collectorId: string
 ): Promise<MercadoPagoPayment[]> {
   const params = new URLSearchParams({
     external_reference: externalReference,
+    "collector.id": collectorId,
     sort: "date_created",
     criteria: "desc",
     range: "date_created",
