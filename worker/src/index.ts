@@ -634,8 +634,8 @@ function chooseRelevantPayment(payments: MercadoPagoPayment[]): MercadoPagoPayme
   const matching = payments.filter(payment => payment.external_reference);
   if (!matching.length) return null;
   const priority = (payment: MercadoPagoPayment): number => {
-    if (payment.status === "approved" && payment.status_detail === "accredited") return 4;
-    if (payment.status === "pending" || payment.status === "in_process") return 3;
+    if (payment.status === "approved") return 4;
+    if (payment.status === "pending" || payment.status === "in_process" || payment.status === "authorized") return 3;
     if (payment.status === "rejected" || payment.status === "cancelled") return 2;
     return 1;
   };
@@ -669,7 +669,11 @@ async function syncPaymentIntentWithMercadoPago(
     }
 
     const hasPendingAttempt = payments.some(item =>
-      item.status === "pending" || item.status === "in_process"
+      item.status === "pending" ||
+      item.status === "in_process" ||
+      item.status === "authorized" ||
+      item.status === "approved" ||
+      item.status === "in_mediation"
     );
     if (hasPendingAttempt) return refreshed;
 
