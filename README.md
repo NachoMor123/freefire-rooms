@@ -8,21 +8,31 @@ Aplicación web para organizar una única sala privada de Free Fire en modo SOLO
 - Recuperación de perfil por ID.
 - Panel administrativo con autenticación en Cloudflare Worker.
 - Creación, actualización, finalización y cierre de la sala activa.
-- Inscripción con control de duplicados y límite de 48 jugadores.
-- Número de asiento estable del 01 al 48, asignado por el servidor.
+- Asientos estables del 01 al 48 y protección contra duplicados y el lugar 49.
 - Credenciales del juego visibles únicamente al jugador inscripto.
 - Alias de Mercado Pago visible únicamente para administración.
-- Al cerrar la jornada se eliminan sala e inscripciones; los perfiles permanecen.
+- Al cerrar la jornada se eliminan sala, inscripciones e intentos de pago; los perfiles permanecen.
 
 ## Telegram y YouTube
 
-- Telegram privado: notificaciones de perfil ya probadas; el código de avisos de inscripción y estados está implementado en staging.
-- Telegram público: código para publicar cada asiento y sala completa ya implementado; falta crear el canal y configurar `TELEGRAM_PUBLIC_CHAT_ID`.
-- YouTube: enlace opcional y reproductor implementados en staging; falta la prueba visual con un directo real.
+- Telegram privado: avisos de perfiles, inscripción confirmada y estados de la sala.
+- Telegram público: avisos por lugar ocupado con nickname, número de asiento y ocupación; también informa cuando la sala queda completa.
+- Al finalizar una sala se publica "PROCESANDO PAGOS". Al cerrarla no se publica ningún aviso.
+- YouTube: enlace opcional administrado desde ADMIN, reproductor integrado y enlace para abrir el directo.
 
-Telegram usa secretos separados: `TELEGRAM_CHAT_ID` para administración y `TELEGRAM_PUBLIC_CHAT_ID` para el canal público. El bot debe ser administrador del canal con permiso para publicar.
+Secretos de Telegram separados: `TELEGRAM_CHAT_ID` para administración y `TELEGRAM_PUBLIC_CHAT_ID` para `@SalasArgentina`.
 
-Una inscripción registrada no significa que se haya verificado un pago. Checkout Pro y webhook de Mercado Pago no están implementados.
+## Mercado Pago — implementación en curso en staging
+
+- Checkout Pro mediante **Preferences API** para alojar el checkout en Mercado Pago.
+- Importe fijo: **ARS $1.400** por inscripción.
+- La preferencia no excluye medios de pago; Checkout Pro muestra los medios disponibles para la cuenta compradora, incluido Dinero en cuenta cuando esté habilitado.
+- Salas Argentina no solicita ni guarda el correo del comprador en el perfil.
+- El backend reserva temporalmente un asiento y confirma la inscripción únicamente después de verificar directamente en Mercado Pago un pago `approved` con detalle `accredited`, importe exacto y moneda ARS.
+- Webhook con validación HMAC y reconciliación de pagos pendientes.
+- El alias de Mercado Pago del perfil es solo un dato privado de contacto; no confirma pagos ni inicia transferencias.
+
+**Estado:** el código de integración está en la rama de trabajo. Falta cambiar la aplicación de Mercado Pago a Preferences API, configurar el secreto de Webhooks, aplicar la migración `0004` en D1 staging, desplegar y completar las pruebas de punta a punta. No hay cobros reales habilitados.
 
 ## Kills
 
@@ -56,4 +66,4 @@ python scripts/check_migration.py
 - `docs/arquitectura.md`: arquitectura y reglas del producto.
 - `docs/modelo-de-datos.md`: tablas, relaciones y restricciones.
 - `docs/contrato-api.md`: rutas y respuestas.
-- `docs/roadmap-crecimiento.md`: alcance acotado de Telegram y YouTube.
+- `docs/roadmap-crecimiento.md`: alcance acotado del producto.
