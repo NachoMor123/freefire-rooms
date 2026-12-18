@@ -609,14 +609,20 @@ async function applyMercadoPagoPayment(
 
   await env.DB.prepare(
     "UPDATE sa_payment_intents SET mp_preference_id = COALESCE(mp_preference_id, ?), " +
-    "mp_payment_id = ?, mp_status = ?, mp_status_detail = ?, " +
-    "status = CASE WHEN status = 'approved' THEN status ELSE COALESCE(?, status) END, updated_at = ? " +
+    "mp_payment_id = CASE WHEN status = 'approved' AND ? IS NULL THEN mp_payment_id ELSE ? END, " +
+    "mp_status = CASE WHEN status = 'approved' AND ? IS NULL THEN mp_status ELSE ? END, " +
+    "mp_status_detail = CASE WHEN status = 'approved' AND ? IS NULL THEN mp_status_detail ELSE ? END, " +
+    "status = CASE WHEN status = 'approved' THEN COALESCE(?, status) ELSE COALESCE(?, status) END, updated_at = ? " +
     "WHERE id = ? AND status IN ('pending', 'approved')"
   ).bind(
     payment.preference_id ?? intent.mp_preference_id,
+    localStatus,
     payment.id === undefined ? intent.mp_payment_id : String(payment.id),
+    localStatus,
     payment.status ?? null,
+    localStatus,
     payment.status_detail ?? null,
+    localStatus,
     localStatus,
     new Date().toISOString(),
     intent.id
