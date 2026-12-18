@@ -1,70 +1,75 @@
-# Modelo de datos objetivo para Salas Argentina
+# Modelo de datos — Salas Argentina
 
-Este documento es diseño, no SQL ejecutable. La D1 actual contiene tablas históricas con Firebase y correo. La primera migración nueva debe crear tablas con prefijo `sa_` para no renombrar, borrar ni alterar las tablas antiguas. El backup local de D1 debe conservarse.
+Esquema lógico implementado en migraciones aditivas `0001`, `0002` y `0003`. Las tablas históricas de Firebase se preservan intactas.
 
 ## sa_players
 
-Un perfil central por ID de Free Fire. No es un directorio público: los perfiles solo se muestran cuando forman parte del roster de la sala activa.
-
-- `free_fire_id TEXT PRIMARY KEY`: identificador del jugador en Free Fire, tratado como texto.
-- `nickname TEXT`: nickname original Unicode, sin transliteración ni normalización.
-- `whatsapp TEXT`: 10 dígitos locales, sin prefijo internacional.
-- `mp_alias TEXT`: alias privado para administración.
-- `share_contact INTEGER`: consentimiento explícito para mostrar WhatsApp en el roster.
+Un perfil por ID de Free Fire:
+- `free_fire_id TEXT PRIMARY KEY`.
+- `nickname TEXT`: nickname original Unicode.
+- `whatsapp TEXT`: 10 dígitos locales.
+- `mp_alias TEXT`: privado para administración.
+- `share_contact INTEGER`: consentimiento para mostrar WhatsApp a jugadores inscriptos.
 - `created_at TEXT`, `updated_at TEXT`.
 
-El alias nunca se devuelve en endpoints públicos. El WhatsApp solo se devuelve en el roster público si `share_contact = 1`.
+El alias nunca se devuelve al roster de jugadores. El WhatsApp solo se entrega cuando `share_contact = 1`.
 
 ## sa_player_sessions
 
-Una credencial aleatoria activa por ID de Free Fire.
-
+Una credencial aleatoria activa por ID:
 - `free_fire_id TEXT PRIMARY KEY`.
-- `token_hash TEXT UNIQUE NOT NULL`: hash de la credencial; nunca almacenar el token en claro.
+- `token_hash TEXT UNIQUE NOT NULL`.
 - `created_at TEXT`, `last_used_at TEXT`.
 
-Al solicitar una sesión con un ID, el Worker genera un token aleatorio, reemplaza el hash anterior y devuelve el token una sola vez. Si se pierde el almacenamiento local, el jugador vuelve a ingresar el ID y obtiene una credencial nueva. No hay correo, contraseña ni código de recuperación.
-
-La emisión basada solo en el ID es una decisión deliberada de simplicidad y no demuestra propiedad del perfil de juego ni del alias de Mercado Pago. Los cambios de alias deben revisarse manualmente antes de liquidar premios.
+El token se genera en Worker y D1 almacena solo su hash. Se mantiene el acceso simplificado por ID acordado para el producto.
 
 ## sa_active_room
 
-Representa la única sala activa. El esquema debe imponer una sola fila (por ejemplo, una columna singleton con CHECK igual a 1).
-
+Una única sala activa:
 - `slot INTEGER PRIMARY KEY CHECK (slot = 1)`.
 - `room_id TEXT UNIQUE NOT NULL`.
 - `starts_at TEXT NOT NULL`.
 - `game_room_id TEXT NOT NULL`.
 - `game_room_password TEXT NOT NULL`.
-- `phase TEXT CHECK (phase IN ('published','playing','processing_payments'))`.
+- `youtube_video_id TEXT`: ID validado del vídeo/directo opcional de YouTube.
+- `phase TEXT`: `published`, `playing` o `processing_payments`.
 - `created_at TEXT`, `updated_at TEXT`.
 
-Los datos de acceso a la sala se sirven únicamente a un jugador ya inscripto. Nunca devolver la contraseña del juego al roster público.
+Las credenciales del juego solo se devuelven a un jugador inscripto en la sala activa. El ID del vídeo de YouTube puede ser público.
 
 ## sa_room_registrations
 
-Contiene únicamente inscripciones de la sala activa.
-
+Solo contiene inscripciones de la sala activa:
 - `id TEXT PRIMARY KEY`.
 - `room_id TEXT NOT NULL`.
 - `free_fire_id TEXT NOT NULL`.
+- `seat_number INTEGER NOT NULL`: asiento estable entre 1 y 48.
 - `registered_at TEXT NOT NULL`.
 - `UNIQUE(room_id, free_fire_id)`.
+- Índice único por `(room_id, seat_number)`.
 
-Crear índices por `room_id, registered_at` y restricciones para impedir más de 48 inscripciones. La operación de inscripción debe ser atómica para evitar que dos solicitudes simultáneas ocupen el último lugar.
+El Worker asigna el próximo asiento dentro de una única sentencia de inserción, usando `MAX(seat_number) + 1`; D1 aplica las restricciones de duplicado, rango y capacidad. Los reintentos de una inscripción existente recuperan el mismo asiento y no emiten un nuevo aviso.
 
-Al cerrar la jornada, después de completar la revisión y liquidación manual, eliminar las inscripciones y la fila de sala activa. No conservar historial de salas ni un directorio de participación. Los perfiles de `sa_players` pueden permanecer para reutilizar los datos en futuras jornadas.
+La migración `0003_seats_youtube.sql` agrega el número de asiento y el ID de YouTube, y asigna asientos a inscripciones preexistentes según su orden original.
+
+Al cerrar la sala, D1 elimina sala e inscripciones mediante `ON DELETE CASCADE`; conserva perfiles y sesiones. No existe historial de salas ni historial de participación.
+
+## Telegram
+
+El Worker usa destinos independientes:
+- `TELEGRAM_CHAT_ID`: chat privado de administración.
+- `TELEGRAM_PUBLIC_CHAT_ID`: canal público de anuncios, donde el bot publica lugares ocupados, sala completa y estados.
+
+Los mensajes públicos no contienen nickname, ID de Free Fire, WhatsApp, alias ni contraseñas. Los avisos de inscripción se emiten solo tras una inserción nueva; los duplicados no generan otra notificación. Un aviso de inscripción confirma el registro, no un pago.
+
+## YouTube
+
+ADMIN acepta un enlace opcional de YouTube. El Worker valida dominio y formato y almacena únicamente el ID del vídeo. La vista pública genera el iframe desde `youtube-nocookie.com` y ofrece abrir el directo en YouTube.
 
 ## Kills y premios
 
-No crear tablas de kills, ranking ni resultados. Las kills se consultan en Free Fire y se asocian al ID real del jugador. La aplicación solo organiza la inscripción y muestra los datos necesarios para que administración contraste el ID y gestione manualmente el premio.
+No crear tablas de kills ni rankings. Free Fire es la fuente de verdad y la administración verifica manualmente los resultados. El alias de Mercado Pago es un dato privado de perfil, no una confirmación de pago ni una orden de transferencia.
 
-El alias de Mercado Pago es un dato de perfil privado, no una confirmación de pago ni una orden de transferencia.
+## Tablas históricas
 
-## Mercado Pago (etapa separada)
-
-Si se activa el cobro de inscripción, agregar un modelo de pagos separado, con identificador de operación único e idempotencia para webhooks. El estado del pago debe separarse del estado de la sala y de la inscripción. No implementar transferencias automáticas de premios ni reembolsos automáticos. Mantener el registro necesario para resolver pagos pendientes o importes por devolver antes de cerrar definitivamente la jornada.
-
-## Compatibilidad con la D1 existente
-
-La D1 actual posee tablas `players`, `rooms`, `room_seats`, `registrations`, `payment_events` y `admin_settings` creadas para la arquitectura anterior con `firebase_uid` y `email`. La migración nueva debe crear las tablas `sa_*` en paralelo. No ejecutar DROP, RENAME ni recrear tablas históricas. No aplicar migraciones a producción hasta revisar el SQL y probarlo contra una copia.
+No borrar, renombrar ni recrear las tablas históricas `players`, `rooms`, `room_seats`, `registrations`, `payment_events` ni `admin_settings`.
