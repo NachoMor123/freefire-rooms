@@ -256,7 +256,7 @@ async function refreshRoom(){
   const youtubeFrame=$("youtube-player");
   const youtubeLink=$("youtube-open");
   youtubePanel.hidden=!youtubeId;
-  youtubeFrame.src=youtubeId?"https://www.youtube-nocookie.com/embed/"+youtubeId:"";
+  youtubeFrame.src=youtubeId?"https://www.youtube-nocookie.com/embed/"+youtubeId:"about:blank";
   youtubeLink.href=youtubeId?"https://www.youtube.com/watch?v="+youtubeId:"#";
   renderRoomTimers();
   currentProfile=await repository.getProfile();
