@@ -430,7 +430,9 @@ $("room-form").addEventListener("submit",async event=>{
     toast("Revisá la fecha, el ID y la contraseña.");
     return;
   }
-  const input={startAt,gameRoomId,gameRoomPassword,youtubeLiveUrl};
+  // datetime-local entrega hora local sin zona; normalizar a ISO UTC antes de enviarla al Worker.
+  const startAtDate=new Date(startAt);
+  const input={startAt:startAtDate.toISOString(),gameRoomId,gameRoomPassword,youtubeLiveUrl};
   const button=$("save-room");
   roomSavePending=true;
   button.disabled=true;
