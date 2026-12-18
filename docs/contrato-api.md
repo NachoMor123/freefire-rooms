@@ -36,7 +36,7 @@ Devuelve la única sala activa o `null` si no existe. No listar salas pasadas.
 
 ### GET /v1/rooms/active/roster?limit=10&cursor=...
 
-Lectura pública y paginada del roster actual. Devuelve solo nickname, freeFireId y WhatsApp si el jugador aceptó compartirlo. Nunca devuelve alias de Mercado Pago, credenciales de la sala ni datos de sesión. No existe endpoint de búsqueda global de jugadores.
+Requiere una sesión de jugador válida y que ese jugador esté inscripto en la sala activa. Devuelve nickname, freeFireId y WhatsApp solo si el jugador aceptó compartirlo. Nunca devuelve alias de Mercado Pago, credenciales de la sala ni datos de sesión. El contador de ocupación permanece público a través de GET /v1/rooms/active. No existe endpoint de búsqueda global de jugadores.
 
 ### GET /v1/rooms/active/registrations/me
 
