@@ -70,7 +70,8 @@ async function mercadoPagoRequest<T>(
 function returnUrl(base: string, result: "success" | "failure" | "pending", paymentIntentId: string): string {
   const url = new URL(base);
   url.searchParams.set("mp_payment", result);
-  url.searchParams.set("payment_id", paymentIntentId);
+  // Mercado Pago appends its own payment_id to back_urls; use a private parameter name.
+  url.searchParams.set("sa_payment_intent", paymentIntentId);
   return url.toString();
 }
 
