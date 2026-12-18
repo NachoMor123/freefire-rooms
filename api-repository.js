@@ -152,7 +152,7 @@ export const apiRepository={
   },
 
   getRoomRosterPage(_roomId,options={}){
-    return request("/v1/rooms/active/roster"+pageParams(options));
+    return playerRequest("/v1/rooms/active/roster"+pageParams(options));
   },
 
   getAdminRoomRosterPage(_roomId,options={}){
