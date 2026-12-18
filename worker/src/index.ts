@@ -1,4 +1,4 @@
-import { notifyProfileSaved } from "./telegram";
+import { notifyProfileSaved, notifyRegistration, notifyRoomState } from "./telegram";
 
 interface Env {
   DB: D1Database;
@@ -7,6 +7,7 @@ interface Env {
   ADMIN_SESSION_SECRET?: string;
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_CHAT_ID?: string;
+  TELEGRAM_PUBLIC_CHAT_ID?: string;
 }
 
 interface PlayerRow {
@@ -26,6 +27,7 @@ interface RoomRow {
   created_at: string;
   updated_at: string;
   registration_count?: number;
+  youtube_video_id?: string | null;
 }
 
 interface RegistrationRow {
@@ -36,6 +38,7 @@ interface RegistrationRow {
   mp_alias?: string | null;
   share_contact: number;
   registered_at: string;
+  seat_number: number;
 }
 
 interface RateLimitDecision {
@@ -184,10 +187,34 @@ function roomForClient(room: RoomRow, includeCredentials: boolean) {
     startAt: room.starts_at,
     gameRoomId: includeCredentials ? room.game_room_id : "",
     gameRoomPassword: includeCredentials ? room.game_room_password : "",
+    youtubeVideoId: room.youtube_video_id ?? null,
     phase: roomPhase(room),
     createdAt: room.created_at,
     updatedAt: room.updated_at
   };
+}
+
+function parseYoutubeVideoId(value: string): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:") return null;
+    const host = url.hostname.toLowerCase();
+    let videoId = "";
+    if (host === "youtu.be") {
+      videoId = url.pathname.split("/").filter(Boolean)[0] ?? "";
+    } else if (host === "youtube.com" || host === "www.youtube.com" || host === "m.youtube.com") {
+      const parts = url.pathname.split("/").filter(Boolean);
+      if (url.pathname === "/watch") {
+        videoId = url.searchParams.get("v") ?? "";
+      } else if (["live", "embed", "shorts"].includes(parts[0] ?? "")) {
+        videoId = parts[1] ?? "";
+      }
+    }
+    return /^[A-Za-z0-9_-]{11}$/.test(videoId) ? videoId : null;
+  } catch {
+    return null;
+  }
 }
 
 async function createPlayerSession(
@@ -345,7 +372,7 @@ async function getActiveRoom(
   cors: Headers
 ): Promise<Response> {
   const room = await env.DB.prepare(
-    "SELECT room_id, starts_at, game_room_id, game_room_password, phase, created_at, updated_at, " +
+    "SELECT room_id, starts_at, game_room_id, game_room_password, youtube_video_id, phase, created_at, updated_at, " +
     "(SELECT COUNT(*) FROM sa_room_registrations r WHERE r.room_id = sa_active_room.room_id) AS registration_count " +
     "FROM sa_active_room WHERE slot = 1 LIMIT 1"
   ).first<RoomRow>();
@@ -406,7 +433,7 @@ async function getPublicRoster(
   const result = await env.DB.prepare(
     "SELECT p.nickname, p.free_fire_id, " +
     "CASE WHEN p.share_contact = 1 THEN p.whatsapp ELSE NULL END AS whatsapp, " +
-    "r.registered_at " +
+    "r.registered_at, r.seat_number " +
     "FROM sa_room_registrations r " +
     "JOIN sa_players p ON p.free_fire_id = r.free_fire_id " +
     "WHERE r.room_id = ? ORDER BY r.registered_at, r.id LIMIT ? OFFSET ?"
@@ -415,7 +442,8 @@ async function getPublicRoster(
   const items = (result.results ?? []).map(row => ({
     nickname: row.nickname ?? "",
     playerId: row.free_fire_id,
-    whatsapp: row.whatsapp
+    whatsapp: row.whatsapp,
+    seatNumber: row.seat_number
   }));
 
   const total = Number(count?.total ?? 0);
@@ -452,6 +480,7 @@ async function isMyRegistration(
 async function registerForActiveRoom(
   request: Request,
   env: Env,
+  ctx: ExecutionContext,
   cors: Headers
 ): Promise<Response> {
   const playerId = await requirePlayer(request, env, cors);
@@ -464,11 +493,11 @@ async function registerForActiveRoom(
   if (
     !profile?.nickname ||
     !profile.whatsapp ||
-    !/^\d{10}$/.test(profile.whatsapp) ||
+    !/^[0-9]{10}$/.test(profile.whatsapp) ||
     !profile.mp_alias ||
     profile.share_contact !== 1
   ) {
-    return fail("PROFILE_INCOMPLETE", "Completá y guardá todos tus datos antes de inscribirte.", 400, cors);
+    return fail("PROFILE_INCOMPLETE", "Completá y guardá todos los datos antes de inscribirte.", 400, cors);
   }
 
   const room = await env.DB.prepare(
@@ -480,22 +509,55 @@ async function registerForActiveRoom(
   }
 
   const existing = await env.DB.prepare(
-    "SELECT id FROM sa_room_registrations WHERE room_id = ? AND free_fire_id = ? LIMIT 1"
-  ).bind(room.room_id, playerId).first<{ id: string }>();
+    "SELECT id, seat_number FROM sa_room_registrations WHERE room_id = ? AND free_fire_id = ? LIMIT 1"
+  ).bind(room.room_id, playerId).first<{ id: string; seat_number: number }>();
 
-  if (existing) return ok({ id: existing.id, alreadyRegistered: true }, cors);
+  if (existing) {
+    const count = await env.DB.prepare(
+      "SELECT COUNT(*) AS total FROM sa_room_registrations WHERE room_id = ?"
+    ).bind(room.room_id).first<{ total: number }>();
+    return ok({
+      id: existing.id,
+      seatNumber: existing.seat_number,
+      registeredCount: Number(count?.total ?? 0),
+      alreadyRegistered: true
+    }, cors);
+  }
 
   const registrationId = crypto.randomUUID();
+  let seatNumber = 0;
   try {
     const inserted = await env.DB.prepare(
-      "INSERT INTO sa_room_registrations (id, room_id, free_fire_id) " +
-      "SELECT ?, room_id, ? FROM sa_active_room " +
-      "WHERE slot = 1 AND room_id = ? AND phase = 'published' AND starts_at > ?"
-    ).bind(registrationId, playerId, room.room_id, new Date().toISOString()).run();
+      "INSERT INTO sa_room_registrations (id, room_id, free_fire_id, seat_number) " +
+      "SELECT ?, room_id, ?, COALESCE((" +
+      "SELECT MAX(seat_number) + 1 FROM sa_room_registrations " +
+      "WHERE room_id = sa_active_room.room_id), 1) " +
+      "FROM sa_active_room WHERE slot = 1 AND room_id = ? " +
+      "AND phase = 'published' AND starts_at > ? " +
+      "AND (SELECT COUNT(*) FROM sa_room_registrations " +
+      "WHERE room_id = sa_active_room.room_id) < 48 " +
+      "RETURNING seat_number"
+    ).bind(registrationId, playerId, room.room_id, new Date().toISOString())
+      .first<{ seat_number: number }>();
 
-    if (Number(inserted.meta.changes ?? 0) === 0) {
-      return fail("ROOM_NOT_OPEN", "La sala ya no está abierta para inscripciones.", 409, cors);
+    if (!inserted) {
+      const duplicate = await env.DB.prepare(
+        "SELECT id, seat_number FROM sa_room_registrations WHERE room_id = ? AND free_fire_id = ? LIMIT 1"
+      ).bind(room.room_id, playerId).first<{ id: string; seat_number: number }>();
+      if (duplicate) {
+        const count = await env.DB.prepare(
+          "SELECT COUNT(*) AS total FROM sa_room_registrations WHERE room_id = ?"
+        ).bind(room.room_id).first<{ total: number }>();
+        return ok({
+          id: duplicate.id,
+          seatNumber: duplicate.seat_number,
+          registeredCount: Number(count?.total ?? 0),
+          alreadyRegistered: true
+        }, cors);
+      }
+      return fail("ROOM_FULL", "La sala completó sus 48 lugares o cerró las inscripciones.", 409, cors);
     }
+    seatNumber = inserted.seat_number;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (message.includes("ROOM_FULL")) {
@@ -503,15 +565,42 @@ async function registerForActiveRoom(
     }
     if (message.includes("UNIQUE constraint failed")) {
       const duplicate = await env.DB.prepare(
-        "SELECT id FROM sa_room_registrations WHERE room_id = ? AND free_fire_id = ? LIMIT 1"
-      ).bind(room.room_id, playerId).first<{ id: string }>();
-      if (duplicate) return ok({ id: duplicate.id, alreadyRegistered: true }, cors);
+        "SELECT id, seat_number FROM sa_room_registrations WHERE room_id = ? AND free_fire_id = ? LIMIT 1"
+      ).bind(room.room_id, playerId).first<{ id: string; seat_number: number }>();
+      if (duplicate) {
+        const count = await env.DB.prepare(
+          "SELECT COUNT(*) AS total FROM sa_room_registrations WHERE room_id = ?"
+        ).bind(room.room_id).first<{ total: number }>();
+        return ok({
+          id: duplicate.id,
+          seatNumber: duplicate.seat_number,
+          registeredCount: Number(count?.total ?? 0),
+          alreadyRegistered: true
+        }, cors);
+      }
     }
     console.error("Error al inscribir jugador:", error);
     return fail("REGISTRATION_FAILED", "No se pudo completar la inscripción.", 409, cors);
   }
 
-  return ok({ id: registrationId, alreadyRegistered: false }, cors, 201);
+  const count = await env.DB.prepare(
+    "SELECT COUNT(*) AS total FROM sa_room_registrations WHERE room_id = ?"
+  ).bind(room.room_id).first<{ total: number }>();
+  const registeredCount = Number(count?.total ?? 0);
+
+  ctx.waitUntil(notifyRegistration(env, {
+    seatNumber,
+    registeredCount,
+    freeFireId: playerId,
+    nickname: profile.nickname
+  }).catch(error => console.error("No se pudo enviar el aviso de inscripción a Telegram:", error)));
+
+  return ok({
+    id: registrationId,
+    seatNumber,
+    registeredCount,
+    alreadyRegistered: false
+  }, cors, 201);
 }
 
 async function adminSignature(expiry: string, secret: string): Promise<string> {
@@ -580,7 +669,7 @@ async function requireAdmin(
 
 async function getAdminRoom(env: Env, cors: Headers): Promise<Response> {
   const room = await env.DB.prepare(
-    "SELECT room_id, starts_at, game_room_id, game_room_password, phase, created_at, updated_at " +
+    "SELECT room_id, starts_at, game_room_id, game_room_password, youtube_video_id, phase, created_at, updated_at " +
     "FROM sa_active_room WHERE slot = 1 LIMIT 1"
   ).first<RoomRow>();
 
@@ -590,12 +679,18 @@ async function getAdminRoom(env: Env, cors: Headers): Promise<Response> {
 async function saveAdminRoom(
   request: Request,
   env: Env,
+  ctx: ExecutionContext,
   cors: Headers
 ): Promise<Response> {
   const body = await readJson(request);
   const startAt = typeof body?.startAt === "string" ? body.startAt : "";
   const gameRoomId = typeof body?.gameRoomId === "string" ? body.gameRoomId.trim() : "";
   const gameRoomPassword = typeof body?.gameRoomPassword === "string" ? body.gameRoomPassword.trim() : "";
+  const youtubeLiveUrl = typeof body?.youtubeLiveUrl === "string" ? body.youtubeLiveUrl.trim() : "";
+  const youtubeVideoId = youtubeLiveUrl ? parseYoutubeVideoId(youtubeLiveUrl) : null;
+  if (youtubeLiveUrl && !youtubeVideoId) {
+    return fail("INVALID_YOUTUBE_URL", "Pegá un enlace válido de YouTube para el directo.", 400, cors);
+  }
 
   const parsedStartAt = new Date(startAt);
   if (!startAt || !Number.isFinite(parsedStartAt.getTime()) || parsedStartAt.getTime() <= Date.now() || !gameRoomId || !gameRoomPassword) {
@@ -606,10 +701,11 @@ async function saveAdminRoom(
   const existing = await env.DB.prepare(
     "SELECT room_id, phase FROM sa_active_room WHERE slot = 1 LIMIT 1"
   ).first<{ room_id: string; phase: string }>();
+  const creating = !existing;
 
   if (existing) {
     const fullRoom = await env.DB.prepare(
-      "SELECT room_id, starts_at, game_room_id, game_room_password, phase, created_at, updated_at " +
+      "SELECT room_id, starts_at, game_room_id, game_room_password, youtube_video_id, phase, created_at, updated_at " +
       "FROM sa_active_room WHERE slot = 1 LIMIT 1"
     ).first<RoomRow>();
 
@@ -619,9 +715,9 @@ async function saveAdminRoom(
 
     const now = new Date().toISOString();
     const updated = await env.DB.prepare(
-      "UPDATE sa_active_room SET starts_at = ?, game_room_id = ?, game_room_password = ?, updated_at = ? " +
+      "UPDATE sa_active_room SET starts_at = ?, game_room_id = ?, game_room_password = ?, youtube_video_id = ?, updated_at = ? " +
       "WHERE slot = 1 AND phase = 'published' AND starts_at > ?"
-    ).bind(normalizedStartAt, gameRoomId, gameRoomPassword, now, now).run();
+    ).bind(normalizedStartAt, gameRoomId, gameRoomPassword, youtubeVideoId, now, now).run();
 
     if (Number(updated.meta.changes ?? 0) === 0) {
       return fail("ROOM_LOCKED", "La sala ya comenzó y no se puede editar.", 409, cors);
@@ -630,15 +726,20 @@ async function saveAdminRoom(
     const roomId = crypto.randomUUID();
     try {
       await env.DB.prepare(
-        "INSERT INTO sa_active_room (slot, room_id, starts_at, game_room_id, game_room_password, phase) " +
-        "VALUES (1, ?, ?, ?, ?, 'published')"
-      ).bind(roomId, normalizedStartAt, gameRoomId, gameRoomPassword).run();
+        "INSERT INTO sa_active_room (slot, room_id, starts_at, game_room_id, game_room_password, youtube_video_id, phase) " +
+        "VALUES (1, ?, ?, ?, ?, ?, 'published')"
+      ).bind(roomId, normalizedStartAt, gameRoomId, gameRoomPassword, youtubeVideoId).run();
     } catch (error) {
       console.error("No se pudo crear la sala:", error);
       return fail("ACTIVE_ROOM_EXISTS", "Ya existe una sala activa.", 409, cors);
     }
   }
 
+  if (creating) {
+    ctx.waitUntil(notifyRoomState(env, "published").catch(error =>
+      console.error("No se pudo notificar la publicación de la sala:", error)
+    ));
+  }
   return getAdminRoom(env, cors);
 }
 
@@ -659,7 +760,7 @@ async function getAdminRoster(
   ).bind(room.room_id).first<{ total: number }>();
 
   const result = await env.DB.prepare(
-    "SELECT p.nickname, p.free_fire_id, p.whatsapp, p.mp_alias, p.share_contact, r.registered_at " +
+    "SELECT p.nickname, p.free_fire_id, p.whatsapp, p.mp_alias, p.share_contact, r.registered_at, r.seat_number " +
     "FROM sa_room_registrations r " +
     "JOIN sa_players p ON p.free_fire_id = r.free_fire_id " +
     "WHERE r.room_id = ? ORDER BY r.registered_at, r.id LIMIT ? OFFSET ?"
@@ -670,7 +771,8 @@ async function getAdminRoster(
     playerId: row.free_fire_id,
     whatsapp: row.whatsapp ?? "",
     mpAlias: row.mp_alias ?? "",
-    shareContact: row.share_contact === 1
+    shareContact: row.share_contact === 1,
+    seatNumber: row.seat_number
   }));
 
   const total = Number(count?.total ?? 0);
@@ -682,7 +784,7 @@ async function getAdminRoster(
   }, cors);
 }
 
-async function finishActiveRoom(env: Env, cors: Headers): Promise<Response> {
+async function finishActiveRoom(env: Env, ctx: ExecutionContext, cors: Headers): Promise<Response> {
   const now = new Date().toISOString();
   const updated = await env.DB.prepare(
     "UPDATE sa_active_room SET phase = 'processing_payments', updated_at = ? " +
@@ -690,6 +792,9 @@ async function finishActiveRoom(env: Env, cors: Headers): Promise<Response> {
   ).bind(now, now).run();
 
   if (Number(updated.meta.changes ?? 0) === 1) {
+    ctx.waitUntil(notifyRoomState(env, "finished").catch(error =>
+      console.error("No se pudo notificar la finalización de la sala:", error)
+    ));
     return ok({ finished: true }, cors);
   }
 
@@ -702,7 +807,7 @@ async function finishActiveRoom(env: Env, cors: Headers): Promise<Response> {
   return fail("ROOM_NOT_STARTED", "La sala todavía no llegó a su horario de inicio.", 409, cors);
 }
 
-async function closeActiveRoom(env: Env, cors: Headers): Promise<Response> {
+async function closeActiveRoom(env: Env, ctx: ExecutionContext, cors: Headers): Promise<Response> {
   // La condición y el borrado se ejecutan en una sola sentencia.
   // ON DELETE CASCADE elimina las inscripciones de esta jornada.
   const deleted = await env.DB.prepare(
@@ -718,6 +823,9 @@ async function closeActiveRoom(env: Env, cors: Headers): Promise<Response> {
   }
 
   // Los perfiles y las credenciales de los jugadores permanecen.
+  ctx.waitUntil(notifyRoomState(env, "closed").catch(error =>
+    console.error("No se pudo notificar el cierre de la sala:", error)
+  ));
   return ok({ closed: true, historyRetained: false }, cors);
 }
 
@@ -760,7 +868,7 @@ export default {
         return await isMyRegistration(request, env, cors);
       }
       if (request.method === "POST" && url.pathname === "/v1/rooms/active/registrations") {
-        return await registerForActiveRoom(request, env, cors);
+        return await registerForActiveRoom(request, env, ctx, cors);
       }
 
       if (url.pathname.startsWith("/v1/admin/")) {
@@ -771,16 +879,16 @@ export default {
           return await getAdminRoom(env, cors);
         }
         if (request.method === "PUT" && url.pathname === "/v1/admin/room") {
-          return await saveAdminRoom(request, env, cors);
+          return await saveAdminRoom(request, env, ctx, cors);
         }
         if (request.method === "GET" && url.pathname === "/v1/admin/roster") {
           return await getAdminRoster(url, env, cors);
         }
         if (request.method === "POST" && url.pathname === "/v1/admin/room/finish") {
-          return await finishActiveRoom(env, cors);
+          return await finishActiveRoom(env, ctx, cors);
         }
         if (request.method === "POST" && url.pathname === "/v1/admin/room/close") {
-          return await closeActiveRoom(env, cors);
+          return await closeActiveRoom(env, ctx, cors);
         }
       }
 
