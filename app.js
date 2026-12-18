@@ -149,7 +149,7 @@ function clearRosterCache(roomId){
 }
 async function refreshHome(){
   activeRoom=await repository.getActiveRoom();
-  const total=activeRoom?(await repository.getRoomRosterPage(activeRoom.id,{limit:1,cursor:null})).total:0;
+  const total=activeRoom?Number(activeRoom.registeredCount??0):0;
   const phase=roomPhase(activeRoom);
   const noRoom=!activeRoom;
   const buttonLabel=noRoom?"SIN SALA ACTIVA":"VER SALAS Y JUGADORES";
@@ -170,7 +170,7 @@ function renderRoomRoster(){
     const wa=playerWhatsapp(p.whatsapp);
     return "<div class=\"roster-row\"><span class=\"roster-name\">"+nickname(p.nickname)+"<small>ID "+esc(p.playerId)+"</small></span>"+
       (wa?"<a class=\"roster-wa\" href=\""+wa+"\" target=\"_blank\" rel=\"noopener\">WHATSAPP ↗</a>":"<span class=\"roster-no-wa\">SIN WHATSAPP</span>")+"</div>";
-  }).join(""):"<p class=\"empty\">Todavía no hay jugadores inscriptos.</p>";
+  }).join(""):"<p class=\"empty\">"+esc(state.emptyMessage||"Todavía no hay jugadores inscriptos.")+"</p>";
   $("load-more-room").hidden=!state.nextCursor;
   $("load-more-room").disabled=state.loading;
   $("load-more-room").textContent=state.loading?"CARGANDO...":"CARGAR MÁS ↓";
@@ -255,13 +255,24 @@ async function refreshRoom(){
   currentProfile=await repository.getProfile();
   const validation=validateProfile(currentProfile);
   const isRegistered=validation.valid&&await repository.isRegistered(activeRoom.id,validation.value.playerId);
-  const first=await rosterPage(activeRoom.id,null);
+  const first=isRegistered
+    ?await rosterPage(activeRoom.id,null)
+    :{items:[],total:Number(activeRoom.registeredCount??0),nextCursor:null};
   const alreadyFull=first.total>=APP_CONFIG.maxPlayersPerRoom;
   $("game-room-id").textContent=isRegistered?activeRoom.gameRoomId:"Disponible al inscribirte";
   $("game-room-password").textContent=isRegistered?activeRoom.gameRoomPassword:"••••••••";
   $("register-room").disabled=!!isRegistered||alreadyFull||roomPhase(activeRoom)!=="published";
   $("register-room").innerHTML=isRegistered?"YA ESTÁS INSCRIPTO":alreadyFull?"SALA COMPLETA":!validation.valid?"COMPLETAR MIS DATOS <span>→</span>":'INSCRIBIRME <span>→</span>';
-  roomRosterState={roomId:activeRoom.id,items:first.items,total:first.total,nextCursor:first.nextCursor,loading:false};
+  roomRosterState={
+    roomId:activeRoom.id,
+    items:first.items,
+    total:first.total,
+    nextCursor:first.nextCursor,
+    loading:false,
+    emptyMessage:isRegistered
+      ?"Todavía no hay otros jugadores inscriptos."
+      :"La lista de participantes está disponible para los jugadores inscriptos."
+  };
   renderRoomRoster();
 }
 async function refreshAdmin(){
