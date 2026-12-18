@@ -5,6 +5,7 @@ workers_dev = true
 
 [vars]
 APP_ORIGIN = "https://nachomor123.github.io"
+MP_RETURN_URL = "https://nachomor123.github.io/freefire-rooms/"
 
 [[d1_databases]]
 binding = "DB"
@@ -13,9 +14,6 @@ database_name = "freefire-rooms-staging-db"
 # Never point this staging Worker at the production database.
 database_id = "0ace0e89-0bdd-41c4-9f65-304aebe16123"
 migrations_dir = "migrations"
-
-# Checkout Pro return target used by staging payments.
-MP_RETURN_URL = "https://nachomor123.github.io/freefire-rooms/"
 
 [triggers]
 crons = ["*/5 * * * *"]
