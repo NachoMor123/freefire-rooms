@@ -50,7 +50,9 @@ async function playerRequest(path,options={}){
   }catch(error){
     if(error?.status===401){
       storageRemove(localStorage,PLAYER_TOKEN_KEY);
-      throw new Error("Tu sesión venció. Ingresá nuevamente con tu ID y tu clave personal.");
+      const authError=new Error("Tu sesión venció. Ingresá nuevamente con tu ID y tu clave personal.");
+      authError.status=401;
+      throw authError;
     }
     throw error;
   }
@@ -133,9 +135,18 @@ export const apiRepository={
     return request("/v1/rooms/active",{},token);
   },
 
+  async getRoomSnapshot(){
+    const token=playerToken();
+    return request("/v1/rooms/active/snapshot",{},token);
+  },
+
   async listRooms(){
     const room=await adminRequest("/v1/admin/room");
     return room?[{...room,status:"active"}]:[];
+  },
+
+  async getAdminSnapshot(){
+    return adminRequest("/v1/admin/snapshot");
   },
 
   createRoom(input){
