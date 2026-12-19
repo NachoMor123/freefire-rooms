@@ -28,9 +28,30 @@
     }
   }
 
+  let appModulePromise = null;
+
+  function startApplication() {
+    if (appModulePromise) return appModulePromise;
+    appModulePromise = import("./app.js?v=player-pin-live-sync-20261219").catch((error) => {
+      console.error("No se pudo iniciar Salas Argentina:", error);
+      root.classList.add("pwa-install-required");
+      gate.hidden = false;
+      const gateTitle = document.getElementById("pwa-gate-title");
+      const intro = document.querySelector(".pwa-gate-intro");
+      if (gateTitle) gateTitle.textContent = "NO SE PUDO ABRIR";
+      if (intro) intro.textContent = "No pudimos cargar la aplicación. Revisá tu conexión y volvé a intentarlo.";
+      button.disabled = false;
+      button.innerHTML = "<span>VOLVER A INTENTAR</span><span aria-hidden='true'>↻</span>";
+      button.addEventListener("click", () => window.location.reload(), {once:true});
+      appModulePromise = null;
+    });
+    return appModulePromise;
+  }
+
   function enterApp() {
     root.classList.remove("pwa-install-required");
     gate.hidden = true;
+    startApplication();
   }
 
   function setStatus(message) {
