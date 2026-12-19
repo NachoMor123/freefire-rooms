@@ -465,6 +465,7 @@ async function saveMyProfile(
   const whatsapp = typeof body?.whatsapp === "string" ? body.whatsapp.replace(/\D/g, "") : "";
   const mpAlias = typeof body?.mpAlias === "string" ? body.mpAlias.trim() : "";
   const shareContact = body?.shareContact === true;
+  const pin = typeof body?.pin === "string" ? body.pin : "";
 
   if (Array.from(nickname).length < 1 || Array.from(nickname).length > 80) {
     return fail("INVALID_NICKNAME", "El nickname debe tener entre 1 y 80 caracteres.", 400, cors);
@@ -477,20 +478,56 @@ async function saveMyProfile(
   }
 
   const previous = await env.DB.prepare(
-    "SELECT free_fire_id FROM sa_players WHERE free_fire_id = ? AND nickname IS NOT NULL LIMIT 1"
-  ).bind(playerId).first<{ free_fire_id: string }>();
+    "SELECT free_fire_id, auth_pin_hash FROM sa_players WHERE free_fire_id = ? AND nickname IS NOT NULL LIMIT 1"
+  ).bind(playerId).first<{ free_fire_id: string; auth_pin_hash: string | null }>();
 
-  await env.DB.prepare(
-    "UPDATE sa_players SET nickname = ?, whatsapp = ?, mp_alias = ?, share_contact = ?, updated_at = ? " +
-    "WHERE free_fire_id = ?"
-  ).bind(
-    nickname,
-    whatsapp,
-    mpAlias,
-    shareContact ? 1 : 0,
-    new Date().toISOString(),
-    playerId
-  ).run();
+  let pinSalt: string | null = null;
+  let pinHash: string | null = null;
+  if (!previous?.auth_pin_hash) {
+    if (!env.PLAYER_AUTH_SECRET || env.PLAYER_AUTH_SECRET.length < 32) {
+      return fail("PLAYER_AUTH_NOT_CONFIGURED", "El acceso seguro de jugadores todavía no está configurado.", 503, cors);
+    }
+    if (!/^\d{6}$/.test(pin)) {
+      return fail("PLAYER_PIN_SETUP_REQUIRED", "Creá tu clave personal de 6 dígitos para proteger tu cuenta.", 400, cors);
+    }
+    pinSalt = base64Url(crypto.getRandomValues(new Uint8Array(16)));
+    pinHash = await playerPinHash(playerId, pin, pinSalt, env.PLAYER_AUTH_SECRET);
+  }
+
+  const updatedAt = new Date().toISOString();
+  let saved;
+  if (pinHash && pinSalt) {
+    // Upgrade a legacy authenticated session exactly once; concurrent attempts cannot replace the first PIN.
+    saved = await env.DB.prepare(
+      "UPDATE sa_players SET nickname = ?, whatsapp = ?, mp_alias = ?, share_contact = ?, auth_pin_salt = ?, auth_pin_hash = ?, updated_at = ? " +
+      "WHERE free_fire_id = ? AND auth_pin_hash IS NULL"
+    ).bind(
+      nickname,
+      whatsapp,
+      mpAlias,
+      shareContact ? 1 : 0,
+      pinSalt,
+      pinHash,
+      updatedAt,
+      playerId
+    ).run();
+
+    if (Number(saved.meta.changes ?? 0) !== 1) {
+      return fail("PLAYER_PIN_ALREADY_SET", "La clave de esta cuenta ya fue configurada. Ingresá con tu ID y tu clave personal.", 409, cors);
+    }
+  } else {
+    saved = await env.DB.prepare(
+      "UPDATE sa_players SET nickname = ?, whatsapp = ?, mp_alias = ?, share_contact = ?, updated_at = ? " +
+      "WHERE free_fire_id = ?"
+    ).bind(
+      nickname,
+      whatsapp,
+      mpAlias,
+      shareContact ? 1 : 0,
+      updatedAt,
+      playerId
+    ).run();
+  }
 
   ctx.waitUntil(
     notifyProfileSaved(env, {
