@@ -388,3 +388,51 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
   filter:none;
 }
 @keyframes buttonSpin{to{transform:rotate(360deg)}}
+
+
+/* PWA install panel */
+.install-promo{
+  display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:16px;
+  margin:0 0 22px;padding:18px 20px;border:1px solid #3b83a8;border-radius:13px;
+  background:linear-gradient(112deg,#103451 0%,#0c2944 58%,#0b2038 100%);
+  box-shadow:inset 4px 0 0 var(--cyan),0 12px 30px #0003;
+}
+.install-promo-icon{
+  width:58px;height:58px;display:grid;place-items:center;border:1px solid #75d8f3;
+  border-radius:13px;background:#071629;font-size:31px;box-shadow:0 7px 18px #0004;
+}
+.install-promo-copy{display:grid;gap:4px;min-width:0}
+.install-promo-copy>span{color:#8cdef3;font-size:8px;font-weight:900;letter-spacing:.2em}
+.install-promo-copy>strong{color:#fff;font-family:'Barlow Condensed',sans-serif;font-size:25px;line-height:1.08;letter-spacing:.035em}
+.install-promo-copy>p{margin:2px 0 0;color:#c0d4e2;font-size:10px;line-height:1.55}
+.install-promo-copy>small{min-height:0;color:#8ce3bb;font-size:9px;font-weight:800;line-height:1.4}
+.install-promo-copy>small:empty{display:none}
+.install-cta{
+  min-width:190px;min-height:51px;display:flex;align-items:center;justify-content:center;gap:12px;
+  padding:13px 17px;border:1px solid #b2edff;border-radius:9px;
+  background:linear-gradient(115deg,#a9edff,#51c8ed);color:#062039;
+  font-size:10px;font-weight:1000;letter-spacing:.1em;
+  box-shadow:0 7px 20px #0003;transition:filter .16s,transform .16s;
+}
+.install-cta:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.install-cta:disabled{opacity:.65;cursor:wait;transform:none}
+.install-cta[hidden]{display:none!important}
+.install-instructions{
+  grid-column:1/-1;display:grid;gap:8px;padding:14px 16px;
+  border:1px solid #356b8b;border-radius:9px;background:#071a2c;
+}
+.install-instructions[hidden]{display:none!important}
+.install-instructions>strong{color:#9be8fb;font-size:9px;letter-spacing:.16em}
+.install-instructions>p{margin:0;color:#d5e5ef;font-size:11px;line-height:1.65}
+.install-instructions-close{
+  justify-self:start;padding:8px 12px;border:1px solid #5286a5;border-radius:7px;
+  background:#123651;color:#eaf8ff;font-size:9px;font-weight:900;letter-spacing:.08em;
+}
+@media(max-width:640px){
+  .install-promo{grid-template-columns:48px minmax(0,1fr);gap:11px;margin-bottom:18px;padding:14px}
+  .install-promo-icon{width:46px;height:46px;border-radius:10px;font-size:25px}
+  .install-promo-copy>strong{font-size:21px}
+  .install-promo-copy>p{font-size:10px}
+  .install-cta{grid-column:1/-1;width:100%;min-height:55px;font-size:11px}
+  .install-instructions{padding:12px}
+}

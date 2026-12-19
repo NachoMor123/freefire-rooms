@@ -1,0 +1,38 @@
+{
+  "id": "./",
+  "name": "Salas Argentina",
+  "short_name": "Salas Argentina",
+  "description": "Salas privadas de Free Fire en modo solo.",
+  "lang": "es-AR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui",
+    "browser"
+  ],
+  "background_color": "#071629",
+  "theme_color": "#071629",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./icons/salas-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/salas-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/salas-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
