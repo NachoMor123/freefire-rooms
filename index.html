@@ -93,8 +93,12 @@
 
       <label for="player-id">ID DE JUGADOR</label>
       <input id="player-id" type="text" maxlength="32" inputmode="numeric" autocomplete="off" placeholder="Tu ID de Free Fire" required>
-      <p class="help">¿Perdiste los datos del navegador o cambiaste de teléfono? Pegá tu ID y recuperá tu perfil guardado.</p>
-      <button class="load-more" id="recover-profile" type="button" hidden>RECUPERAR MIS DATOS CON MI ID</button>
+      <p class="help">Tu ID identifica tu cuenta, pero no sirve para ingresar sin tu clave personal.</p>
+
+      <label for="player-pin">CLAVE PERSONAL (6 DÍGITOS)</label>
+      <input id="player-pin" type="password" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="new-password" placeholder="Creá tu clave personal">
+      <p class="help">Creala al registrarte. La vas a necesitar para ingresar desde otro teléfono. No la compartas.</p>
+      <button class="load-more" id="player-login" type="button">YA TENGO CUENTA · INGRESAR CON ID Y CLAVE</button>
 
       <label for="whatsapp-number">WHATSAPP</label>
       <input id="whatsapp-number" type="tel" inputmode="numeric" maxlength="10" minlength="10" pattern="[0-9]{10}" autocomplete="tel-national" placeholder="2611234567" required>
