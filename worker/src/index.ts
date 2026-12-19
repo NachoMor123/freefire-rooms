@@ -291,7 +291,7 @@ async function createPlayerSession(
   const freeFireId = validFreeFireId(body?.freeFireId);
   const pin = typeof body?.pin === "string" ? body.pin : "";
 
-  if (!freeFireId || !/^\\d{6}$/.test(pin)) {
+  if (!freeFireId || !/^\d{6}$/.test(pin)) {
     return fail("INVALID_PLAYER_CREDENTIALS", "Ingresá tu ID de Free Fire y tu clave personal de 6 dígitos.", 400, cors);
   }
   if (!env.PLAYER_AUTH_SECRET || env.PLAYER_AUTH_SECRET.length < 32) {
@@ -344,7 +344,7 @@ async function registerPlayer(
   const body = await readJson(request);
   const freeFireId = validFreeFireId(body?.freeFireId);
   const nickname = typeof body?.nickname === "string" ? body.nickname : "";
-  const whatsapp = typeof body?.whatsapp === "string" ? body.whatsapp.replace(/\\D/g, "") : "";
+  const whatsapp = typeof body?.whatsapp === "string" ? body.whatsapp.replace(/\D/g, "") : "";
   const mpAlias = typeof body?.mpAlias === "string" ? body.mpAlias.trim() : "";
   const shareContact = body?.shareContact === true;
   const pin = typeof body?.pin === "string" ? body.pin : "";
@@ -356,10 +356,10 @@ async function registerPlayer(
   if (Array.from(nickname).length < 1 || Array.from(nickname).length > 80) {
     return fail("INVALID_NICKNAME", "El nickname debe tener entre 1 y 80 caracteres.", 400, cors);
   }
-  if (!/^\\d{10}$/.test(whatsapp)) return fail("INVALID_WHATSAPP", "El WhatsApp debe contener exactamente 10 dígitos.", 400, cors);
+  if (!/^\d{10}$/.test(whatsapp)) return fail("INVALID_WHATSAPP", "El WhatsApp debe contener exactamente 10 dígitos.", 400, cors);
   if (!mpAlias || mpAlias.length > 80) return fail("INVALID_MP_ALIAS", "Ingresá un alias de Mercado Pago válido.", 400, cors);
   if (!shareContact) return fail("CONTACT_CONSENT_REQUIRED", "Aceptá compartir tus datos con los demás inscriptos.", 400, cors);
-  if (!/^\\d{6}$/.test(pin)) return fail("INVALID_PLAYER_PIN", "Creá una clave personal de 6 dígitos.", 400, cors);
+  if (!/^\d{6}$/.test(pin)) return fail("INVALID_PLAYER_PIN", "Creá una clave personal de 6 dígitos.", 400, cors);
 
   const ipLimit = await consumeRateLimit(request, env, "player-register-ip", 10);
   const idLimit = await consumeRateLimit(request, env, "player-register-id:" + freeFireId, 3, true);
