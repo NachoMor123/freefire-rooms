@@ -4,9 +4,10 @@ import {repository} from "./repository.js";
 const $=id=>document.getElementById(id);
 const PAGE_SIZE=10;
 const ROSTER_CACHE_TTL=8000;
+const LIVE_SYNC_INTERVAL_MS=60000;
 const rosterCache=new Map();
 const formatDate=value=>value?new Intl.DateTimeFormat("es-AR",{weekday:"short",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}).format(new Date(value)):"Fecha a confirmar";
-let activeRoom=null,currentProfile=null,toastTimer=null,timerInterval=null,roomSavePending=false,lastObservedPhase="none";
+let activeRoom=null,currentProfile=null,toastTimer=null,timerInterval=null,liveSyncInterval=null,liveSyncBusy=false,roomSavePending=false,adminFormDirty=false,lastObservedPhase="none";
 let roomRosterState={roomId:null,items:[],total:0,nextCursor:null,loading:false};
 let adminRosterState={roomId:null,items:[],total:0,nextCursor:null,loading:false};
 
@@ -87,6 +88,31 @@ function startLocalTimer(){
       if(document.getElementById("view-admin")?.classList.contains("active"))refreshAdmin().catch(error=>{console.error(error);toast("No se pudo actualizar administración.");});
     }
   },1000);
+}
+function startLiveSync(){
+  if(liveSyncInterval)clearInterval(liveSyncInterval);
+  liveSyncInterval=setInterval(syncVisibleView,LIVE_SYNC_INTERVAL_MS);
+  document.addEventListener("visibilitychange",()=>{
+    if(document.visibilityState==="visible")syncVisibleView();
+  });
+  window.addEventListener("online",syncVisibleView);
+}
+async function syncVisibleView(){
+  if(liveSyncBusy||document.visibilityState!=="visible")return;
+  const view=document.querySelector(".view.active")?.id;
+  if(view==="view-profile"||view==="view-login"||!view)return;
+  if(view==="view-admin"&&(adminFormDirty||roomSavePending))return;
+  liveSyncBusy=true;
+  try{
+    if(view==="view-home")await refreshHome();
+    else if(view==="view-room")await refreshRoom();
+    else if(view==="view-admin")await refreshAdmin();
+  }catch(error){
+    // Background synchronization fails quietly; the next cycle retries.
+    console.warn("No se pudo sincronizar la vista activa:",error);
+  }finally{
+    liveSyncBusy=false;
+  }
 }
 function updateWelcome(){
   const now=new Date(),hour=now.getHours();
@@ -233,7 +259,9 @@ async function loadAdminRoster(reset){
   }
 }
 async function refreshRoom(){
-  activeRoom=await repository.getActiveRoom();
+  const snapshot=await repository.getRoomSnapshot();
+  activeRoom=snapshot?.room??null;
+  currentProfile=snapshot?.profile??null;
   if(!activeRoom){
     $("room-view-title").innerHTML="SIN <em>SALA ACTIVA</em>";
     $("room-subtitle").textContent="No hay ninguna sala publicada en este momento.";
@@ -259,12 +287,9 @@ async function refreshRoom(){
   youtubeFrame.src=youtubeId?"https://www.youtube-nocookie.com/embed/"+youtubeId:"about:blank";
   youtubeLink.href=youtubeId?"https://www.youtube.com/watch?v="+youtubeId:"#";
   renderRoomTimers();
-  currentProfile=await repository.getProfile();
   const validation=validateProfile(currentProfile);
-  const isRegistered=validation.valid&&await repository.isRegistered(activeRoom.id,validation.value.playerId);
-  const first=isRegistered
-    ?await rosterPage(activeRoom.id,null)
-    :{items:[],total:Number(activeRoom.registeredCount??0),nextCursor:null};
+  const isRegistered=validation.valid&&snapshot?.isRegistered===true;
+  const first=snapshot?.roster??{items:[],total:Number(activeRoom.registeredCount??0),nextCursor:null};
   const alreadyFull=first.total>=APP_CONFIG.maxPlayersPerRoom;
   $("game-room-id").textContent=isRegistered?activeRoom.gameRoomId:"Disponible al inscribirte";
   $("game-room-password").textContent=isRegistered?activeRoom.gameRoomPassword:"••••••••";
@@ -283,8 +308,8 @@ async function refreshRoom(){
   renderRoomRoster();
 }
 async function refreshAdmin(){
-  const rooms=await repository.listRooms();
-  const active=rooms.find(r=>r.status==="active")||null;
+  const snapshot=await repository.getAdminSnapshot();
+  const active=snapshot?.room?{...snapshot.room,status:"active"}:null;
   activeRoom=active;
   $("admin-room-title").textContent=active?"EDITAR SALA ACTIVA":"CREAR SALA";
   $("save-room").innerHTML=(active?"GUARDAR CAMBIOS":"PUBLICAR SALA")+" <span>→</span>";
@@ -303,7 +328,15 @@ async function refreshAdmin(){
   }else{
     $("room-form").reset();
   }
-  await loadAdminRoster(true);
+  const roster=snapshot?.roster??{items:[],total:0,nextCursor:null};
+  adminRosterState={
+    roomId:active?.id??null,
+    items:Array.isArray(roster.items)?roster.items:[],
+    total:Number(roster.total??0),
+    nextCursor:roster.nextCursor??null,
+    loading:false
+  };
+  renderAdminRoster();
   if(active&&phase==="playing")$("admin-room-title").textContent="SALA EN JUEGO";
   if(active&&phase==="processing_payments")$("admin-room-title").textContent="SALA FINALIZADA";
 }
@@ -316,32 +349,35 @@ $("preview-open").addEventListener("click",()=>go("room"));
 $("load-more-room").addEventListener("click",()=>loadRoomRoster(false));
 $("load-more-admin").addEventListener("click",()=>loadAdminRoster(false));
 
-$("recover-profile")?.addEventListener("click",async()=>{
+$("player-login")?.addEventListener("click",async()=>{
   const id=$("player-id").value.trim();
-  if(!id){toast("Ingresá tu ID de Free Fire primero.");return;}
-  const button=$("recover-profile");
+  const pin=$("player-pin").value.trim();
+  const button=$("player-login");
+  if(!id||!/^\\d{6}$/.test(pin)){
+    toast("Ingresá tu ID y tu clave personal de 6 dígitos.");
+    return;
+  }
   button.disabled=true;
+  const original=button.textContent;
+  button.textContent="INGRESANDO...";
   try{
-    if(typeof repository.recoverProfile!=="function")throw new Error("La recuperación por ID estará disponible al conectar el backend.");
-    const profile=await repository.recoverProfile(id);
+    const profile=await repository.loginPlayer(id,pin);
     currentProfile=profile;
-    $("nickname").value=profile?.nickname||"";
-    $("player-id").value=profile?.playerId||id;
-    $("whatsapp-number").value=profile?.whatsapp||"";
-    $("mp-alias").value=profile?.mpAlias||"";
-    $("share-contact").checked=profile?.shareContact===true;
-    if(profile?.nickname){
-      $("profile-status").textContent="Datos recuperados desde el servidor.";
-      toast("¡Perfil recuperado! Ya podés continuar.");
-    }else{
-      $("profile-status").textContent="Todavía no hay un perfil guardado para esta ID.";
-      toast("No encontramos un perfil anterior. Completá tus datos.");
-    }
+    $("nickname").value=profile.nickname||"";
+    $("player-id").value=profile.playerId||id;
+    $("whatsapp-number").value=profile.whatsapp||"";
+    $("mp-alias").value=profile.mpAlias||"";
+    $("share-contact").checked=profile.shareContact===true;
+    $("player-pin").value="";
+    $("profile-status").textContent="Sesión iniciada. Tus datos están guardados en el servidor.";
+    toast("¡Ingresaste correctamente!");
+    await refreshHome();
   }catch(error){
     console.error(error);
-    toast(error.message||"No se pudo recuperar el perfil.");
+    toast(error.message||"No se pudo iniciar sesión.");
   }finally{
     button.disabled=false;
+    button.textContent=original;
   }
 });
 
@@ -360,7 +396,8 @@ $("profile-form").addEventListener("submit",async event=>{
   const button=$("save-profile");
   button.disabled=true;
   try{
-    currentProfile=await repository.saveProfile(validation.value);
+    currentProfile=await repository.saveProfile(validation.value,$("player-pin").value.trim());
+    $("player-pin").value="";
     rosterCache.clear();
     $("profile-status").textContent="Datos guardados.";
     toast("¡Datos guardados! Ya podés anotarte.");
@@ -375,6 +412,16 @@ $("profile-form").addEventListener("submit",async event=>{
 });
 
 $("register-room").addEventListener("click",async()=>{
+  const button=$("register-room");
+  if(button.disabled||button.dataset.loading==="true")return;
+  const originalHtml=button.innerHTML;
+  const originalDisabled=button.disabled;
+  let navigated=false;
+  let refreshed=false;
+  button.disabled=true;
+  button.dataset.loading="true";
+  button.classList.add("is-loading");
+  button.innerHTML='<span class="button-spinner" aria-hidden="true"></span> PREPARANDO PAGO...';
   try{
     const savedProfile=await repository.getProfile();
     const savedValidation=validateProfile(savedProfile);
@@ -387,27 +434,40 @@ $("register-room").addEventListener("click",async()=>{
     }
     currentProfile=savedProfile;
     activeRoom=await repository.getActiveRoom();
-    if(!activeRoom){toast("No hay una sala activa.");await refreshRoom();return;}
-    const button=$("register-room");
-    button.disabled=true;
+    if(!activeRoom){
+      toast("No hay una sala activa.");
+      await refreshRoom();
+      refreshed=true;
+      return;
+    }
     const result=await repository.createCheckoutForRoom(activeRoom.id);
     if(result.alreadyRegistered){
       clearRosterCache(activeRoom.id);
       toast("Ya estás inscripto. Tu pago está confirmado.");
       await refreshRoom();
       await refreshHome();
+      refreshed=true;
       return;
     }
     if(!result.checkoutUrl||!result.paymentId){
       throw new Error("Mercado Pago no devolvió el enlace de pago.");
     }
     try{localStorage.setItem("sa.pending.payment.id",result.paymentId);}catch{}
-    toast("Abriendo Mercado Pago para pagar $1.400...");
+    button.innerHTML='<span class="button-spinner" aria-hidden="true"></span> ABRIENDO MERCADO PAGO...';
+    toast("Conectando con Mercado Pago...");
+    navigated=true;
     window.location.assign(result.checkoutUrl);
   }catch(error){
     console.error(error);
     toast(error.message||"No se pudo completar la inscripción.");
-    await refreshRoom().catch(()=>{});
+    await refreshRoom().then(()=>{refreshed=true;}).catch(()=>{});
+  }finally{
+    button.classList.remove("is-loading");
+    delete button.dataset.loading;
+    if(!navigated&&!refreshed){
+      button.disabled=originalDisabled;
+      button.innerHTML=originalHtml;
+    }
   }
 });
 
@@ -428,6 +488,7 @@ $("login-form").addEventListener("submit",async event=>{
   }
 });
 
+$("room-form").addEventListener("input",()=>{adminFormDirty=true;});
 $("room-form").addEventListener("submit",async event=>{
   event.preventDefault();
   if(roomSavePending)return;
@@ -450,6 +511,7 @@ $("room-form").addEventListener("submit",async event=>{
     const active=rooms.find(r=>r.status==="active");
     if(active)await repository.updateRoom(active.id,input);
     else await repository.createRoom(input);
+    adminFormDirty=false;
     await refreshHome();
     await refreshAdmin();
     toast(active?"Sala actualizada.":"Sala publicada.");
@@ -535,7 +597,6 @@ async function handlePaymentReturn(){
 }
 
 async function boot(){
-  if($("recover-profile"))$("recover-profile").hidden=repository.mode!=="api";
   currentProfile=await repository.getProfile();
   if(currentProfile){
     $("nickname").value=currentProfile.nickname||"";
@@ -549,5 +610,6 @@ async function boot(){
   updateWelcome();
   setInterval(updateWelcome,60000);
   startLocalTimer();
+  startLiveSync();
 }
 boot().catch(error=>{console.error(error);toast("No se pudieron cargar los datos.");});
