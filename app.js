@@ -293,6 +293,7 @@ async function loadAdminRoster(reset){
 }
 async function refreshRoom(){
   const previousRoster=roomRosterState;
+  const previousRoomUpdatedAt=activeRoom?.updatedAt??null;
   const snapshot=await repository.getRoomSnapshot();
   activeRoom=snapshot?.room??null;
   currentProfile=snapshot?.profile??null;
@@ -337,7 +338,10 @@ async function refreshRoom(){
     mergedBySeat.set(Number(player.seatNumber),player);
   }
   const sameRoom=previousRoster.roomId===activeRoom.id;
-  if(isRegistered&&sameRoom){
+  const rosterChanged=sameRoom&&Boolean(previousRoomUpdatedAt)&&
+    previousRoomUpdatedAt!==activeRoom.updatedAt;
+  if(rosterChanged)clearRosterCache(activeRoom.id);
+  if(isRegistered&&sameRoom&&!rosterChanged){
     for(const player of previousRoster.items){
       const seat=Number(player.seatNumber);
       if(!mergedBySeat.has(seat))mergedBySeat.set(seat,player);

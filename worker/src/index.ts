@@ -529,6 +529,13 @@ async function saveMyProfile(
     ).run();
   }
 
+  // Invalidate other devices' cached roster pages when a reserved player's public profile changes.
+  await env.DB.prepare(
+    "UPDATE sa_active_room SET updated_at = ? WHERE slot = 1 " +
+    "AND EXISTS (SELECT 1 FROM sa_room_registrations r " +
+    "WHERE r.room_id = sa_active_room.room_id AND r.free_fire_id = ?)"
+  ).bind(updatedAt, playerId).run();
+
   ctx.waitUntil(
     notifyProfileSaved(env, {
       freeFireId: playerId,
