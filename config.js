@@ -1,7 +1,7 @@
-// Configuración pública del cliente. Esta rama apunta al backend aislado de staging.
+// Configuración pública del cliente conectada al backend de producción.
 export const APP_CONFIG = Object.freeze({
   mode: "api",
-  apiBaseUrl: "https://freefire-rooms-api-staging.barbervip.workers.dev",
+  apiBaseUrl: "https://freefire-rooms-api-production.barbervip.workers.dev",
   maxPlayersPerRoom: 48,
   whatsappNumber: "5492617529885"
 });
