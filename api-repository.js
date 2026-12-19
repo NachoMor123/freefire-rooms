@@ -110,7 +110,8 @@ export const apiRepository={
         nickname:profile.nickname,
         whatsapp:profile.whatsapp,
         mpAlias:profile.mpAlias,
-        shareContact:profile.shareContact===true
+        shareContact:profile.shareContact===true,
+        pin:String(pin||"").trim()
       }));
       return {...saved,playerId:saved?.playerId||id};
     }
