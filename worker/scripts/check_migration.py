@@ -36,6 +36,23 @@ connection.executescript((migration_dir / "0003_seats_youtube.sql").read_text(en
 
 # Add payment intents and temporary seat reservations.
 connection.executescript((migration_dir / "0004_mercadopago_payments.sql").read_text(encoding="utf-8"))
+
+# Add PIN-protected player accounts and multi-device sessions.
+connection.executescript((migration_dir / "0005_player_pin_sessions.sql").read_text(encoding="utf-8"))
+connection.execute(
+    "INSERT INTO sa_player_sessions (session_id, free_fire_id, token_hash) "
+    "VALUES ('session-two', '111111', 'hash-two')"
+)
+session_count_for_player = connection.execute(
+    "SELECT COUNT(*) FROM sa_player_sessions WHERE free_fire_id = '111111'"
+).fetchone()[0]
+assert session_count_for_player == 2, "A player must be able to keep sessions on multiple devices."
+player_auth_columns = {
+    row[1] for row in connection.execute("PRAGMA table_info(sa_players)").fetchall()
+}
+assert {"auth_pin_salt", "auth_pin_hash"}.issubset(player_auth_columns), (
+    "Player PIN salt and hash fields must exist."
+)
 for payment_player_id in ("900003", "900004", "900005"):
     connection.execute("INSERT INTO sa_players (free_fire_id) VALUES (?)", (payment_player_id,))
 connection.execute(
@@ -188,7 +205,7 @@ remaining_payment_intents = connection.execute(
 
 assert remaining_registrations == 0, "Closing the room must cascade-delete its registrations."
 assert remaining_profiles == 53, "Closing the room must preserve player profiles."
-assert remaining_sessions == 1, "Closing the room must preserve player sessions."
+assert remaining_sessions == 2, "Closing the room must preserve all player device sessions."
 assert remaining_payment_intents == 0, "Closing the room must cascade-delete payment intents."
 
 print("OK: legacy data preserved; duplicate and 49th registration blocked.")
@@ -196,3 +213,4 @@ print("OK: existing registrations backfilled; seats 01-48 assigned uniquely and 
 print("OK: only one active room; closing it removes registrations but preserves profiles.")
 print("OK: invalid seat numbers rejected.")
 print("OK: rate-limit counters increment within a window and reset in the next window.")
+print("OK: player PIN columns exist and concurrent device sessions are preserved.")
