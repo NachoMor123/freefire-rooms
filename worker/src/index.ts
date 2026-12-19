@@ -92,7 +92,8 @@ function corsHeaders(origin: string | null, env: Env): Headers {
   });
 
   const allowed = new Set([
-    env.APP_ORIGIN ?? "https://nachomor123.github.io",
+    env.APP_ORIGIN ?? "https://salas-argentina.pages.dev",
+    "https://nachomor123.github.io",
     "http://localhost:5173",
     "http://127.0.0.1:5173",
     "http://localhost:5500",
@@ -1090,7 +1091,7 @@ async function createPaymentCheckout(
       }
         const checkout = recovered
           ? { preferenceId: recovered.id!, checkoutUrl: recovered.init_point! }
-          : await createOrRecoverCheckout(env, refreshed, env.MP_RETURN_URL ?? "https://nachomor123.github.io/freefire-rooms/");
+          : await createOrRecoverCheckout(env, refreshed, env.MP_RETURN_URL ?? "https://salas-argentina.pages.dev/");
         await env.DB.prepare(
           "UPDATE sa_payment_intents SET mp_preference_id = ?, checkout_url = ?, mp_status = 'preference_created', " +
           "updated_at = ? WHERE id = ? AND status = 'pending'"
@@ -1181,7 +1182,7 @@ async function createPaymentCheckout(
       mp_status: null,
       mp_status_detail: null,
       expires_at: expiresAt
-    }, env.MP_RETURN_URL ?? "https://nachomor123.github.io/freefire-rooms/");
+    }, env.MP_RETURN_URL ?? "https://salas-argentina.pages.dev/");
 
     await env.DB.prepare(
       "UPDATE sa_payment_intents SET mp_preference_id = ?, checkout_url = ?, mp_status = 'preference_created', " +
