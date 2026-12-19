@@ -84,7 +84,7 @@ function startLocalTimer(){
     const phase=roomPhase(activeRoom);
     if(phase!==lastObservedPhase){
       lastObservedPhase=phase;
-      if(document.getElementById("view-room")?.classList.contains("active"))refreshRoom().catch(error=>{console.error(error);toast("No se pudo actualizar el estado de la sala.");});
+      if(document.getElementById("view-room")?.classList.contains("active")&&$("register-room")?.dataset.loading!=="true")refreshRoom().catch(error=>{console.error(error);toast("No se pudo actualizar el estado de la sala.");});
       if(document.getElementById("view-admin")?.classList.contains("active"))refreshAdmin().catch(error=>{console.error(error);toast("No se pudo actualizar administración.");});
     }
   },1000);
@@ -102,6 +102,7 @@ async function syncVisibleView(){
   const view=document.querySelector(".view.active")?.id;
   if(view==="view-profile"||view==="view-login"||!view)return;
   if(view==="view-admin"&&(adminFormDirty||roomSavePending))return;
+  if(view==="view-room"&&$("register-room")?.dataset.loading==="true")return;
   liveSyncBusy=true;
   try{
     if(view==="view-home")await refreshHome();
