@@ -192,14 +192,15 @@ async function consumeRateLimit(
   request: Request,
   env: Env,
   scope: string,
-  limit: number
+  limit: number,
+  globalScope = false
 ): Promise<RateLimitDecision> {
   const windowSeconds = 15 * 60;
   const nowSeconds = Math.floor(Date.now() / 1000);
   const windowStart = Math.floor(nowSeconds / windowSeconds) * windowSeconds;
   const clientIp = request.headers.get("CF-Connecting-IP") ?? "unknown";
   // Store only a digest of scope + IP, never the source IP in clear text.
-  const rateKey = await sha256Hex(scope + ":" + clientIp);
+  const rateKey = await sha256Hex(globalScope ? scope : scope + ":" + clientIp);
 
   const row = await env.DB.prepare(
     "INSERT INTO sa_auth_rate_limits (rate_key, window_start, attempts) " +
@@ -298,7 +299,7 @@ async function createPlayerSession(
   }
 
   const ipLimit = await consumeRateLimit(request, env, "player-login-ip", 30);
-  const idLimit = await consumeRateLimit(request, env, "player-login-id:" + freeFireId, 5);
+  const idLimit = await consumeRateLimit(request, env, "player-login-id:" + freeFireId, 5, true);
   const limited = !ipLimit.allowed ? ipLimit : !idLimit.allowed ? idLimit : null;
   if (limited) {
     const response = fail("RATE_LIMITED", "Demasiados intentos. Intentá nuevamente más tarde.", 429, cors);
@@ -361,7 +362,7 @@ async function registerPlayer(
   if (!/^\\d{6}$/.test(pin)) return fail("INVALID_PLAYER_PIN", "Creá una clave personal de 6 dígitos.", 400, cors);
 
   const ipLimit = await consumeRateLimit(request, env, "player-register-ip", 10);
-  const idLimit = await consumeRateLimit(request, env, "player-register-id:" + freeFireId, 3);
+  const idLimit = await consumeRateLimit(request, env, "player-register-id:" + freeFireId, 3, true);
   const limited = !ipLimit.allowed ? ipLimit : !idLimit.allowed ? idLimit : null;
   if (limited) {
     const response = fail("RATE_LIMITED", "Demasiados intentos de registro. Intentá nuevamente más tarde.", 429, cors);
