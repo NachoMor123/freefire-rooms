@@ -16,6 +16,7 @@ interface Env {
   APP_ORIGIN?: string;
   ADMIN_PIN?: string;
   ADMIN_SESSION_SECRET?: string;
+  PLAYER_AUTH_SECRET?: string;
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_CHAT_ID?: string;
   TELEGRAM_PUBLIC_CHAT_ID?: string;
@@ -30,6 +31,8 @@ interface PlayerRow {
   whatsapp: string | null;
   mp_alias: string | null;
   share_contact: number;
+  auth_pin_salt?: string | null;
+  auth_pin_hash?: string | null;
 }
 
 interface RoomRow {
@@ -154,6 +157,37 @@ async function sha256Hex(value: string): Promise<string> {
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
+async function playerPinHash(
+  freeFireId: string,
+  pin: string,
+  salt: string,
+  secret: string
+): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const message = "salas-player-auth-v1:" + freeFireId + ":" + salt + ":" + pin;
+  const digest = await crypto.subtle.sign("HMAC", key, encoder.encode(message));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function createPlayerSessionToken(
+  env: Env,
+  freeFireId: string
+): Promise<string> {
+  const token = base64Url(crypto.getRandomValues(new Uint8Array(32)));
+  const tokenHash = await sha256Hex(token);
+  await env.DB.prepare(
+    "INSERT INTO sa_player_sessions (session_id, free_fire_id, token_hash, created_at, last_used_at) " +
+    "VALUES (?, ?, ?, ?, ?)"
+  ).bind(crypto.randomUUID(), freeFireId, tokenHash, new Date().toISOString(), new Date().toISOString()).run();
+  return token;
+}
+
 async function consumeRateLimit(
   request: Request,
   env: Env,
@@ -252,37 +286,114 @@ async function createPlayerSession(
   env: Env,
   cors: Headers
 ): Promise<Response> {
-  const rateLimit = await consumeRateLimit(request, env, "player-session", 60);
-  if (!rateLimit.allowed) {
-    const response = fail("RATE_LIMITED", "Demasiadas solicitudes. Intentá nuevamente en unos minutos.", 429, cors);
-    response.headers.set("Retry-After", String(rateLimit.retryAfterSeconds));
+  const body = await readJson(request);
+  const freeFireId = validFreeFireId(body?.freeFireId);
+  const pin = typeof body?.pin === "string" ? body.pin : "";
+
+  if (!freeFireId || !/^\\d{6}$/.test(pin)) {
+    return fail("INVALID_PLAYER_CREDENTIALS", "Ingresá tu ID de Free Fire y tu clave personal de 6 dígitos.", 400, cors);
+  }
+  if (!env.PLAYER_AUTH_SECRET || env.PLAYER_AUTH_SECRET.length < 32) {
+    return fail("PLAYER_AUTH_NOT_CONFIGURED", "El acceso de jugadores todavía no está configurado.", 503, cors);
+  }
+
+  const ipLimit = await consumeRateLimit(request, env, "player-login-ip", 30);
+  const idLimit = await consumeRateLimit(request, env, "player-login-id:" + freeFireId, 5);
+  const limited = !ipLimit.allowed ? ipLimit : !idLimit.allowed ? idLimit : null;
+  if (limited) {
+    const response = fail("RATE_LIMITED", "Demasiados intentos. Intentá nuevamente más tarde.", 429, cors);
+    response.headers.set("Retry-After", String(limited.retryAfterSeconds));
     return response;
   }
 
-  const body = await readJson(request);
-  const freeFireId = validFreeFireId(body?.freeFireId);
+  const player = await env.DB.prepare(
+    "SELECT free_fire_id, nickname, whatsapp, mp_alias, share_contact, auth_pin_salt, auth_pin_hash " +
+    "FROM sa_players WHERE free_fire_id = ? LIMIT 1"
+  ).bind(freeFireId).first<PlayerRow>();
 
-  if (!freeFireId) {
-    return fail("INVALID_FREE_FIRE_ID", "Ingresá un ID de Free Fire válido.", 400, cors);
+  if (!player?.nickname || !player.auth_pin_salt || !player.auth_pin_hash) {
+    return fail("INVALID_PLAYER_CREDENTIALS", "El ID o la clave personal no son correctos.", 401, cors);
   }
 
-  const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
-  const token = base64Url(tokenBytes);
-  const tokenHash = await sha256Hex(token);
+  const expected = await playerPinHash(freeFireId, pin, player.auth_pin_salt, env.PLAYER_AUTH_SECRET);
+  if (!constantTimeEqual(expected, player.auth_pin_hash)) {
+    return fail("INVALID_PLAYER_CREDENTIALS", "El ID o la clave personal no son correctos.", 401, cors);
+  }
+
+  const token = await createPlayerSessionToken(env, freeFireId);
+  return ok({
+    token,
+    freeFireId,
+    profile: {
+      nickname: player.nickname,
+      playerId: player.free_fire_id,
+      whatsapp: player.whatsapp ?? "",
+      mpAlias: player.mp_alias ?? "",
+      shareContact: player.share_contact === 1
+    }
+  }, cors, 201);
+}
+
+async function registerPlayer(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+  cors: Headers
+): Promise<Response> {
+  const body = await readJson(request);
+  const freeFireId = validFreeFireId(body?.freeFireId);
+  const nickname = typeof body?.nickname === "string" ? body.nickname : "";
+  const whatsapp = typeof body?.whatsapp === "string" ? body.whatsapp.replace(/\\D/g, "") : "";
+  const mpAlias = typeof body?.mpAlias === "string" ? body.mpAlias.trim() : "";
+  const shareContact = body?.shareContact === true;
+  const pin = typeof body?.pin === "string" ? body.pin : "";
+
+  if (!env.PLAYER_AUTH_SECRET || env.PLAYER_AUTH_SECRET.length < 32) {
+    return fail("PLAYER_AUTH_NOT_CONFIGURED", "El acceso de jugadores todavía no está configurado.", 503, cors);
+  }
+  if (!freeFireId) return fail("INVALID_FREE_FIRE_ID", "Ingresá un ID de Free Fire válido.", 400, cors);
+  if (Array.from(nickname).length < 1 || Array.from(nickname).length > 80) {
+    return fail("INVALID_NICKNAME", "El nickname debe tener entre 1 y 80 caracteres.", 400, cors);
+  }
+  if (!/^\\d{10}$/.test(whatsapp)) return fail("INVALID_WHATSAPP", "El WhatsApp debe contener exactamente 10 dígitos.", 400, cors);
+  if (!mpAlias || mpAlias.length > 80) return fail("INVALID_MP_ALIAS", "Ingresá un alias de Mercado Pago válido.", 400, cors);
+  if (!shareContact) return fail("CONTACT_CONSENT_REQUIRED", "Aceptá compartir tus datos con los demás inscriptos.", 400, cors);
+  if (!/^\\d{6}$/.test(pin)) return fail("INVALID_PLAYER_PIN", "Creá una clave personal de 6 dígitos.", 400, cors);
+
+  const ipLimit = await consumeRateLimit(request, env, "player-register-ip", 10);
+  const idLimit = await consumeRateLimit(request, env, "player-register-id:" + freeFireId, 3);
+  const limited = !ipLimit.allowed ? ipLimit : !idLimit.allowed ? idLimit : null;
+  if (limited) {
+    const response = fail("RATE_LIMITED", "Demasiados intentos de registro. Intentá nuevamente más tarde.", 429, cors);
+    response.headers.set("Retry-After", String(limited.retryAfterSeconds));
+    return response;
+  }
+
+  const salt = base64Url(crypto.getRandomValues(new Uint8Array(16)));
+  const pinHash = await playerPinHash(freeFireId, pin, salt, env.PLAYER_AUTH_SECRET);
   const now = new Date().toISOString();
+  const saved = await env.DB.prepare(
+    "INSERT INTO sa_players (free_fire_id, nickname, whatsapp, mp_alias, share_contact, auth_pin_salt, auth_pin_hash, created_at, updated_at) " +
+    "VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?) " +
+    "ON CONFLICT(free_fire_id) DO UPDATE SET nickname = excluded.nickname, whatsapp = excluded.whatsapp, " +
+    "mp_alias = excluded.mp_alias, share_contact = 1, auth_pin_salt = excluded.auth_pin_salt, " +
+    "auth_pin_hash = excluded.auth_pin_hash, updated_at = excluded.updated_at " +
+    "WHERE sa_players.nickname IS NULL"
+  ).bind(freeFireId, nickname, whatsapp, mpAlias, salt, pinHash, now, now).run();
 
-  await env.DB.prepare(
-    "INSERT INTO sa_players (free_fire_id) VALUES (?) ON CONFLICT(free_fire_id) DO NOTHING"
-  ).bind(freeFireId).run();
+  if (Number(saved.meta.changes ?? 0) !== 1) {
+    return fail("PLAYER_ALREADY_REGISTERED", "Ese ID ya tiene una cuenta. Ingresá con tu clave personal; no vuelvas a registrarlo.", 409, cors);
+  }
 
-  await env.DB.prepare(
-    "INSERT INTO sa_player_sessions (free_fire_id, token_hash, created_at, last_used_at) " +
-    "VALUES (?, ?, ?, ?) " +
-    "ON CONFLICT(free_fire_id) DO UPDATE SET " +
-    "token_hash = excluded.token_hash, created_at = excluded.created_at, last_used_at = excluded.last_used_at"
-  ).bind(freeFireId, tokenHash, now, now).run();
+  const token = await createPlayerSessionToken(env, freeFireId);
+  ctx.waitUntil(notifyProfileSaved(env, {
+    freeFireId, nickname, whatsapp, mpAlias, updated: false
+  }).catch(error => console.error("No se pudo enviar la notificación de perfil a Telegram:", error)));
 
-  return ok({ token, freeFireId }, cors, 201);
+  return ok({
+    token,
+    profile: { nickname, playerId: freeFireId, whatsapp, mpAlias, shareContact: true }
+  }, cors, 201);
 }
 
 async function playerIdFromRequest(request: Request, env: Env): Promise<string | null> {
@@ -296,9 +407,12 @@ async function playerIdFromRequest(request: Request, env: Env): Promise<string |
 
   if (!row) return null;
 
+  const now = new Date();
+  const lastUsedBefore = new Date(now.getTime() - 10 * 60 * 1000).toISOString();
   await env.DB.prepare(
-    "UPDATE sa_player_sessions SET last_used_at = ? WHERE free_fire_id = ?"
-  ).bind(new Date().toISOString(), row.free_fire_id).run();
+    "UPDATE sa_player_sessions SET last_used_at = ? WHERE token_hash = ? " +
+    "AND (last_used_at IS NULL OR last_used_at < ?)"
+  ).bind(now.toISOString(), tokenHash, lastUsedBefore).run();
 
   return row.free_fire_id;
 }
@@ -1273,6 +1387,9 @@ export default {
         return ok({ status: "ok", service: "salas-argentina-api" }, cors);
       }
 
+      if (request.method === "POST" && url.pathname === "/v1/player/register") {
+        return await registerPlayer(request, env, ctx, cors);
+      }
       if (request.method === "POST" && url.pathname === "/v1/player/session") {
         return await createPlayerSession(request, env, cors);
       }
