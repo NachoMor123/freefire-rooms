@@ -390,49 +390,77 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 @keyframes buttonSpin{to{transform:rotate(360deg)}}
 
 
-/* PWA install panel */
-.install-promo{
-  display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:16px;
-  margin:0 0 22px;padding:18px 20px;border:1px solid #3b83a8;border-radius:13px;
-  background:linear-gradient(112deg,#103451 0%,#0c2944 58%,#0b2038 100%);
-  box-shadow:inset 4px 0 0 var(--cyan),0 12px 30px #0003;
+
+/* Mandatory PWA entry gate: normal browser tabs cannot enter the app. */
+html.pwa-install-required,html.pwa-install-required body{
+  min-height:100%;background:#061323;
 }
-.install-promo-icon{
-  width:58px;height:58px;display:grid;place-items:center;border:1px solid #75d8f3;
-  border-radius:13px;background:#071629;font-size:31px;box-shadow:0 7px 18px #0004;
+html.pwa-install-required body{overflow:hidden}
+html.pwa-install-required body>.topbar,
+html.pwa-install-required body>main,
+html.pwa-install-required body>.footer,
+html.pwa-install-required body>.toast{display:none!important}
+.pwa-install-gate{
+  display:none;position:fixed;inset:0;z-index:1000;overflow-y:auto;
+  place-items:center;padding:max(22px,env(safe-area-inset-top)) 18px max(22px,env(safe-area-inset-bottom));
+  background:
+    radial-gradient(ellipse at 50% 0%,#14527b80 0%,transparent 55%),
+    radial-gradient(ellipse at 100% 100%,#0b436555 0%,transparent 48%),
+    linear-gradient(155deg,#061323 0%,#0a2037 58%,#061323 100%);
 }
-.install-promo-copy{display:grid;gap:4px;min-width:0}
-.install-promo-copy>span{color:#8cdef3;font-size:8px;font-weight:900;letter-spacing:.2em}
-.install-promo-copy>strong{color:#fff;font-family:'Barlow Condensed',sans-serif;font-size:25px;line-height:1.08;letter-spacing:.035em}
-.install-promo-copy>p{margin:2px 0 0;color:#c0d4e2;font-size:10px;line-height:1.55}
-.install-promo-copy>small{min-height:0;color:#8ce3bb;font-size:9px;font-weight:800;line-height:1.4}
-.install-promo-copy>small:empty{display:none}
-.install-cta{
-  min-width:190px;min-height:51px;display:flex;align-items:center;justify-content:center;gap:12px;
-  padding:13px 17px;border:1px solid #b2edff;border-radius:9px;
-  background:linear-gradient(115deg,#a9edff,#51c8ed);color:#062039;
-  font-size:10px;font-weight:1000;letter-spacing:.1em;
-  box-shadow:0 7px 20px #0003;transition:filter .16s,transform .16s;
+html.pwa-install-required .pwa-install-gate{display:grid}
+.pwa-gate-card{
+  width:min(100%,520px);display:grid;justify-items:center;gap:0;
+  padding:clamp(24px,6vw,42px);border:1px solid #397b9d;border-radius:20px;
+  background:linear-gradient(155deg,#102e49ed,#091d33f5 70%);
+  box-shadow:0 22px 70px #0008,inset 0 1px #ffffff12;text-align:center;
 }
-.install-cta:hover{filter:brightness(1.08);transform:translateY(-1px)}
-.install-cta:disabled{opacity:.65;cursor:wait;transform:none}
-.install-cta[hidden]{display:none!important}
-.install-instructions{
-  grid-column:1/-1;display:grid;gap:8px;padding:14px 16px;
-  border:1px solid #356b8b;border-radius:9px;background:#071a2c;
+.pwa-gate-brand{display:flex;align-items:center;gap:10px;color:#fff}
+.pwa-gate-brand>span{font-size:31px;filter:drop-shadow(0 4px 10px #0008)}
+.pwa-gate-brand strong{font-size:13px;font-weight:1000;letter-spacing:.16em}
+.pwa-gate-brand b{color:#62d5f1}
+.pwa-gate-kicker{margin-top:29px;color:#83dff4;font-size:9px;font-weight:900;letter-spacing:.24em}
+.pwa-gate-card h1{
+  margin:13px 0 0;color:#fff;font-family:'Barlow Condensed',sans-serif;
+  font-size:clamp(64px,15vw,90px);font-weight:900;line-height:.86;letter-spacing:.015em;
 }
-.install-instructions[hidden]{display:none!important}
-.install-instructions>strong{color:#9be8fb;font-size:9px;letter-spacing:.16em}
-.install-instructions>p{margin:0;color:#d5e5ef;font-size:11px;line-height:1.65}
-.install-instructions-close{
-  justify-self:start;padding:8px 12px;border:1px solid #5286a5;border-radius:7px;
-  background:#123651;color:#eaf8ff;font-size:9px;font-weight:900;letter-spacing:.08em;
+.pwa-gate-card h1 em{color:#68d5f1;font-style:normal}
+.pwa-gate-intro{max-width:360px;margin:18px 0 0;color:#c0d5e4;font-size:12px;line-height:1.7}
+.pwa-gate-features{
+  width:100%;display:grid;gap:10px;margin:26px 0 25px;padding:17px;
+  border:1px solid #315b78;border-radius:12px;background:#071b2d88;text-align:left;
 }
-@media(max-width:640px){
-  .install-promo{grid-template-columns:48px minmax(0,1fr);gap:11px;margin-bottom:18px;padding:14px}
-  .install-promo-icon{width:46px;height:46px;border-radius:10px;font-size:25px}
-  .install-promo-copy>strong{font-size:21px}
-  .install-promo-copy>p{font-size:10px}
-  .install-cta{grid-column:1/-1;width:100%;min-height:55px;font-size:11px}
-  .install-instructions{padding:12px}
+.pwa-gate-features>div{display:flex;align-items:center;gap:12px}
+.pwa-gate-features>div>span:first-child{
+  width:34px;height:34px;display:grid;place-items:center;flex:0 0 34px;
+  border:1px solid #387c9c;border-radius:9px;background:#0f3049;font-size:16px;
 }
+.pwa-gate-features>div>span:last-child{display:grid;gap:3px}
+.pwa-gate-features strong{color:#e9f8ff;font-size:9px;letter-spacing:.08em}
+.pwa-gate-features small{color:#aac4d5;font-size:10px;line-height:1.45}
+.pwa-gate-button{
+  width:100%;min-height:61px;display:flex;align-items:center;justify-content:center;gap:15px;
+  padding:15px 18px;border:1px solid #c5f4ff;border-radius:11px;
+  background:linear-gradient(110deg,#b6f1ff 0%,#52c8ed 100%);color:#062039;
+  font-size:11px;font-weight:1000;letter-spacing:.11em;box-shadow:0 8px 26px #39bde533;
+  transition:transform .16s,filter .16s;
+}
+.pwa-gate-button:hover{transform:translateY(-1px);filter:brightness(1.07)}
+.pwa-gate-button:disabled{opacity:.65;cursor:wait;transform:none}
+.pwa-gate-status{min-height:16px;margin:12px 0 0;color:#9ce7c2;font-size:10px;font-weight:800;line-height:1.5}
+.pwa-gate-instructions{
+  width:100%;display:grid;gap:9px;margin-top:13px;padding:15px;
+  border:1px solid #427797;border-radius:10px;background:#061a2c;text-align:left;
+}
+.pwa-gate-instructions[hidden]{display:none!important}
+.pwa-gate-instructions>strong{color:#95e7fa;font-size:9px;letter-spacing:.15em}
+.pwa-gate-instructions>p{margin:0;color:#e0edf5;font-size:11px;line-height:1.7}
+.pwa-gate-instructions>small{color:#9db8c9;font-size:10px;line-height:1.6}
+.pwa-gate-foot{margin-top:20px;color:#7597ad;font-size:8px;font-weight:900;letter-spacing:.14em;line-height:1.6}
+@media(max-width:420px){
+  .pwa-gate-card{padding:25px 19px;border-radius:16px}
+  .pwa-gate-kicker{margin-top:24px}
+  .pwa-gate-features{margin:22px 0;padding:14px}
+  .pwa-gate-button{min-height:59px;font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){.pwa-gate-button{transition:none}}

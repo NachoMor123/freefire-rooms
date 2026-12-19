@@ -1,154 +1,147 @@
 (() => {
   "use strict";
 
+  const root = document.documentElement;
+  const gate = document.getElementById("pwa-install-gate");
   const button = document.getElementById("pwa-install-button");
-  const title = document.getElementById("pwa-title");
-  const description = document.getElementById("pwa-description");
   const status = document.getElementById("pwa-status");
   const instructions = document.getElementById("pwa-instructions");
   const instructionsTitle = document.getElementById("pwa-instructions-title");
   const instructionsCopy = document.getElementById("pwa-instructions-copy");
-  const instructionsClose = document.getElementById("pwa-instructions-close");
 
-  if (!button) return;
+  if (!gate || !button) return;
 
   let deferredInstallPrompt = null;
-  let installCompleted = false;
+  let installRequested = false;
 
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const isAndroid = /android/i.test(navigator.userAgent);
-  const isStandalone = () =>
-    window.matchMedia("(display-mode: standalone)").matches ||
-    window.matchMedia("(display-mode: minimal-ui)").matches ||
-    navigator.standalone === true;
+
+  function isStandalone() {
+    try {
+      return window.matchMedia("(display-mode: standalone)").matches ||
+        window.matchMedia("(display-mode: minimal-ui)").matches ||
+        navigator.standalone === true;
+    } catch (error) {
+      return navigator.standalone === true;
+    }
+  }
+
+  function enterApp() {
+    root.classList.remove("pwa-install-required");
+    gate.hidden = true;
+  }
 
   function setStatus(message) {
     if (status) status.textContent = message || "";
   }
 
-  function setInstalledState(message) {
-    installCompleted = true;
-    if (title) title.textContent = "SALAS ARGENTINA ESTÁ INSTALADA";
-    if (description) description.textContent = "Abriste la aplicación desde su icono. Ya podés usarla como una app.";
-    if (button) button.hidden = true;
-    if (instructions) instructions.hidden = true;
-    setStatus(message || "APLICACIÓN ABIERTA EN MODO INSTALADO.");
-  }
-
-  function getInstallInstructions() {
+  function platformInstructions() {
     if (isIOS) {
       return {
         title: "INSTALAR EN IPHONE O IPAD",
-        text: "Abrí esta página en Safari. Tocá el botón Compartir, elegí “Agregar a pantalla de inicio” (puede estar dentro de “Más”), activá “Abrir como app” si aparece y tocá “Agregar”."
+        text: "Esta instalación se hace desde Safari. Tocá Compartir (el cuadrado con la flecha), elegí “Agregar a pantalla de inicio” y después tocá “Agregar”. Si no aparece, revisá las opciones del menú."
       };
     }
     if (isAndroid) {
       return {
         title: "INSTALAR EN ANDROID",
-        text: "Abrí esta página en Chrome. Tocá el menú ⋮ y elegí “Instalar aplicación” o “Agregar a pantalla principal”. Confirmá la instalación. Si no aparece, actualizá Chrome y volvé a revisar el menú."
+        text: "Abrí esta página en Google Chrome. Tocá “Instalar” cuando aparezca el aviso. Si no aparece, abrí el menú ⋮ de Chrome y elegí “Instalar aplicación” o “Agregar a pantalla principal”."
       };
     }
     if (/windows|macintosh|mac os x|linux/i.test(navigator.userAgent)) {
       return {
         title: "INSTALAR EN ESTA COMPUTADORA",
-        text: "En Chrome o Edge, tocá el ícono de instalar de la barra de direcciones. También podés abrir el menú ⋮ y elegir “Instalar Salas Argentina”."
+        text: "En Chrome o Edge, usá el ícono de instalación que aparece en la barra de direcciones, o abrí el menú ⋮ y elegí “Instalar Salas Argentina”."
       };
     }
     return {
-      title: "CÓMO INSTALAR",
-      text: "Abrí Salas Argentina en un navegador compatible y buscá la opción “Instalar aplicación” o “Agregar a pantalla de inicio” en el menú del navegador."
+      title: "INSTALAR SALAS ARGENTINA",
+      text: "Abrí la página en un navegador compatible. Buscá “Instalar aplicación” o “Agregar a pantalla de inicio” en el menú del navegador y confirmá."
     };
   }
 
   function showInstructions() {
-    const steps = getInstallInstructions();
-    if (instructionsTitle) instructionsTitle.textContent = steps.title;
-    if (instructionsCopy) instructionsCopy.textContent = steps.text;
+    const info = platformInstructions();
+    if (instructionsTitle) instructionsTitle.textContent = info.title;
+    if (instructionsCopy) instructionsCopy.textContent = info.text;
     if (instructions) instructions.hidden = false;
-    button.textContent = "OCULTAR INSTRUCCIONES";
-    setStatus("SEGUÍ LOS PASOS DE TU DISPOSITIVO PARA AGREGAR LA APP.");
-  }
-
-  function hideInstructions() {
-    if (instructions) instructions.hidden = true;
-    button.textContent = deferredInstallPrompt ? "INSTALAR APP" : "VER CÓMO INSTALAR";
+    button.disabled = false;
+    button.innerHTML = "<span>VER LOS PASOS DE INSTALACIÓN</span><span aria-hidden='true'>↓</span>";
+    setStatus("La aplicación se habilita cuando la abras desde el icono instalado.");
   }
 
   if (isStandalone()) {
-    setInstalledState();
-  } else if (isIOS) {
-    button.textContent = "CÓMO INSTALAR EN IPHONE";
-  }
+    enterApp();
+  } else {
+    root.classList.add("pwa-install-required");
+    gate.hidden = false;
 
-  window.addEventListener("beforeinstallprompt", (event) => {
-    event.preventDefault();
-    deferredInstallPrompt = event;
-    if (!installCompleted) {
-      button.textContent = "INSTALAR APP";
-      setStatus("INSTALACIÓN DISPONIBLE EN ESTE NAVEGADOR.");
-    }
-  });
-
-  window.addEventListener("appinstalled", () => {
-    setInstalledState("INSTALACIÓN COMPLETADA EN ESTE DISPOSITIVO.");
-  });
-
-  button.addEventListener("click", async () => {
-    if (installCompleted || isStandalone()) {
-      setInstalledState();
-      return;
-    }
-
-    if (instructions && !instructions.hidden) {
-      hideInstructions();
-      return;
-    }
-
-    if (!deferredInstallPrompt) {
-      showInstructions();
-      return;
-    }
-
-    const promptEvent = deferredInstallPrompt;
-    deferredInstallPrompt = null;
-    button.disabled = true;
-    button.textContent = "ABRIENDO INSTALACIÓN...";
-    setStatus("CONFIRMÁ LA INSTALACIÓN EN LA VENTANA DEL NAVEGADOR.");
-
-    try {
-      await promptEvent.prompt();
-      const choice = await promptEvent.userChoice;
-      if (choice && choice.outcome === "accepted") {
-        setStatus("INSTALACIÓN ACEPTADA. EL NAVEGADOR TERMINARÁ EL PROCESO.");
-      } else {
-        setStatus("NO SE INSTALÓ. PODÉS VOLVER A INTENTARLO DESDE EL MENÚ DEL NAVEGADOR.");
+    button.addEventListener("click", async () => {
+      if (isStandalone()) {
+        enterApp();
+        return;
       }
-    } catch (error) {
-      console.error("No se pudo abrir el diálogo de instalación:", error);
-      setStatus("EL NAVEGADOR NO PUDO ABRIR LA INSTALACIÓN. MOSTRAMOS LOS PASOS MANUALES.");
-      showInstructions();
-    } finally {
+
+      if (!deferredInstallPrompt) {
+        showInstructions();
+        return;
+      }
+
+      const prompt = deferredInstallPrompt;
+      deferredInstallPrompt = null;
+      button.disabled = true;
+      button.textContent = "ABRIENDO INSTALACIÓN...";
+      setStatus("Confirmá la instalación en la ventana del navegador.");
+
+      try {
+        await prompt.prompt();
+        const choice = await prompt.userChoice;
+        if (choice && choice.outcome === "accepted") {
+          installRequested = true;
+          button.textContent = "ABRÍ DESDE EL ICONO";
+          setStatus("Solicitud aceptada. Cerrá esta pestaña y abrí Salas Argentina desde el nuevo icono para entrar.");
+        } else {
+          button.disabled = false;
+          button.innerHTML = "<span>INSTALAR SALAS ARGENTINA</span><span aria-hidden='true'>↓</span>";
+          setStatus("No se instaló. Podés volver a intentarlo desde este botón.");
+        }
+      } catch (error) {
+        console.error("No se pudo abrir la instalación:", error);
+        button.disabled = false;
+        setStatus("No pudimos abrir la instalación automática. Te mostramos los pasos manuales.");
+        showInstructions();
+      }
+    });
+
+    window.addEventListener("beforeinstallprompt", (event) => {
+      event.preventDefault();
+      if (isStandalone() || installRequested) return;
+      deferredInstallPrompt = event;
+      if (instructions) instructions.hidden = true;
       button.disabled = false;
-      if (!installCompleted && (!instructions || instructions.hidden)) {
-        button.textContent = "VER CÓMO INSTALAR";
-      }
-    }
-  });
+      button.innerHTML = "<span>INSTALAR SALAS ARGENTINA</span><span aria-hidden='true'>↓</span>";
+      setStatus("Tu dispositivo permite instalarla directamente desde este botón.");
+    });
 
-  if (instructionsClose) {
-    instructionsClose.addEventListener("click", hideInstructions);
+    window.addEventListener("appinstalled", () => {
+      installRequested = true;
+      button.disabled = true;
+      button.textContent = "ABRÍ DESDE EL ICONO";
+      setStatus("Cerrá esta pestaña y abrí Salas Argentina desde el icono que se agregó a tu dispositivo.");
+    });
   }
 
   window.addEventListener("online", () => {
-    if (!installCompleted) setStatus("CONEXIÓN RESTABLECIDA. LOS DATOS Y PAGOS VUELVEN A REQUERIR CONEXIÓN.");
+    if (!isStandalone()) setStatus("Conexión restablecida. Ya podés completar la instalación.");
   });
   window.addEventListener("offline", () => {
-    setStatus("SIN CONEXIÓN: LA INTERFAZ PUEDE ABRIRSE, PERO SALAS, SINCRONIZACIÓN Y PAGOS NECESITAN INTERNET.");
+    if (!isStandalone()) setStatus("Necesitás conexión a internet para instalar y usar Salas Argentina.");
   });
 
-  if (!navigator.onLine) {
-    setStatus("SIN CONEXIÓN: SALAS, SINCRONIZACIÓN Y PAGOS NECESITAN INTERNET.");
+  if (!navigator.onLine && !isStandalone()) {
+    setStatus("Necesitás conexión a internet para instalar y usar Salas Argentina.");
   }
 
   if ("serviceWorker" in navigator && window.isSecureContext) {
@@ -157,9 +150,9 @@
     navigator.serviceWorker.register(workerUrl, {scope: workerScope})
       .catch((error) => {
         console.error("No se pudo registrar el Service Worker:", error);
-        if (!installCompleted) setStatus("NO SE ACTIVÓ EL MODO SIN CONEXIÓN. LA WEB SIGUE DISPONIBLE CON INTERNET.");
+        if (!isStandalone()) setStatus("No se pudo preparar la instalación automática. Revisá tu conexión y recargá la página.");
       });
-  } else if (!window.isSecureContext) {
-    setStatus("EL MODO INSTALABLE REQUIERE ABRIR LA WEB MEDIANTE HTTPS.");
+  } else if (!window.isSecureContext && !isStandalone()) {
+    setStatus("La instalación requiere abrir Salas Argentina mediante HTTPS.");
   }
 })();

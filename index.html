@@ -16,9 +16,46 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=Manrope:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<script>
+(() => {
+  let openedAsApp = false;
+  try {
+    openedAsApp = window.matchMedia("(display-mode: standalone)").matches ||
+      window.matchMedia("(display-mode: minimal-ui)").matches ||
+      navigator.standalone === true;
+  } catch (error) {
+    openedAsApp = false;
+  }
+  document.documentElement.classList.toggle("pwa-install-required", !openedAsApp);
+})();
+</script>
 <link rel="stylesheet" href="./styles.css?v=salas-pwa-20261219">
 </head>
 <body>
+<section class="pwa-install-gate" id="pwa-install-gate" aria-labelledby="pwa-gate-title">
+  <div class="pwa-gate-card">
+    <div class="pwa-gate-brand"><span aria-hidden="true">🇦🇷</span><strong>SALAS <b>ARGENTINA</b></strong></div>
+    <div class="pwa-gate-kicker">FREE FIRE · MODO SOLO</div>
+    <h1 id="pwa-gate-title">TU PARTIDA<br>EMPIEZA <em>ACÁ.</em></h1>
+    <p class="pwa-gate-intro">Para entrar a Salas Argentina, primero instalá la aplicación en tu dispositivo.</p>
+    <div class="pwa-gate-features">
+      <div><span aria-hidden="true">⚡</span><span><strong>ACCESO DIRECTO</strong><small>Abrila desde el icono de tu pantalla.</small></span></div>
+      <div><span aria-hidden="true">🎮</span><span><strong>TODO EN UN SOLO LUGAR</strong><small>Salas, jugadores y tus datos.</small></span></div>
+      <div><span aria-hidden="true">🔒</span><span><strong>ACCESO PERSONAL</strong><small>Ingresá con tu ID y tu clave.</small></span></div>
+    </div>
+    <button class="pwa-gate-button" id="pwa-install-button" type="button">
+      <span>INSTALAR SALAS ARGENTINA</span><span aria-hidden="true">↓</span>
+    </button>
+    <p class="pwa-gate-status" id="pwa-status" role="status" aria-live="polite"></p>
+    <div class="pwa-gate-instructions" id="pwa-instructions" hidden>
+      <strong id="pwa-instructions-title">CÓMO INSTALAR</strong>
+      <p id="pwa-instructions-copy"></p>
+      <small>Después de agregarla, cerrá el navegador y abrí Salas Argentina desde el nuevo icono.</small>
+    </div>
+    <div class="pwa-gate-foot">LA APLICACIÓN SE ABRE DESDE SU ICONO INSTALADO</div>
+  </div>
+</section>
+
 <header class="topbar">
   <a class="brand" href="#" data-home>
     <span class="brand-flag" aria-hidden="true">🇦🇷</span>
@@ -43,22 +80,6 @@
         </div>
       </div>
     </section>
-
-    <aside class="install-promo" id="pwa-install-panel" aria-label="Instalar Salas Argentina">
-      <div class="install-promo-icon" aria-hidden="true">🇦🇷</div>
-      <div class="install-promo-copy">
-        <span id="pwa-kicker">TU APP DE SALAS ARGENTINA</span>
-        <strong id="pwa-title">LLEVÁ SALAS ARGENTINA A TU TELÉFONO</strong>
-        <p id="pwa-description">Instalala para abrirla desde tu pantalla de inicio, como una aplicación.</p>
-        <small id="pwa-status" role="status" aria-live="polite"></small>
-      </div>
-      <button class="install-cta" id="pwa-install-button" type="button">VER CÓMO INSTALAR <span aria-hidden="true">↓</span></button>
-      <div class="install-instructions" id="pwa-instructions" hidden>
-        <strong id="pwa-instructions-title">CÓMO INSTALAR</strong>
-        <p id="pwa-instructions-copy"></p>
-        <button class="install-instructions-close" id="pwa-instructions-close" type="button">ENTENDIDO</button>
-      </div>
-    </aside>
 
     <div class="hero">
       <div class="hero-copy">
@@ -242,6 +263,6 @@
 <footer class="footer"><span>🇦🇷 SALAS ARGENTINA</span><span>MODO SOLO</span></footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script type="module" src="./app.js?v=player-pin-live-sync-20261219"></script>
-<script src="./pwa.js?v=salas-pwa-20261219" defer></script>
+<script src="./pwa.js?v=salas-pwa-20261219-gate" defer></script>
 </body>
 </html>

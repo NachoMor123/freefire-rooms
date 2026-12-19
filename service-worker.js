@@ -1,10 +1,10 @@
-const CACHE_NAME = "sa-shell-20261219-pwa2";
+const CACHE_NAME = "sa-shell-20261219-pwa3";
 const SHELL_FILES = [
   "./",
   "./index.html",
   "./styles.css?v=salas-pwa-20261219",
   "./app.js?v=player-pin-live-sync-20261219",
-  "./pwa.js?v=salas-pwa-20261219",
+  "./pwa.js?v=salas-pwa-20261219-gate",
   "./config.js",
   "./repository.js",
   "./api-repository.js",
