@@ -233,13 +233,6 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .credentials div{display:grid;gap:5px}
 .credentials small{color:#96b7ca;font-size:8px;font-weight:900;letter-spacing:.14em}
 .credentials strong{font-size:11px;overflow-wrap:anywhere}
-.room-rules{
-  margin-top:17px;padding:14px 15px;border:1px solid #725b3e;border-radius:10px;
-  background:linear-gradient(105deg,#282a2c,#253044);box-shadow:inset 4px 0 0 var(--gold);
-}
-.room-rules>strong{color:#ffd28f;font-size:10px;font-weight:900;letter-spacing:.13em}
-.room-rules p{margin:7px 0 0;color:#c9d7df;font-size:9px;line-height:1.6}
-
 .youtube-live{margin-top:16px;padding:12px;border:1px solid #4b6380;border-radius:10px;background:#081b2e}
 .youtube-live-title{margin-bottom:10px;color:#ff9ca5;font-size:10px;font-weight:900;letter-spacing:.12em}
 .youtube-frame{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:8px;background:#020811}
@@ -540,9 +533,6 @@ body:before{
 .roster,.room-data{border-color:#315d75}
 .roster-title{border-bottom-color:#365b70}
 .roster-title h2{font-size:25px;line-height:1.05}
-.roster-note{
-  margin:11px 0 0;color:#a8c0cf;font-size:9px;line-height:1.6;
-}
 .roster-row{
   border-color:#294f66;
   background:linear-gradient(105deg,#10293b,#0b1c2b 72%,#132d3e);
@@ -565,34 +555,13 @@ body:before{
 }
 .credentials-warning strong{display:block;margin-bottom:3px;color:#ffd58e;font-size:9px;letter-spacing:.12em}
 .credentials-warning[hidden]{display:none!important}
-.payment-policy{
-  margin-top:15px;padding:14px 15px;border:1px solid #8a7049;border-radius:10px;
-  background:linear-gradient(115deg,#27251f,#172738 86%);
-  box-shadow:inset 4px 0 0 var(--gold),0 10px 25px #0004;
+.telegram-open{
+  display:inline-flex;align-items:center;justify-content:center;
+  margin-top:12px;padding:9px 12px;border:1px solid #326d91;border-radius:7px;
+  background:#0d2c47;color:#bceeff;text-decoration:none;
+  font-size:9px;font-weight:900;letter-spacing:.1em;
 }
-.payment-policy>strong{color:#ffd38f;font-size:9px;font-weight:1000;letter-spacing:.15em}
-.payment-policy p{margin:8px 0 0;color:#d1dce1;font-size:9px;line-height:1.7}
-.telegram-channel{
-  display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:12px;
-  margin-top:15px;padding:14px;border:1px solid #326d91;border-radius:11px;
-  background:linear-gradient(110deg,#0d2c47,#0a1c30 70%,#112b41);
-  box-shadow:inset 4px 0 0 #37a9dc,0 12px 26px #0005;
-}
-.telegram-channel-mark{
-  width:39px;height:39px;display:grid;place-items:center;border-radius:11px;
-  background:linear-gradient(145deg,#31a9de,#1475aa);color:#fff;font-size:20px;
-  box-shadow:0 5px 15px #0005;
-}
-.telegram-channel-copy{display:grid;gap:4px;min-width:0}
-.telegram-channel-copy>span{color:#85cfea;font-size:7px;font-weight:900;letter-spacing:.16em}
-.telegram-channel-copy>strong{color:#f1f9ff;font-size:10px;font-weight:1000;letter-spacing:.07em}
-.telegram-channel-copy>small{color:#aac1d0;font-size:8px;line-height:1.5}
-.telegram-channel>a{
-  padding:10px 11px;border:1px solid #4d9bc1;border-radius:8px;
-  background:#0d3b5b;color:#bceeff;text-decoration:none;
-  font-size:8px;font-weight:1000;letter-spacing:.08em;white-space:nowrap;
-}
-.telegram-channel>a:hover{background:#14547a;border-color:#8adff9;color:#fff}
+.telegram-open:hover{background:#14547a;border-color:#8adff9;color:#fff}
 .roster-sentinel{height:2px;width:100%}
 .roster-loading{
   min-height:42px;display:flex;align-items:center;justify-content:center;gap:10px;
@@ -616,8 +585,6 @@ body:before{
 .footer-consumer-links a{font-size:7px}
 @media(max-width:640px){
   .hero:before{left:-10px}
-  .telegram-channel{grid-template-columns:40px minmax(0,1fr);gap:10px}
-  .telegram-channel>a{grid-column:1/-1;width:100%;text-align:center}
   .consumer-links{gap:9px 13px}
   .footer{align-items:flex-start}
   .footer-consumer-links{justify-content:flex-start}
