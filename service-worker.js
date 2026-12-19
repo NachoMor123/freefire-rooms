@@ -1,4 +1,4 @@
-const CACHE_NAME = "sa-shell-20261219-pwa1";
+const CACHE_NAME = "sa-shell-20261219-pwa2";
 const SHELL_FILES = [
   "./",
   "./index.html",
@@ -19,8 +19,8 @@ const SHELL_FILES = [
 const SHELL_NAMES = new Set([
   "", "index.html", "styles.css", "app.js", "pwa.js", "config.js",
   "repository.js", "api-repository.js", "demo-repository.js",
-  "manifest.webmanifest", "salas-192.png", "salas-512.png",
-  "apple-touch-icon.png", "bermuda-bg.svg", "island-bay.svg"
+  "manifest.webmanifest", "icons/icon.svg", "icons/salas-192.png", "icons/salas-512.png",
+  "icons/apple-touch-icon.png", "bermuda-bg.svg", "island-bay.svg"
 ]);
 
 self.addEventListener("install", (event) => {
