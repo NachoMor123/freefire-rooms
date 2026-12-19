@@ -103,7 +103,16 @@ reserve_seat_sql = (
     "WHERE r.slot = 1 AND r.room_id = ? AND r.phase = 'published' AND r.starts_at > ? "
     "AND NOT EXISTS (SELECT 1 FROM sa_room_registrations x WHERE x.room_id = r.room_id AND x.seat_number = s.seat_number) "
     "AND NOT EXISTS (SELECT 1 FROM sa_payment_intents p WHERE p.room_id = r.room_id AND p.seat_number = s.seat_number AND p.status = 'pending') "
+    "AND NOT EXISTS (SELECT 1 FROM sa_room_registrations existing WHERE existing.room_id = r.room_id AND existing.free_fire_id = ?) "
     "ORDER BY s.seat_number LIMIT 1 RETURNING seat_number"
+)
+registered_player_cannot_reserve_second_seat = connection.execute(
+    reserve_seat_sql,
+    ("hold-registered-player", "111111", "sa-test-hold-registered", "2099-12-31T23:59:59Z",
+     "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z", "room-one", "2026-01-01T00:00:00Z", "111111")
+).fetchone()
+assert registered_player_cannot_reserve_second_seat is None, (
+    "A player already registered in the room must not reserve a second seat."
 )
 for seat_number in range(3, 49):
     player_id = f"reserve-{seat_number:02d}"
@@ -111,7 +120,7 @@ for seat_number in range(3, 49):
     row = connection.execute(
         reserve_seat_sql,
         (f"hold-{seat_number}", player_id, f"sa-test-hold-{seat_number}", "2099-12-31T23:59:59Z",
-         "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z", "room-one", "2026-01-01T00:00:00Z")
+         "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z", "room-one", "2026-01-01T00:00:00Z", player_id)
     ).fetchone()
     assert row == (seat_number,), f"Payment reservation should atomically receive seat {seat_number}."
 assert connection.execute(
@@ -122,7 +131,7 @@ connection.execute("INSERT INTO sa_players (free_fire_id) VALUES ('reserve-49')"
 no_49th_hold = connection.execute(
     reserve_seat_sql,
     ("hold-49", "reserve-49", "sa-test-hold-49", "2099-12-31T23:59:59Z",
-     "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z", "room-one", "2026-01-01T00:00:00Z")
+     "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z", "room-one", "2026-01-01T00:00:00Z", "reserve-49")
 ).fetchone()
 assert no_49th_hold is None, "A 49th pending payment must not reserve a seat."
 
@@ -256,3 +265,4 @@ print("OK: only one active room; closing it removes registrations but preserves 
 print("OK: invalid seat numbers rejected.")
 print("OK: rate-limit counters increment within a window and reset in the next window.")
 print("OK: player PIN columns exist and concurrent device sessions are preserved.")
+print("OK: an already registered player cannot reserve a second seat during a concurrent payment race.")

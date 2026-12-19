@@ -1129,9 +1129,10 @@ async function createPaymentCheckout(
       "WHERE r.slot = 1 AND r.room_id = ? AND r.phase = 'published' AND r.starts_at > ? " +
         "AND NOT EXISTS (SELECT 1 FROM sa_room_registrations x WHERE x.room_id = r.room_id AND x.seat_number = s.seat_number) " +
         "AND NOT EXISTS (SELECT 1 FROM sa_payment_intents p WHERE p.room_id = r.room_id AND p.seat_number = s.seat_number AND p.status = 'pending') " +
+        "AND NOT EXISTS (SELECT 1 FROM sa_room_registrations existing WHERE existing.room_id = r.room_id AND existing.free_fire_id = ?) " +
       "ORDER BY s.seat_number LIMIT 1 " +
       "RETURNING id, room_id, free_fire_id, seat_number, external_reference, amount_ars, status, expires_at"
-    ).bind(paymentIntentId, playerId, externalReference, expiresAt, now, now, room.room_id, now)
+    ).bind(paymentIntentId, playerId, externalReference, expiresAt, now, now, room.room_id, now, playerId)
       .first<Pick<PaymentIntentRow, "id" | "room_id" | "free_fire_id" | "seat_number" | "external_reference" | "amount_ars" | "status" | "expires_at">>();
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -1155,6 +1156,13 @@ async function createPaymentCheckout(
   }
 
   if (!reserved) {
+    // A payment may have been confirmed between the initial registration check and this atomic reservation.
+    const registrationAfterRace = await env.DB.prepare(
+      "SELECT seat_number FROM sa_room_registrations WHERE room_id = ? AND free_fire_id = ? LIMIT 1"
+    ).bind(room.room_id, playerId).first<{ seat_number: number }>();
+    if (registrationAfterRace) {
+      return ok({ alreadyRegistered: true, seatNumber: registrationAfterRace.seat_number }, cors);
+    }
     return fail("ROOM_FULL", "La sala ya no tiene lugares disponibles o las inscripciones se cerraron.", 409, cors);
   }
 
