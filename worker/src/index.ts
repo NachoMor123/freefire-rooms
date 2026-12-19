@@ -1270,7 +1270,7 @@ export default {
 
     try {
       if (request.method === "GET" && url.pathname === "/api/health") {
-        return ok({ status: "ok", service: "freefire-rooms-api-staging" }, cors);
+        return ok({ status: "ok", service: "salas-argentina-api" }, cors);
       }
 
       if (request.method === "POST" && url.pathname === "/v1/player/session") {
