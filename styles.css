@@ -367,3 +367,24 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .room-empty-state h2{margin:15px 0 6px;font-family:'Barlow Condensed',sans-serif;font-size:36px;letter-spacing:.04em}
 .room-empty-state p{margin:0;color:#b1c9d9;font-size:11px;line-height:1.6}
 .room-empty-state .empty-state-foot{margin-top:18px;color:#7fdcf1;font-size:8px;font-weight:900;letter-spacing:.18em}
+
+
+/* Checkout progress: prevent accidental duplicate taps while Mercado Pago opens. */
+.button-spinner{
+  display:inline-block;
+  width:15px;
+  height:15px;
+  flex:0 0 15px;
+  border:2px solid currentColor;
+  border-right-color:transparent;
+  border-radius:50%;
+  animation:buttonSpin .7s linear infinite;
+}
+.primary-button.is-loading{
+  justify-content:center;
+  gap:11px;
+  cursor:wait;
+  transform:none;
+  filter:none;
+}
+@keyframes buttonSpin{to{transform:rotate(360deg)}}
