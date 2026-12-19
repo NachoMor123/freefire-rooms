@@ -538,6 +538,93 @@ async function getActiveRoom(
   }, cors);
 }
 
+async function getActiveRoomSnapshot(
+  request: Request,
+  env: Env,
+  cors: Headers
+): Promise<Response> {
+  const room = await env.DB.prepare(
+    "SELECT room_id, starts_at, game_room_id, game_room_password, youtube_video_id, phase, created_at, updated_at, " +
+    "(SELECT COUNT(*) FROM sa_room_registrations r WHERE r.room_id = sa_active_room.room_id) AS registration_count " +
+    "FROM sa_active_room WHERE slot = 1 LIMIT 1"
+  ).first<RoomRow>();
+
+  if (!room) {
+    return ok({
+      room: null,
+      profile: null,
+      isRegistered: false,
+      roster: { items: [], total: 0, nextCursor: null }
+    }, cors);
+  }
+
+  const playerId = await playerIdFromRequest(request, env);
+  let profile: {
+    nickname: string;
+    playerId: string;
+    whatsapp: string;
+    mpAlias: string;
+    shareContact: boolean;
+  } | null = null;
+  let isRegistered = false;
+  let roster = { items: [] as Array<Record<string, unknown>>, total: 0, nextCursor: null as string | null };
+
+  if (playerId) {
+    const player = await env.DB.prepare(
+      "SELECT free_fire_id, nickname, whatsapp, mp_alias, share_contact " +
+      "FROM sa_players WHERE free_fire_id = ? LIMIT 1"
+    ).bind(playerId).first<PlayerRow>();
+
+    if (player?.nickname) {
+      profile = {
+        nickname: player.nickname,
+        playerId: player.free_fire_id,
+        whatsapp: player.whatsapp ?? "",
+        mpAlias: player.mp_alias ?? "",
+        shareContact: player.share_contact === 1
+      };
+    }
+
+    const registration = await env.DB.prepare(
+      "SELECT id FROM sa_room_registrations WHERE room_id = ? AND free_fire_id = ? LIMIT 1"
+    ).bind(room.room_id, playerId).first<{ id: string }>();
+    isRegistered = Boolean(registration);
+
+    if (isRegistered) {
+      const limit = DEFAULT_PAGE_SIZE;
+      const result = await env.DB.prepare(
+        "SELECT p.nickname, p.free_fire_id, " +
+        "CASE WHEN p.share_contact = 1 THEN p.whatsapp ELSE NULL END AS whatsapp, " +
+        "r.registered_at, r.seat_number " +
+        "FROM sa_room_registrations r JOIN sa_players p ON p.free_fire_id = r.free_fire_id " +
+        "WHERE r.room_id = ? ORDER BY r.seat_number LIMIT ? OFFSET 0"
+      ).bind(room.room_id, limit).all<RegistrationRow>();
+      const items = (result.results ?? []).map(row => ({
+        nickname: row.nickname ?? "",
+        playerId: row.free_fire_id,
+        whatsapp: row.whatsapp,
+        seatNumber: row.seat_number
+      }));
+      const total = Number(room.registration_count ?? 0);
+      roster = {
+        items,
+        total,
+        nextCursor: items.length < total ? String(items.length) : null
+      };
+    }
+  }
+
+  return ok({
+    room: {
+      ...roomForClient(room, isRegistered),
+      registeredCount: Number(room.registration_count ?? 0)
+    },
+    profile,
+    isRegistered,
+    roster
+  }, cors);
+}
+
 function pageOptions(url: URL): { limit: number; offset: number } {
   const requestedLimit = Number.parseInt(url.searchParams.get("limit") ?? String(DEFAULT_PAGE_SIZE), 10);
   const requestedOffset = Number.parseInt(url.searchParams.get("cursor") ?? "0", 10);
@@ -1214,6 +1301,39 @@ async function getAdminRoom(env: Env, cors: Headers): Promise<Response> {
   return ok(room ? roomForClient(room, true) : null, cors);
 }
 
+async function getAdminSnapshot(env: Env, cors: Headers): Promise<Response> {
+  const room = await env.DB.prepare(
+    "SELECT room_id, starts_at, game_room_id, game_room_password, youtube_video_id, phase, created_at, updated_at, " +
+    "(SELECT COUNT(*) FROM sa_room_registrations r WHERE r.room_id = sa_active_room.room_id) AS registration_count " +
+    "FROM sa_active_room WHERE slot = 1 LIMIT 1"
+  ).first<RoomRow>();
+
+  if (!room) {
+    return ok({ room: null, roster: { items: [], total: 0, nextCursor: null } }, cors);
+  }
+
+  const result = await env.DB.prepare(
+    "SELECT p.nickname, p.free_fire_id, " +
+    "CASE WHEN p.share_contact = 1 THEN p.whatsapp ELSE NULL END AS whatsapp, " +
+    "p.mp_alias, r.registered_at, r.seat_number " +
+    "FROM sa_room_registrations r JOIN sa_players p ON p.free_fire_id = r.free_fire_id " +
+    "WHERE r.room_id = ? ORDER BY r.seat_number LIMIT ? OFFSET 0"
+  ).bind(room.room_id, DEFAULT_PAGE_SIZE).all<RegistrationRow>();
+  const items = (result.results ?? []).map(row => ({
+    nickname: row.nickname ?? "",
+    playerId: row.free_fire_id,
+    whatsapp: row.whatsapp,
+    mpAlias: row.mp_alias ?? "",
+    seatNumber: row.seat_number
+  }));
+  const total = Number(room.registration_count ?? 0);
+
+  return ok({
+    room: { ...roomForClient(room, true), registeredCount: total },
+    roster: { items, total, nextCursor: items.length < total ? String(items.length) : null }
+  }, cors);
+}
+
 async function saveAdminRoom(
   request: Request,
   env: Env,
@@ -1405,6 +1525,9 @@ export default {
         return await saveMyProfile(request, env, ctx, cors);
       }
 
+      if (request.method === "GET" && url.pathname === "/v1/rooms/active/snapshot") {
+        return await getActiveRoomSnapshot(request, env, cors);
+      }
       if (request.method === "GET" && url.pathname === "/v1/rooms/active") {
         return await getActiveRoom(request, env, cors);
       }
@@ -1431,6 +1554,9 @@ export default {
         const adminError = await requireAdmin(request, env, cors);
         if (adminError) return adminError;
 
+        if (request.method === "GET" && url.pathname === "/v1/admin/snapshot") {
+          return await getAdminSnapshot(env, cors);
+        }
         if (request.method === "GET" && url.pathname === "/v1/admin/room") {
           return await getAdminRoom(env, cors);
         }
