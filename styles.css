@@ -464,3 +464,165 @@ html.pwa-install-required .pwa-install-gate{display:grid}
   .pwa-gate-button{min-height:59px;font-size:10px}
 }
 @media(prefers-reduced-motion:reduce){.pwa-gate-button{transition:none}}
+
+
+/* Salas Argentina — cinematic tactical finish */
+:root{
+  --night:#040b13;
+  --night-2:#071522;
+  --panel:#0a1b2a;
+  --panel-2:#10283a;
+  --line:#285166;
+  --white:#f4f8fc;
+  --muted:#a3bac8;
+  --cyan:#55d1f1;
+  --cyan-light:#b6efff;
+  --blue:#1a75a4;
+  --gold:#e7b46a;
+}
+body{
+  background:
+    radial-gradient(ellipse at 50% -10%,#1d567544 0%,transparent 46%),
+    radial-gradient(ellipse at 0% 55%,#12517a2c 0%,transparent 38%),
+    radial-gradient(ellipse at 100% 76%,#183e5b35 0%,transparent 36%),
+    linear-gradient(180deg,#030912 0%,#071522 50%,#040b13 100%);
+}
+body:before{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.18;
+  background-image:
+    linear-gradient(#8ac6dc12 1px,transparent 1px),
+    linear-gradient(90deg,#8ac6dc12 1px,transparent 1px);
+  background-size:52px 52px;
+  mask-image:linear-gradient(180deg,#000 0%,transparent 85%);
+}
+.topbar{
+  border-bottom-color:#5ec9e42e;
+  background:linear-gradient(90deg,#030b14f4,#071a2af2 55%,#030b14f4);
+  backdrop-filter:blur(12px);
+}
+.welcome-panel{
+  border-color:#4a879e;
+  background:
+    linear-gradient(96deg,#030c17f5 0%,#07192ce8 48%,#071e33aa 100%),
+    var(--bermuda-map) center 46%/cover;
+  box-shadow:0 22px 55px #0009,inset 5px 0 0 var(--cyan),inset 0 1px #ffffff16;
+}
+.welcome-panel:after{
+  width:44%;
+  background:linear-gradient(90deg,transparent,#62d8ff24 58%,#f0bb6920);
+}
+.hero{position:relative}
+.hero:before{
+  content:"";position:absolute;left:-28px;top:7%;bottom:16%;width:2px;
+  background:linear-gradient(180deg,transparent,#47c8e9aa 30%,#e4b36b80 75%,transparent);
+  box-shadow:0 0 22px #4bcbed55;
+}
+.hero h2{letter-spacing:.015em;text-shadow:0 10px 34px #000d,0 2px 0 #28465a}
+.hero h2 em{color:#5dd4f2;text-shadow:3px 4px 0 #0b3b59,0 0 34px #42c5eb80}
+.room-preview,.surface{
+  border-color:#315d75;
+  box-shadow:0 20px 52px #0009,inset 4px 0 0 #369fc2,inset 0 1px #ffffff0c;
+  background:linear-gradient(145deg,#10283a 0%,#081725 67%,#0d2638 100%);
+}
+.room-preview{border-color:#4a8299}
+.reward-banner{
+  border-color:#917347;
+  background:linear-gradient(110deg,#181e25,#332d28 62%,#172637);
+  box-shadow:inset 4px 0 0 var(--gold),0 13px 32px #0007;
+}
+.primary-button{
+  border-color:#a4edff;
+  background:linear-gradient(112deg,#086b9e 0%,#28a5d2 52%,#78dcf2 100%);
+  color:#031725;
+  box-shadow:0 10px 30px #0d9acb40,inset 0 1px #ffffff58;
+}
+.primary-button:hover{box-shadow:0 15px 38px #0d9acb66}
+.roster,.room-data{border-color:#315d75}
+.roster-title{border-bottom-color:#365b70}
+.roster-title h2{font-size:25px;line-height:1.05}
+.roster-note{
+  margin:11px 0 0;color:#a8c0cf;font-size:9px;line-height:1.6;
+}
+.roster-row{
+  border-color:#294f66;
+  background:linear-gradient(105deg,#10293b,#0b1c2b 72%,#132d3e);
+  box-shadow:inset 3px 0 0 #369ec2,0 8px 18px #0003;
+  transition:border-color .16s,transform .16s,background .16s;
+}
+.roster-row:hover{
+  border-color:#58b9d5;transform:translateX(2px);
+  background:linear-gradient(105deg,#15364b,#0d2233 72%,#17374a);
+}
+.seat-number{
+  background:linear-gradient(145deg,#d7a85e,#8f6836);
+  color:#17130e;
+  box-shadow:0 3px 10px #0005;
+}
+.credentials-warning{
+  margin:12px 0 0;padding:12px 14px;border:1px solid #8a6c42;border-radius:9px;
+  background:linear-gradient(105deg,#30271b,#202b32);
+  color:#f2dfbc;font-size:10px;line-height:1.6;
+}
+.credentials-warning strong{display:block;margin-bottom:3px;color:#ffd58e;font-size:9px;letter-spacing:.12em}
+.credentials-warning[hidden]{display:none!important}
+.payment-policy{
+  margin-top:15px;padding:14px 15px;border:1px solid #8a7049;border-radius:10px;
+  background:linear-gradient(115deg,#27251f,#172738 86%);
+  box-shadow:inset 4px 0 0 var(--gold),0 10px 25px #0004;
+}
+.payment-policy>strong{color:#ffd38f;font-size:9px;font-weight:1000;letter-spacing:.15em}
+.payment-policy p{margin:8px 0 0;color:#d1dce1;font-size:9px;line-height:1.7}
+.telegram-channel{
+  display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:12px;
+  margin-top:15px;padding:14px;border:1px solid #326d91;border-radius:11px;
+  background:linear-gradient(110deg,#0d2c47,#0a1c30 70%,#112b41);
+  box-shadow:inset 4px 0 0 #37a9dc,0 12px 26px #0005;
+}
+.telegram-channel-mark{
+  width:39px;height:39px;display:grid;place-items:center;border-radius:11px;
+  background:linear-gradient(145deg,#31a9de,#1475aa);color:#fff;font-size:20px;
+  box-shadow:0 5px 15px #0005;
+}
+.telegram-channel-copy{display:grid;gap:4px;min-width:0}
+.telegram-channel-copy>span{color:#85cfea;font-size:7px;font-weight:900;letter-spacing:.16em}
+.telegram-channel-copy>strong{color:#f1f9ff;font-size:10px;font-weight:1000;letter-spacing:.07em}
+.telegram-channel-copy>small{color:#aac1d0;font-size:8px;line-height:1.5}
+.telegram-channel>a{
+  padding:10px 11px;border:1px solid #4d9bc1;border-radius:8px;
+  background:#0d3b5b;color:#bceeff;text-decoration:none;
+  font-size:8px;font-weight:1000;letter-spacing:.08em;white-space:nowrap;
+}
+.telegram-channel>a:hover{background:#14547a;border-color:#8adff9;color:#fff}
+.roster-sentinel{height:2px;width:100%}
+.roster-loading{
+  min-height:42px;display:flex;align-items:center;justify-content:center;gap:10px;
+  padding:10px;color:#a6e8f8;font-size:8px;font-weight:1000;letter-spacing:.16em;
+}
+.roster-loading-spinner{
+  width:15px;height:15px;border:2px solid #4bc9e9;border-right-color:transparent;
+  border-radius:50%;animation:rosterSpin .7s linear infinite;
+}
+@keyframes rosterSpin{to{transform:rotate(360deg)}}
+.consumer-links{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 16px}
+.consumer-links a{
+  color:#9fc4d6;font-size:8px;font-weight:900;letter-spacing:.08em;
+  text-decoration:underline;text-decoration-color:#4a849e;text-underline-offset:3px;
+}
+.consumer-links a:hover{color:#d9f6ff;text-decoration-color:#9beaff}
+.pwa-consumer-links{margin-top:15px}
+.pwa-consumer-links a{color:#b2d8e7;font-size:8px}
+.footer{flex-wrap:wrap}
+.footer-consumer-links{justify-content:flex-end}
+.footer-consumer-links a{font-size:7px}
+@media(max-width:640px){
+  .hero:before{left:-10px}
+  .telegram-channel{grid-template-columns:40px minmax(0,1fr);gap:10px}
+  .telegram-channel>a{grid-column:1/-1;width:100%;text-align:center}
+  .consumer-links{gap:9px 13px}
+  .footer{align-items:flex-start}
+  .footer-consumer-links{justify-content:flex-start}
+}
+@media(prefers-reduced-motion:reduce){
+  .roster-row{transition:none}
+  .roster-loading-spinner{animation:none}
+}

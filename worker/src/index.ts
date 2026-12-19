@@ -1070,9 +1070,17 @@ async function createPaymentCheckout(
 
       try {
         const recovered = await recoverMercadoPagoPreference(env, refreshed.external_reference);
-        if (!recovered && refreshed.mp_status === "preference_creation_unconfirmed") {
-          return fail("MERCADOPAGO_CREATE_UNCONFIRMED", "Estamos verificando si Mercado Pago alcanzó a crear tu checkout. No vuelvas a iniciar otro pago; probá nuevamente en unos minutos.", 409, cors);
-        }
+        if (!recovered && (
+        refreshed.mp_status === "preference_creation_unconfirmed" ||
+        refreshed.mp_status === "preference_creating"
+      )) {
+        return fail(
+          "PAYMENT_IN_PROGRESS",
+          "Ya estamos preparando o verificando tu checkout. No vuelvas a iniciar otro pago; esperá unos segundos y volvé a intentar.",
+          409,
+          cors
+        );
+      }
         const checkout = recovered
           ? { preferenceId: recovered.id!, checkoutUrl: recovered.init_point! }
           : await createOrRecoverCheckout(env, refreshed, env.MP_RETURN_URL ?? "https://nachomor123.github.io/freefire-rooms/");
@@ -1108,8 +1116,8 @@ async function createPaymentCheckout(
         "SELECT 1 UNION ALL SELECT seat_number + 1 FROM seat_candidates WHERE seat_number < 48" +
       ") " +
       "INSERT INTO sa_payment_intents " +
-        "(id, room_id, free_fire_id, seat_number, external_reference, amount_ars, status, expires_at, created_at, updated_at) " +
-      "SELECT ?, r.room_id, ?, s.seat_number, ?, 1400, 'pending', ?, ?, ? " +
+        "(id, room_id, free_fire_id, seat_number, external_reference, amount_ars, status, mp_status, expires_at, created_at, updated_at) " +
+      "SELECT ?, r.room_id, ?, s.seat_number, ?, 1400, 'pending', 'preference_creating', ?, ?, ? " +
       "FROM sa_active_room r JOIN seat_candidates s " +
       "WHERE r.slot = 1 AND r.room_id = ? AND r.phase = 'published' AND r.starts_at > ? " +
         "AND NOT EXISTS (SELECT 1 FROM sa_room_registrations x WHERE x.room_id = r.room_id AND x.seat_number = s.seat_number) " +

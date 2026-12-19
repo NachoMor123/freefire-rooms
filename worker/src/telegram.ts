@@ -95,11 +95,14 @@ export async function notifyRegistration(
   const privateMessage = [
     "🟢 <b>NUEVA INSCRIPCIÓN CONFIRMADA</b>",
     "",
-    `🪑 Lugar: <b>${seat}/48</b>`,
-    `👥 Ocupación: <b>${registration.registeredCount}/48</b>`,
+    `🪑 Lugar reservado: <b>${seat}/48</b>`,
+    `👥 Reservas confirmadas: <b>${registration.registeredCount}/48</b>`,
     `🎮 Jugador: ${escapeHtml(registration.nickname)}`,
     `🆔 ID Free Fire: <code>${escapeHtml(registration.freeFireId)}</code>`,
     `💰 Importe: <b>$1.400 ARS</b>`,
+    "",
+    `📍 Este es tu lugar para ocupar dentro de la sala del juego: <b>${seat}</b>.`,
+    "Usá este número al ingresar para que podamos ubicarte rápido y verificar que sos vos.",
     "",
     "✅ Pago aprobado y acreditado por Mercado Pago."
   ].join("\n");
@@ -114,11 +117,13 @@ export async function notifyRegistration(
         "⛔ Cupos cerrados."
       ].join("\n")
     : [
-        "🟢 <b>NUEVO LUGAR OCUPADO</b>",
+        "🟢 <b>NUEVA RESERVA CONFIRMADA</b>",
         "",
-        `🪑 Lugar <b>${seat}/48</b>`,
+        `🪑 Lugar reservado <b>${seat}/48</b>`,
         `🎮 Jugador: <b>${escapeHtml(registration.nickname)}</b>`,
-        `👥 Ocupación: <b>${registration.registeredCount}/48</b>`,
+        `👥 Reservas confirmadas: <b>${registration.registeredCount}/48</b>`,
+        `📍 Este es tu lugar para ocupar dentro de la sala del juego: <b>${seat}</b>.`,
+        "Usá este número al ingresar para que podamos ubicarte rápido y verificar que sos vos.",
         "✅ Cupos abiertos."
       ].join("\n");
 

@@ -52,6 +52,10 @@
       <p id="pwa-instructions-copy"></p>
       <small>Después de agregarla, cerrá el navegador y abrí Salas Argentina desde el nuevo icono.</small>
     </div>
+    <nav class="consumer-links pwa-consumer-links" aria-label="Derechos del consumidor">
+      <a href="https://wa.me/5492617529885?text=Hola%2C%20quiero%20ejercer%20mi%20derecho%20de%20arrepentimiento%20sobre%20una%20inscripci%C3%B3n%20en%20Salas%20Argentina." target="_blank" rel="noopener noreferrer">BOTÓN DE ARREPENTIMIENTO</a>
+      <a href="https://wa.me/5492617529885?text=Hola%2C%20quiero%20solicitar%20la%20baja%20o%20cancelaci%C3%B3n%20de%20un%20servicio%20de%20Salas%20Argentina." target="_blank" rel="noopener noreferrer">BOTÓN DE BAJA DEL SERVICIO</a>
+    </nav>
     <div class="pwa-gate-foot">LA APLICACIÓN SE ABRE DESDE SU ICONO INSTALADO</div>
   </div>
 </section>
@@ -180,16 +184,25 @@
         </div>
         <div class="room-date" id="room-date">Fecha a confirmar</div>
         <div class="local-timer room-local-timer" id="room-timer">SIN SALA ACTIVA</div>
-        <div class="capacity"><strong id="room-count">0</strong><span>/ 48<br>INSCRIPTOS</span></div>
+        <div class="capacity"><strong id="room-count">0</strong><span>/ 48<br>LUGARES<br>RESERVADOS</span></div>
         <div class="credentials" id="room-credentials">
           <div><small>ID DE SALA</small><strong id="game-room-id">Disponible al inscribirte</strong></div>
           <div><small>CONTRASEÑA</small><strong id="game-room-password">••••••••</strong></div>
         </div>
+        <p class="credentials-warning" id="credentials-warning" hidden>
+          <strong>🔒 NO COMPARTAS ESTOS DATOS.</strong>
+          El ID y la contraseña son para tu ingreso personal. No los publiques ni se los envíes a otros jugadores.
+        </p>
         <button class="primary-button wide" id="register-room" type="button">PAGAR $1.400 <span>→</span></button>
+        <section class="payment-policy" aria-label="Condiciones de inscripción y reintegro">
+          <strong>INSCRIPCIÓN Y REINTEGROS</strong>
+          <p>El lugar queda reservado cuando Mercado Pago confirma el pago. Si la organización cancela la sala o no puede brindar el acceso, se gestionará el reintegro que corresponda.</p>
+          <p>Una vez iniciada la actividad o utilizado el acceso, el abandono voluntario no genera devolución por el servicio ya consumido. Se respetan los derechos de arrepentimiento y demás derechos establecidos por la normativa vigente.</p>
+        </section>
         <div class="room-rules">
           <strong>ACCESO A LA SALA</strong>
-          <p>Pagá la inscripción para acceder al ID y la contraseña de la sala.</p>
-          <p>El cupo máximo es de 48 jugadores. La información de la sala se actualiza en esta pantalla.</p>
+          <p>El pago confirmado reserva tu lugar y habilita el ID y la contraseña de la sala.</p>
+          <p>El listado muestra reservas confirmadas; no significa que esos jugadores ya estén conectados dentro de Free Fire.</p>
         </div>
         <section class="youtube-live surface" id="youtube-live" hidden>
           <div class="youtube-live-title">🔴 DIRECTO DE LA SALA</div>
@@ -200,11 +213,21 @@
           </div>
           <a class="youtube-open" id="youtube-open" href="#" target="_blank" rel="noopener noreferrer">ABRIR EN YOUTUBE ↗</a>
         </section>
+        <section class="telegram-channel" id="telegram-channel">
+          <div class="telegram-channel-mark" aria-hidden="true">✈</div>
+          <div class="telegram-channel-copy">
+            <span>AVISOS Y LUGARES ASIGNADOS</span>
+            <strong>CANAL OFICIAL DE TELEGRAM</strong>
+            <small>Recibí el número de lugar confirmado y los avisos de la sala.</small>
+          </div>
+          <a href="https://t.me/SalasArgentina" target="_blank" rel="noopener noreferrer">ABRIR TELEGRAM ↗</a>
+        </section>
       </article>
 
       <section class="surface roster">
-        <div class="roster-title"><h2>JUGADORES EN SALA</h2><span id="roster-count">0 / 48</span></div>
-        <div id="room-roster" class="roster-list"><p class="empty">Todavía no hay jugadores inscriptos.</p></div>
+        <div class="roster-title"><h2>JUGADORES CON LUGAR RESERVADO</h2><span id="roster-count">0 / 48</span></div>
+        <p class="roster-note">Solo aparecen jugadores con pago confirmado y número asignado. Esta lista no indica quién ya ingresó al juego.</p>
+        <div id="room-roster" class="roster-list" aria-live="polite"><p class="empty">Todavía no hay lugares reservados.</p></div>
         <button class="load-more" id="load-more-room" type="button" hidden>CARGAR MÁS <span>↓</span></button>
       </section>
     </div>
@@ -252,7 +275,7 @@
 
       <section class="surface admin-players">
         <div class="admin-players-head"><div><h2>JUGADORES INSCRIPTOS</h2><p>Datos de contacto y alias, visibles solo para administración.</p></div><span id="admin-player-count">0 / 48</span></div>
-        <div id="admin-roster" class="admin-roster"><p class="empty">Todavía no hay jugadores en la sala activa.</p></div>
+        <div id="admin-roster" class="admin-roster"><p class="empty">Todavía no hay lugares reservados en la sala activa.</p></div>
         <button class="load-more" id="load-more-admin" type="button" hidden>CARGAR MÁS <span>↓</span></button>
       </section>
     </div>
@@ -260,7 +283,13 @@
 </section>
 </main>
 
-<footer class="footer"><span>🇦🇷 SALAS ARGENTINA</span><span>MODO SOLO</span></footer>
+<footer class="footer">
+  <span>🇦🇷 SALAS ARGENTINA · MODO SOLO</span>
+  <nav class="consumer-links footer-consumer-links" aria-label="Derechos y cancelaciones">
+    <a href="https://wa.me/5492617529885?text=Hola%2C%20quiero%20ejercer%20mi%20derecho%20de%20arrepentimiento%20sobre%20una%20inscripci%C3%B3n%20en%20Salas%20Argentina." target="_blank" rel="noopener noreferrer">ARREPENTIMIENTO</a>
+    <a href="https://wa.me/5492617529885?text=Hola%2C%20quiero%20solicitar%20la%20baja%20o%20cancelaci%C3%B3n%20de%20un%20servicio%20de%20Salas%20Argentina." target="_blank" rel="noopener noreferrer">BAJA DEL SERVICIO</a>
+  </nav>
+</footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="./pwa.js?v=salas-pwa-20261219-gate" defer></script>
 </body>

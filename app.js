@@ -8,7 +8,8 @@ const LIVE_SYNC_INTERVAL_MS=60000;
 const rosterCache=new Map();
 const formatDate=value=>value?new Intl.DateTimeFormat("es-AR",{weekday:"short",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}).format(new Date(value)):"Fecha a confirmar";
 let activeRoom=null,currentProfile=null,toastTimer=null,timerInterval=null,liveSyncInterval=null,liveSyncBusy=false,roomSavePending=false,adminFormDirty=false,lastObservedPhase="none";
-let roomRosterState={roomId:null,items:[],total:0,nextCursor:null,loading:false};
+let roomRosterState={roomId:null,items:[],total:0,nextCursor:null,loading:false,loadFailed:false};
+let roomRosterObserver=null;
 let adminRosterState={roomId:null,items:[],total:0,nextCursor:null,loading:false};
 
 function phoneDigits(value){return String(value||"").replace(/\D/g,"");}
@@ -98,7 +99,7 @@ function startLiveSync(){
   window.addEventListener("online",syncVisibleView);
 }
 async function syncVisibleView(){
-  if(liveSyncBusy||document.visibilityState!=="visible")return;
+  if(liveSyncBusy||document.visibilityState!=="visible"||!navigator.onLine)return;
   const view=document.querySelector(".view.active")?.id;
   if(view==="view-profile"||view==="view-login"||!view)return;
   if(view==="view-admin"&&(adminFormDirty||roomSavePending))return;
@@ -174,6 +175,19 @@ function clearRosterCache(roomId){
   const prefix=roomId+"|";
   for(const key of rosterCache.keys())if(key.startsWith(prefix))rosterCache.delete(key);
 }
+function observeRoomRosterSentinel(){
+  if(!("IntersectionObserver" in window))return;
+  if(!roomRosterObserver){
+    roomRosterObserver=new IntersectionObserver(entries=>{
+      if(entries.some(entry=>entry.isIntersecting)){
+        loadRoomRoster(false);
+      }
+    },{root:null,rootMargin:"220px 0px",threshold:0});
+  }
+  roomRosterObserver.disconnect();
+  const sentinel=$("room-roster")?.querySelector("[data-roster-sentinel]");
+  if(sentinel)roomRosterObserver.observe(sentinel);
+}
 async function refreshHome(){
   activeRoom=await repository.getActiveRoom();
   const total=activeRoom?Number(activeRoom.registeredCount??0):0;
@@ -193,32 +207,50 @@ function renderRoomRoster(){
   const state=roomRosterState;
   $("roster-count").textContent=state.total+" / "+APP_CONFIG.maxPlayersPerRoom;
   $("room-count").textContent=String(state.total);
-  $("room-roster").innerHTML=state.items.length?state.items.map(p=>{
+  const rows=state.items.length?state.items.map(p=>{
     const wa=playerWhatsapp(p.whatsapp);
     return "<div class=\"roster-row\"><span class=\"seat-number\">"+String(p.seatNumber||0).padStart(2,"0")+"</span><span class=\"roster-name\">"+nickname(p.nickname)+"<small>ID "+esc(p.playerId)+"</small></span>"+
       (wa?"<a class=\"roster-wa\" href=\""+wa+"\" target=\"_blank\" rel=\"noopener\">WHATSAPP ↗</a>":"<span class=\"roster-no-wa\">SIN WHATSAPP</span>")+"</div>";
-  }).join(""):"<p class=\"empty\">"+esc(state.emptyMessage||"Todavía no hay jugadores inscriptos.")+"</p>";
-  $("load-more-room").hidden=!state.nextCursor;
-  $("load-more-room").disabled=state.loading;
-  $("load-more-room").textContent=state.loading?"CARGANDO...":"CARGAR MÁS ↓";
+  }).join(""):"<p class=\"empty\">"+esc(state.emptyMessage||"Todavía no hay lugares reservados.")+"</p>";
+  const loading=state.loading
+    ?"<div class=\"roster-loading\" role=\"status\"><span class=\"roster-loading-spinner\"></span><strong>CARGANDO 10 LUGARES...</strong></div>"
+    :"";
+  const sentinel=state.nextCursor&&!state.loading&&!state.loadFailed
+    ?"<div class=\"roster-sentinel\" data-roster-sentinel aria-hidden=\"true\"></div>"
+    :"";
+  $("room-roster").innerHTML=rows+loading+sentinel;
+
+  const autoLoadAvailable="IntersectionObserver" in window;
+  const moreButton=$("load-more-room");
+  moreButton.hidden=!state.nextCursor||(autoLoadAvailable&&!state.loadFailed);
+  moreButton.disabled=state.loading;
+  moreButton.textContent=state.loading?"CARGANDO...":state.loadFailed?"REINTENTAR CARGA":"CARGAR 10 LUGARES ↓";
+  observeRoomRosterSentinel();
 }
 async function loadRoomRoster(reset){
   if(!activeRoom)return;
-  if(reset)roomRosterState={roomId:activeRoom.id,items:[],total:0,nextCursor:null,loading:false};
+  if(reset)roomRosterState={roomId:activeRoom.id,items:[],total:0,nextCursor:null,loading:false,loadFailed:false};
   const state=roomRosterState;
   if(state.loading||(!reset&&!state.nextCursor))return;
   const cursor=reset?null:state.nextCursor;
   state.loading=true;
+  state.loadFailed=false;
   renderRoomRoster();
   try{
     const page=await rosterPage(state.roomId,cursor);
     if(roomRosterState!==state)return;
-    state.items=reset?page.items:state.items.concat(page.items);
+    const nextItems=reset?page.items:state.items.concat(page.items);
+    const unique=new Map();
+    for(const player of nextItems)unique.set(Number(player.seatNumber),player);
+    state.items=[...unique.values()].sort((left,right)=>Number(left.seatNumber)-Number(right.seatNumber));
     state.total=page.total;
-    state.nextCursor=page.nextCursor;
+    state.nextCursor=state.items.length<state.total?String(state.items.length):null;
   }catch(error){
     console.error(error);
-    toast("No se pudieron cargar los jugadores.");
+    if(roomRosterState===state){
+      state.loadFailed=true;
+      toast("No se pudieron cargar más lugares. Podés reintentar.");
+    }
   }finally{
     state.loading=false;
     if(roomRosterState===state)renderRoomRoster();
@@ -260,6 +292,7 @@ async function loadAdminRoster(reset){
   }
 }
 async function refreshRoom(){
+  const previousRoster=roomRosterState;
   const snapshot=await repository.getRoomSnapshot();
   activeRoom=snapshot?.room??null;
   currentProfile=snapshot?.profile??null;
@@ -269,7 +302,9 @@ async function refreshRoom(){
     $("room-state").textContent="SIN SALA";
     $("room-layout").hidden=true;
     $("room-empty-state").hidden=false;
-    roomRosterState={roomId:null,items:[],total:0,nextCursor:null,loading:false};
+    roomRosterState={roomId:null,items:[],total:0,nextCursor:null,loading:false,loadFailed:false};
+    if(roomRosterObserver)roomRosterObserver.disconnect();
+    $("credentials-warning").hidden=true;
     renderRoomTimers();
     return;
   }
@@ -279,7 +314,7 @@ async function refreshRoom(){
   $("room-empty-state").hidden=true;
   $("room-state").textContent=phase==="playing"?"JUGANDO":phase==="processing_payments"?"PROCESANDO PAGOS":"PUBLICADA";
   $("room-date").textContent=formatDate(activeRoom.startAt);
-  $("room-subtitle").textContent="Los jugadores inscriptos aparecen acá.";
+  $("room-subtitle").textContent="Reservas confirmadas por Mercado Pago. No representa quién ya está conectado dentro de Free Fire.";
   const youtubeId=/^[A-Za-z0-9_-]{11}$/.test(activeRoom.youtubeVideoId||"")?activeRoom.youtubeVideoId:"";
   const youtubePanel=$("youtube-live");
   const youtubeFrame=$("youtube-player");
@@ -294,17 +329,31 @@ async function refreshRoom(){
   const alreadyFull=first.total>=APP_CONFIG.maxPlayersPerRoom;
   $("game-room-id").textContent=isRegistered?activeRoom.gameRoomId:"Disponible al inscribirte";
   $("game-room-password").textContent=isRegistered?activeRoom.gameRoomPassword:"••••••••";
+  $("credentials-warning").hidden=!isRegistered;
   $("register-room").disabled=!!isRegistered||alreadyFull||roomPhase(activeRoom)!=="published";
   $("register-room").innerHTML=isRegistered?"YA ESTÁS INSCRIPTO":alreadyFull?"SALA COMPLETA":!validation.valid?"COMPLETAR MIS DATOS <span>→</span>":'PAGAR $1.400 <span>→</span>';
+  const mergedBySeat=new Map();
+  for(const player of (first.items||[])){
+    mergedBySeat.set(Number(player.seatNumber),player);
+  }
+  const sameRoom=previousRoster.roomId===activeRoom.id;
+  if(isRegistered&&sameRoom){
+    for(const player of previousRoster.items){
+      const seat=Number(player.seatNumber);
+      if(!mergedBySeat.has(seat))mergedBySeat.set(seat,player);
+    }
+  }
+  const mergedItems=[...mergedBySeat.values()].sort((left,right)=>Number(left.seatNumber)-Number(right.seatNumber));
   roomRosterState={
     roomId:activeRoom.id,
-    items:first.items,
+    items:isRegistered?mergedItems:[],
     total:first.total,
-    nextCursor:first.nextCursor,
+    nextCursor:isRegistered&&mergedItems.length<first.total?String(mergedItems.length):null,
     loading:false,
+    loadFailed:isRegistered&&sameRoom?previousRoster.loadFailed===true:false,
     emptyMessage:isRegistered
-      ?"Todavía no hay otros jugadores inscriptos."
-      :"La lista de participantes está disponible para los jugadores inscriptos."
+      ?"Todavía no hay otros jugadores con lugar reservado."
+      :"El listado de reservas confirmadas está disponible para jugadores inscriptos."
   };
   renderRoomRoster();
 }

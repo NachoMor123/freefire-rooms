@@ -2,10 +2,10 @@
 
 Aplicación web para organizar una única sala privada de Free Fire en modo SOLO, con hasta 48 jugadores.
 
-## Funciones del núcleo implementadas y probadas en staging
+## Funciones del núcleo desplegadas en producción
 
 - Perfil por ID de Free Fire: nickname, WhatsApp, alias de Mercado Pago y consentimiento de contacto.
-- Recuperación de perfil por ID.
+- Acceso y recuperación de perfil con ID de Free Fire y clave personal de 6 dígitos.
 - Panel administrativo con autenticación en Cloudflare Worker.
 - Creación, actualización, finalización y cierre de la sala activa.
 - Asientos estables del 01 al 48 y protección contra duplicados y el lugar 49.
@@ -22,7 +22,7 @@ Aplicación web para organizar una única sala privada de Free Fire en modo SOLO
 
 Secretos de Telegram separados: `TELEGRAM_CHAT_ID` para administración y `TELEGRAM_PUBLIC_CHAT_ID` para `@SalasArgentina`.
 
-## Mercado Pago — implementación en curso en staging
+## Mercado Pago — Checkout Pro integrado
 
 - Checkout Pro mediante **Preferences API** para alojar el checkout en Mercado Pago.
 - Importe fijo: **ARS $1.400** por inscripción.
@@ -32,18 +32,21 @@ Secretos de Telegram separados: `TELEGRAM_CHAT_ID` para administración y `TELEG
 - Webhook con validación HMAC y reconciliación de pagos pendientes.
 - El alias de Mercado Pago del perfil es solo un dato privado de contacto; no confirma pagos ni inicia transferencias.
 
-**Estado:** el código de integración está en la rama de trabajo. Falta cambiar la aplicación de Mercado Pago a Preferences API, configurar el secreto de Webhooks, aplicar la migración `0004` en D1 staging, desplegar y completar las pruebas de punta a punta. No hay cobros reales habilitados.
+**Estado operativo:** el Worker y D1 de producción están desplegados; la API verifica la firma del webhook, consulta el pago directamente en Mercado Pago y confirma reservas solo cuando el pago está `approved/accredited`, en ARS y por el importe exacto. El usuario que cobra no puede validar el circuito comprándose a sí mismo: la prueba final de cobro real debe usar una cuenta compradora distinta.
 
 ## Kills
 
 Free Fire es la fuente de verdad. La app no registra, calcula ni valida automáticamente kills o rankings. La administración revisa los resultados en el juego.
 
-## Arquitectura y staging
+## Arquitectura activa
 
-- Frontend estático.
-- API: Cloudflare Worker.
-- Base de datos: Cloudflare D1.
-- Esta rama apunta al Worker y a la base D1 aislados de staging. No cambiarla a producción durante las pruebas.
+- Frontend estático/PWA: GitHub Pages, publicado desde la raíz de esta rama.
+- API: Cloudflare Worker de producción (`freefire-rooms-api-production`).
+- Base de datos: Cloudflare D1 de producción (`freefire-rooms-production-db`).
+- Staging existe como entorno separado y no se debe confundir con producción.
+- Firebase no participa en el flujo activo de la aplicación; las solicitudes actuales van al Worker de Cloudflare y la persistencia va a D1.
+
+La interfaz usa sincronización visible cada 60 segundos; las llamadas API no se guardan en caché. El Service Worker conserva únicamente archivos estáticos. El roster paginado usa una caché de memoria breve en el cliente.
 
 Desde la carpeta del proyecto, iniciar el frontend:
 

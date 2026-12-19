@@ -90,6 +90,48 @@ connection.execute(
     "UPDATE sa_payment_intents SET status = 'cancelled' WHERE id = 'payment-one'"
 )
 
+# Exercise the same atomic CTE used by the Worker to reserve one of 48 seats.
+# Unique partial indexes protect both player and seat when separate requests race.
+reserve_seat_sql = (
+    "WITH RECURSIVE seat_candidates(seat_number) AS ("
+    "SELECT 1 UNION ALL SELECT seat_number + 1 FROM seat_candidates WHERE seat_number < 48"
+    ") "
+    "INSERT INTO sa_payment_intents "
+    "(id, room_id, free_fire_id, seat_number, external_reference, amount_ars, status, mp_status, expires_at, created_at, updated_at) "
+    "SELECT ?, r.room_id, ?, s.seat_number, ?, 1400, 'pending', 'preference_creating', ?, ?, ? "
+    "FROM sa_active_room r JOIN seat_candidates s "
+    "WHERE r.slot = 1 AND r.room_id = ? AND r.phase = 'published' AND r.starts_at > ? "
+    "AND NOT EXISTS (SELECT 1 FROM sa_room_registrations x WHERE x.room_id = r.room_id AND x.seat_number = s.seat_number) "
+    "AND NOT EXISTS (SELECT 1 FROM sa_payment_intents p WHERE p.room_id = r.room_id AND p.seat_number = s.seat_number AND p.status = 'pending') "
+    "ORDER BY s.seat_number LIMIT 1 RETURNING seat_number"
+)
+for seat_number in range(3, 49):
+    player_id = f"reserve-{seat_number:02d}"
+    connection.execute("INSERT INTO sa_players (free_fire_id) VALUES (?)", (player_id,))
+    row = connection.execute(
+        reserve_seat_sql,
+        (f"hold-{seat_number}", player_id, f"sa-test-hold-{seat_number}", "2099-12-31T23:59:59Z",
+         "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z", "room-one", "2026-01-01T00:00:00Z")
+    ).fetchone()
+    assert row == (seat_number,), f"Payment reservation should atomically receive seat {seat_number}."
+assert connection.execute(
+    "SELECT COUNT(*) FROM sa_payment_intents WHERE status = 'pending' AND mp_status = 'preference_creating'"
+).fetchone()[0] == 46, "All remaining seats should be held exactly once."
+
+connection.execute("INSERT INTO sa_players (free_fire_id) VALUES ('reserve-49')")
+no_49th_hold = connection.execute(
+    reserve_seat_sql,
+    ("hold-49", "reserve-49", "sa-test-hold-49", "2099-12-31T23:59:59Z",
+     "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z", "room-one", "2026-01-01T00:00:00Z")
+).fetchone()
+assert no_49th_hold is None, "A 49th pending payment must not reserve a seat."
+
+connection.execute(
+    "DELETE FROM sa_payment_intents WHERE external_reference LIKE 'sa-test-hold-%'"
+)
+connection.execute(
+    "DELETE FROM sa_players WHERE free_fire_id LIKE 'reserve-%'"
+)
 
 legacy = connection.execute(
     "SELECT COUNT(*) FROM players WHERE firebase_uid = 'legacy-uid'"
