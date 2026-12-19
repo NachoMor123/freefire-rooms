@@ -354,7 +354,7 @@ $("player-login")?.addEventListener("click",async()=>{
   const id=$("player-id").value.trim();
   const pin=$("player-pin").value.trim();
   const button=$("player-login");
-  if(!id||!/^\\d{6}$/.test(pin)){
+  if(!id||!/^\d{6}$/.test(pin)){
     toast("Ingresá tu ID y tu clave personal de 6 dígitos.");
     return;
   }
