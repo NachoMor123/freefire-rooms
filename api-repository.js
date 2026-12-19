@@ -33,34 +33,26 @@ async function request(path,options={},token=null){
   return payload?.data??payload;
 }
 
-async function issuePlayerSession(freeFireId){
-  const id=String(freeFireId||"").trim();
-  if(!id||id.length>32)throw new Error("Ingresá tu ID de Free Fire.");
-  const result=await request("/v1/player/session",json("POST",{freeFireId:id}));
-  if(!result?.token)throw new Error("El servidor no pudo crear la sesión del jugador.");
-  storageSet(localStorage,PLAYER_ID_KEY,id);
-  storageSet(localStorage,PLAYER_TOKEN_KEY,result.token);
-  return result.token;
+function playerToken(){
+  return storageGet(localStorage,PLAYER_TOKEN_KEY);
 }
 
-async function playerToken(){
-  let token=storageGet(localStorage,PLAYER_TOKEN_KEY);
-  const storedId=storageGet(localStorage,PLAYER_ID_KEY);
-  if(!token&&storedId)token=await issuePlayerSession(storedId);
-  return token;
+function savePlayerSession(id, token){
+  storageSet(localStorage,PLAYER_ID_KEY,id);
+  storageSet(localStorage,PLAYER_TOKEN_KEY,token);
 }
 
 async function playerRequest(path,options={}){
-  let token=await playerToken();
-  if(!token)throw new Error("Ingresá tu ID de Free Fire para iniciar tu sesión.");
+  const token=playerToken();
+  if(!token)throw new Error("Ingresá con tu ID de Free Fire y tu clave personal.");
   try{
     return await request(path,options,token);
   }catch(error){
-    if(error?.status!==401)throw error;
-    const storedId=storageGet(localStorage,PLAYER_ID_KEY);
-    if(!storedId)throw error;
-    token=await issuePlayerSession(storedId);
-    return request(path,options,token);
+    if(error?.status===401){
+      storageRemove(localStorage,PLAYER_TOKEN_KEY);
+      throw new Error("Tu sesión venció. Ingresá nuevamente con tu ID y tu clave personal.");
+    }
+    throw error;
   }
 }
 
@@ -85,39 +77,59 @@ export const apiRepository={
   mode:"api",
 
   async getProfile(){
-    const token=await playerToken();
+    const token=playerToken();
     if(!token)return null;
-    const profile=await playerRequest("/v1/me");
-    return profile?{...profile,playerId:profile.playerId||storageGet(localStorage,PLAYER_ID_KEY)}:null;
+    try{
+      const profile=await playerRequest("/v1/me");
+      return profile?{...profile,playerId:profile.playerId||storageGet(localStorage,PLAYER_ID_KEY)}:null;
+    }catch(error){
+      if(error?.status===401)return null;
+      throw error;
+    }
   },
 
-  async recoverProfile(freeFireId){
+  async loginPlayer(freeFireId,pin){
     const id=String(freeFireId||"").trim();
-    await issuePlayerSession(id);
-    const profile=await playerRequest("/v1/me");
-    return profile?{...profile,playerId:profile.playerId||id}:{playerId:id};
+    const secret=String(pin||"").trim();
+    if(!id||id.length>32)throw new Error("Ingresá tu ID de Free Fire.");
+    if(!/^\\d{6}$/.test(secret))throw new Error("Ingresá tu clave personal de 6 dígitos.");
+    const result=await request("/v1/player/session",json("POST",{freeFireId:id,pin:secret}));
+    if(!result?.token||!result?.profile)throw new Error("El servidor no devolvió una sesión válida.");
+    savePlayerSession(id,result.token);
+    return {...result.profile,playerId:result.profile.playerId||id};
   },
 
-  async saveProfile(profile){
+  async saveProfile(profile,pin){
     const id=String(profile?.playerId||"").trim();
     const storedId=storageGet(localStorage,PLAYER_ID_KEY);
-    const token=storageGet(localStorage,PLAYER_TOKEN_KEY);
-    if(!token||storedId!==id)await issuePlayerSession(id);
-    const saved=await playerRequest("/v1/me",json("PUT",{
+    const token=playerToken();
+    if(token&&storedId===id){
+      const saved=await playerRequest("/v1/me",json("PUT",{
+        nickname:profile.nickname,
+        whatsapp:profile.whatsapp,
+        mpAlias:profile.mpAlias,
+        shareContact:profile.shareContact===true
+      }));
+      return {...saved,playerId:saved?.playerId||id};
+    }
+
+    const secret=String(pin||"").trim();
+    if(!/^\\d{6}$/.test(secret))throw new Error("Para crear tu cuenta necesitás una clave personal de 6 dígitos.");
+    const result=await request("/v1/player/register",json("POST",{
+      freeFireId:id,
       nickname:profile.nickname,
       whatsapp:profile.whatsapp,
       mpAlias:profile.mpAlias,
-      shareContact:profile.shareContact===true
+      shareContact:profile.shareContact===true,
+      pin:secret
     }));
-    return {...saved,playerId:saved?.playerId||id};
+    if(!result?.token||!result?.profile)throw new Error("El servidor no pudo crear la cuenta.");
+    savePlayerSession(id,result.token);
+    return {...result.profile,playerId:result.profile.playerId||id};
   },
 
   async getActiveRoom(){
-    let token=await playerToken();
-    if(token){
-      await playerRequest("/v1/me");
-      token=storageGet(localStorage,PLAYER_TOKEN_KEY);
-    }
+    const token=playerToken();
     return request("/v1/rooms/active",{},token);
   },
 
