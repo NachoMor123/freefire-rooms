@@ -2,15 +2,16 @@
 
 ## Estado actual del entorno
 
-La rama `backend-salas-sin-historial` está conectada a un entorno aislado de staging:
+La rama `backend-salas-sin-historial` contiene el frontend que publica GitHub Pages y el código del Worker de producción.
 
-- Frontend local para pruebas: `http://localhost:5500`.
-- Cloudflare Worker: `freefire-rooms-api-staging`.
-- Cloudflare D1: `freefire-rooms-staging-db`.
-- Esta rama apunta a staging. No publicar esta rama en el dominio de producción.
+- Frontend público/PWA: `https://nachomor123.github.io/freefire-rooms/`.
+- API activa: Cloudflare Worker `freefire-rooms-api-production`.
+- Base de datos activa: Cloudflare D1 `freefire-rooms-production-db`.
+- Staging permanece separado: Worker `freefire-rooms-api-staging` y D1 `freefire-rooms-staging-db`; no confundirlos con producción.
 - El Worker antiguo `freefire-rooms-api` y su base D1 histórica no forman parte del nuevo backend. No modificarlos ni reutilizarlos para esta aplicación.
+- Firebase no participa en las solicitudes activas ni aloja el frontend actual.
 
-Las pruebas realizadas en staging verificaron perfiles, recuperación, autenticación administrativa, creación de sala, inscripción, privacidad del alias, visibilidad condicional de las credenciales, finalización y cierre. Al cerrar, se eliminan la sala y sus inscripciones y se conservan los perfiles.
+Las validaciones locales de migraciones y el despliegue de producción han verificado el esquema, la autenticación, la reserva de asientos y el flujo de pagos implementado. Los escenarios simulados no equivalen a una prueba de carga de miles de usuarios ni sustituyen una compra real de un tercero. Al cerrar, se eliminan la sala, las reservas y las inscripciones de la jornada y se conservan perfiles y sesiones.
 
 ## Reglas del producto
 
@@ -26,24 +27,24 @@ Las pruebas realizadas en staging verificaron perfiles, recuperación, autentica
 
 ## Arquitectura técnica
 
-- Frontend estático: actualmente se prueba en localhost. Antes de producción comercial, evaluar/migrar el hosting a Cloudflare Pages.
+- Frontend estático/PWA: GitHub Pages en la URL pública anterior. Cloudflare Pages es una alternativa futura de hosting con dominio `pages.dev`; no se usa actualmente.
 - API: Cloudflare Worker.
 - Base de datos: Cloudflare D1.
 - Notificaciones privadas: Telegram Bot, mediante secretos del Worker.
 - Canal público de Telegram: separado del chat privado de administración; el bot será el publicador.
 - YouTube Live: enlace opcional administrado por sala.
-- Mercado Pago Checkout Pro mediante Preferences API: implementación en curso en la rama de trabajo.
+- Mercado Pago Checkout Pro mediante Preferences API: Worker de producción, con reserva temporal de asiento, validación HMAC del webhook y reconciliación programada.
 - Importe fijo de inscripción: ARS $1.400.
 - El checkout mantiene los medios de pago predeterminados de Mercado Pago; no se excluye Dinero en cuenta. Salas Argentina no pide ni almacena un correo en el perfil.
 - Los intentos de pago reservan temporalmente un asiento. Solo un pago verificado como `approved/accredited` crea la inscripción.
-- Webhook con validación HMAC y reconciliación programada: código incluido; aún requiere configurar la firma de Webhooks y completar pruebas en staging.
-- La migración `0004_mercadopago_payments.sql` todavía debe aplicarse al D1 de staging antes del despliegue del código de pagos.
+- Webhook con validación HMAC, consulta directa del pago a Mercado Pago y reconciliación cada cinco minutos.
+- Las migraciones `0001` a `0005` se aplicaron a la base D1 de producción.
 
 El navegador no accede directamente a D1. Los secretos de administración y Telegram nunca deben estar en los archivos del frontend ni en Git.
 
 ## Identidad de jugadores
 
-El jugador presenta su ID de Free Fire. El Worker emite una credencial aleatoria de dispositivo y almacena únicamente el hash. No se pide correo, contraseña ni código de recuperación. Esta decisión simplificada se mantiene por definición del producto.
+El jugador se identifica con ID de Free Fire y una clave personal de seis dígitos. El hash se calcula en el Worker con una sal aleatoria y el secreto `PLAYER_AUTH_SECRET`. Se permiten sesiones en varios dispositivos. No se solicita correo electrónico.
 
 La administración revisa manualmente los cambios de alias antes de gestionar un premio. La app no demuestra por sí sola la titularidad del ID ni del alias.
 
@@ -86,5 +87,6 @@ Las funciones activas del producto son salas SOLO de 48 jugadores, Telegram, You
 - No utilizar WebSockets ni consultas cada segundo para el roster.
 - Evitar llamadas duplicadas y notificaciones duplicadas.
 - Todas las validaciones de integridad ocurren en el Worker y/o D1, no solo en el navegador.
-- Aplicar cambios primero en staging y verificar migraciones, TypeScript y pruebas antes de preparar producción.
-- Preservar intactas las tablas y recursos históricos de Firebase mientras el backend nuevo siga en staging.
+- Para cambios de esquema o pagos, validar primero en staging y después desplegar deliberadamente a producción.
+- Preservar intactas las tablas y recursos históricos heredados; no participan en el flujo activo.
+- El frontend no cachea respuestas de API. El Service Worker conserva recursos estáticos y el cliente mantiene un cache de memoria del roster por ocho segundos.
