@@ -94,7 +94,7 @@ export const apiRepository={
     const id=String(freeFireId||"").trim();
     const secret=String(pin||"").trim();
     if(!id||id.length>32)throw new Error("Ingresá tu ID de Free Fire.");
-    if(!/^\\d{6}$/.test(secret))throw new Error("Ingresá tu clave personal de 6 dígitos.");
+    if(!/^\d{6}$/.test(secret))throw new Error("Ingresá tu clave personal de 6 dígitos.");
     const result=await request("/v1/player/session",json("POST",{freeFireId:id,pin:secret}));
     if(!result?.token||!result?.profile)throw new Error("El servidor no devolvió una sesión válida.");
     savePlayerSession(id,result.token);
@@ -116,7 +116,7 @@ export const apiRepository={
     }
 
     const secret=String(pin||"").trim();
-    if(!/^\\d{6}$/.test(secret))throw new Error("Para crear tu cuenta necesitás una clave personal de 6 dígitos.");
+    if(!/^\d{6}$/.test(secret))throw new Error("Para crear tu cuenta necesitás una clave personal de 6 dígitos.");
     const result=await request("/v1/player/register",json("POST",{
       freeFireId:id,
       nickname:profile.nickname,
