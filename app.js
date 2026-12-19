@@ -394,8 +394,12 @@ async function refreshAdmin(){
   if(active&&phase==="playing")$("admin-room-title").textContent="SALA EN JUEGO";
   if(active&&phase==="processing_payments")$("admin-room-title").textContent="SALA FINALIZADA";
 }
-document.querySelectorAll("[data-home]").forEach(button=>button.addEventListener("click",async()=>{
-  try{await refreshHome();go("home");}catch(error){console.error(error);toast("No se pudo actualizar el inicio.");}
+document.querySelectorAll("[data-home]").forEach(button=>button.addEventListener("click",()=>{
+  go("home");
+  refreshHome().catch(error=>{
+    console.error("No se pudieron actualizar los datos del inicio:",error);
+    toast("Inicio abierto. No se pudieron actualizar los datos; revisá tu conexión.");
+  });
 }));
 document.querySelectorAll("[data-view]").forEach(button=>button.addEventListener("click",()=>go(button.dataset.view)));
 $("open-room").addEventListener("click",()=>go("room"));
