@@ -629,7 +629,7 @@ async function handlePaymentReturn(){
     try{paymentId=localStorage.getItem("sa.pending.payment.id");}catch{}
   }
   if(!paymentId)return;
-  if(returnState)go("room");
+  if(paymentId)go("room");
   try{
     const result=await repository.getPaymentStatus(paymentId);
     if(result.status==="approved"){
@@ -640,7 +640,7 @@ async function handlePaymentReturn(){
       await refreshRoom();
     }else if(result.status==="pending"){
       if(returnState==="failure"){
-        toast("El pago no se completó. Tu inscripción todavía no está confirmada. Tu lugar sigue reservado temporalmente: podés tocar PAGAR para reabrir el mismo intento. Si la reserva vence sin acreditarse, el lugar se libera y podrías perderlo.",9500);
+        toast("El pago no se completó. Tu inscripción todavía no está confirmada. Tu lugar sigue reservado temporalmente. En la pantalla de la sala, tocá PAGAR para reabrir el mismo intento. Si la reserva vence sin acreditarse, el lugar se libera y podrías perderlo.",9500);
       }else if(returnState==="success"){
         toast("Mercado Pago volvió a la aplicación, pero todavía no confirmó el pago. Tu lugar está reservado temporalmente, pero aún no está confirmado. No inicies otro pago mientras verificamos.",9500);
       }else{
