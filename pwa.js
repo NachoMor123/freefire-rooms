@@ -32,7 +32,7 @@
 
   function startApplication() {
     if (appModulePromise) return appModulePromise;
-    appModulePromise = import("./app.js?v=salas-app-20261220-payment-copy1").catch((error) => {
+    appModulePromise = import("./app.js?v=salas-app-20261220-payment-copy2").catch((error) => {
       console.error("No se pudo iniciar Salas Argentina:", error);
       root.classList.add("pwa-install-required");
       gate.hidden = false;
