@@ -159,14 +159,16 @@ export async function notifyRoomScheduled(
 
 export async function notifyRegistrationOpen(
   env: TelegramEnv,
-  schedule: RoomScheduleNotification
+  schedule: RoomScheduleNotification,
+  registeredCount: number
 ): Promise<void> {
   const appUrl = (env.APP_ORIGIN || "https://salas-argentina.pages.dev").replace(/\/$/, "");
+  const available = Math.max(0, 48 - Math.min(48, registeredCount));
   const message = [
     "🇦🇷 SALAS ARGENTINA",
     "🟢 INSCRIPCIONES ABIERTAS",
     "🎮 SOLO · BERMUDA",
-    "🪑 48 lugares disponibles",
+    `🪑 Lugares disponibles: ${available}/48`,
     "💰 Inscripción: $1.400 ARS",
     `🕒 Inicio: ${argentinaDateTime(schedule.startAt)}`,
     appUrl
