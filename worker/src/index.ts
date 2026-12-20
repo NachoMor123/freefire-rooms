@@ -93,6 +93,7 @@ function corsHeaders(origin: string | null, env: Env): Headers {
 
   const allowed = new Set([
     env.APP_ORIGIN ?? "https://salas-argentina.pages.dev",
+    "https://salas-argentina.pages.dev",
     "https://nachomor123.github.io",
     "http://localhost:5173",
     "http://127.0.0.1:5173",
