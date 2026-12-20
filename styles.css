@@ -555,6 +555,7 @@ body:before{
 }
 .credentials-warning strong{display:block;margin-bottom:3px;color:#ffd58e;font-size:9px;letter-spacing:.12em}
 .credentials-warning[hidden]{display:none!important}
+.registration-policy{margin:7px 0 14px;color:#b8ccda;font-size:9px;line-height:1.55}
 .telegram-open{
   display:inline-flex;align-items:center;justify-content:center;
   margin-top:12px;padding:9px 12px;border:1px solid #326d91;border-radius:7px;
