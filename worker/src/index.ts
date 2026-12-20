@@ -215,13 +215,6 @@ async function consumeRateLimit(
     "RETURNING attempts"
   ).bind(rateKey, windowStart).first<{ attempts: number }>();
 
-  // Remove inactive client keys older than one day during the first minute of each UTC day.
-  if (nowSeconds % 86400 < 60) {
-    await env.DB.prepare(
-      "DELETE FROM sa_auth_rate_limits WHERE window_start < ?"
-    ).bind(nowSeconds - 86400).run();
-  }
-
   const attempts = Number(row?.attempts ?? 0);
   return {
     allowed: attempts <= limit,
@@ -418,7 +411,8 @@ async function playerIdFromRequest(request: Request, env: Env): Promise<string |
   if (!row) return null;
 
   const now = new Date();
-  const lastUsedBefore = new Date(now.getTime() - 10 * 60 * 1000).toISOString();
+  // last_used_at is maintenance metadata, not a sliding expiry; write at most hourly.
+  const lastUsedBefore = new Date(now.getTime() - 60 * 60 * 1000).toISOString();
   await env.DB.prepare(
     "UPDATE sa_player_sessions SET last_used_at = ? WHERE token_hash = ? " +
     "AND (last_used_at IS NULL OR last_used_at < ?)"
@@ -1632,6 +1626,15 @@ async function closeActiveRoom(env: Env, ctx: ExecutionContext, cors: Headers): 
   return ok({ closed: true, historyRetained: false }, cors);
 }
 
+async function pruneExpiredRateLimits(env: Env): Promise<void> {
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  // Run the cleanup once during the first scheduled minute of each UTC day.
+  if (nowSeconds % 86400 >= 60) return;
+  await env.DB.prepare(
+    "DELETE FROM sa_auth_rate_limits WHERE window_start < ?"
+  ).bind(nowSeconds - 86400).run();
+}
+
 async function processDueRegistrationOpenNotifications(env: Env): Promise<void> {
   const room = await env.DB.prepare(
     "SELECT room_id, starts_at, registration_open_before_minutes, " +
@@ -1772,7 +1775,8 @@ export default {
   ): Promise<void> {
     ctx.waitUntil(Promise.all([
       reconcileExpiredPaymentIntents(env, ctx),
-      processDueRegistrationOpenNotifications(env)
+      processDueRegistrationOpenNotifications(env),
+      pruneExpiredRateLimits(env)
     ]));
   }
 };
