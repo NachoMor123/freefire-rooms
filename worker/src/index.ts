@@ -959,12 +959,16 @@ async function reconcileExpiredPaymentIntents(
   env: Env,
   ctx: ExecutionContext
 ): Promise<void> {
-  const now = new Date().toISOString();
+  const nowDate = new Date();
+  const now = nowDate.toISOString();
+  // Retry failed or still-pending checks at most once every five minutes.
+  const retryBefore = new Date(nowDate.getTime() - 5 * 60 * 1000).toISOString();
   const result = await env.DB.prepare(
     "SELECT id, room_id, free_fire_id, seat_number, external_reference, mp_preference_id, mp_payment_id, checkout_url, " +
     "amount_ars, status, mp_status, mp_status_detail, expires_at " +
-    "FROM sa_payment_intents WHERE status = 'pending' AND expires_at <= ? LIMIT 48"
-  ).bind(now).all<PaymentIntentRow>();
+    "FROM sa_payment_intents WHERE status = 'pending' AND expires_at <= ? AND updated_at <= ? " +
+    "ORDER BY expires_at ASC LIMIT 20"
+  ).bind(now, retryBefore).all<PaymentIntentRow>();
 
   for (const intent of result.results ?? []) {
     try {
@@ -974,6 +978,12 @@ async function reconcileExpiredPaymentIntents(
     } catch (error) {
       // Keep the seat reserved when Mercado Pago cannot be checked; never release a possibly paid seat.
       console.error("No se pudo reconciliar un pago vencido:", intent.id, error);
+      // Prevent a failing Mercado Pago API from being queried on every cron tick.
+      await env.DB.prepare(
+        "UPDATE sa_payment_intents SET updated_at = ? WHERE id = ? AND status = 'pending'"
+      ).bind(new Date().toISOString(), intent.id).run().catch(updateError => {
+        console.error("No se pudo programar el reintento del pago:", intent.id, updateError);
+      });
     }
   }
 }
@@ -1040,8 +1050,9 @@ async function createPaymentCheckout(
     return fail("PROFILE_INCOMPLETE", "Completá y guardá todos los datos antes de pagar.", 400, cors);
   }
 
-  await reconcileExpiredPaymentIntents(env, ctx);
-
+  // Expired holds are reconciled by the once-per-minute scheduled task, not
+  // by every checkout request. This keeps a rush of players from fanning out
+  // into dozens of Mercado Pago API calls per request.
   const room = await env.DB.prepare(
     "SELECT room_id, starts_at, phase, registration_open_before_minutes FROM sa_active_room WHERE slot = 1 LIMIT 1"
   ).first<{ room_id: string; starts_at: string; phase: string; registration_open_before_minutes: number }>();
