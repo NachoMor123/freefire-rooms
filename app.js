@@ -7,7 +7,7 @@ const ROSTER_CACHE_TTL=8000;
 const LIVE_SYNC_INTERVAL_MS=60000;
 const rosterCache=new Map();
 const formatDate=value=>value?new Intl.DateTimeFormat("es-AR",{weekday:"short",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}).format(new Date(value)):"Fecha a confirmar";
-let activeRoom=null,currentProfile=null,toastTimer=null,timerInterval=null,liveSyncInterval=null,liveSyncBusy=false,roomSavePending=false,adminFormDirty=false,lastObservedPhase="none";
+let activeRoom=null,currentProfile=null,toastTimer=null,timerInterval=null,liveSyncInterval=null,liveSyncBusy=false,roomSavePending=false,adminFormDirty=false,lastObservedPhase="none",lastObservedRegistrationOpen=false,roomIsRegistered=false;
 let roomRosterState={roomId:null,items:[],total:0,nextCursor:null,loading:false,loadFailed:false};
 let roomRosterObserver=null;
 let adminRosterState={roomId:null,items:[],total:0,nextCursor:null,loading:false};
@@ -60,6 +60,53 @@ function roomPhase(room){
   if(room.phase==="processing_payments")return "processing_payments";
   return new Date(room.startAt).getTime()<=Date.now()?"playing":"published";
 }
+function registrationOpensAtMs(room){
+  if(!room)return NaN;
+  if(room.registrationOpensAt){
+    const value=new Date(room.registrationOpensAt).getTime();
+    if(Number.isFinite(value))return value;
+  }
+  const startAt=new Date(room.startAt).getTime();
+  const minutes=Math.min(1440,Math.max(1,Number(room.registrationOpenBeforeMinutes??30)));
+  return startAt-minutes*60000;
+}
+function registrationIsOpen(room){
+  return !!room&&roomPhase(room)==="published"&&Date.now()>=registrationOpensAtMs(room);
+}
+function countdownLabel(targetMs){
+  if(!Number.isFinite(targetMs))return "--:--:--";
+  const total=Math.max(0,Math.ceil((targetMs-Date.now())/1000));
+  const hours=String(Math.floor(total/3600)).padStart(2,"0");
+  const minutes=String(Math.floor(total%3600/60)).padStart(2,"0");
+  const seconds=String(total%60).padStart(2,"0");
+  return hours+":"+minutes+":"+seconds;
+}
+function renderRegistrationAction(){
+  const button=$("register-room");
+  if(!button||!activeRoom||button.dataset.loading==="true")return;
+  const phase=roomPhase(activeRoom);
+  const isOpen=registrationIsOpen(activeRoom);
+  const total=Number(activeRoom.registeredCount??roomRosterState.total??0);
+  const full=total>=APP_CONFIG.maxPlayersPerRoom;
+  const profileReady=validateProfile(currentProfile).valid;
+  let label="PAGAR $1.400";
+  if(phase==="playing")label="SALA EN JUEGO";
+  else if(phase==="processing_payments")label="SALA FINALIZADA";
+  else if(roomIsRegistered)label="YA ESTÁS INSCRIPTO";
+  else if(full)label="SALA COMPLETA";
+  else if(isOpen&&!profileReady)label="COMPLETAR MIS DATOS";
+  button.disabled=phase!=="published"||!isOpen||roomIsRegistered||full;
+  button.textContent=label;
+  if(!button.disabled)button.innerHTML=label+' <span>→</span>';
+  const note=$("registration-window-note");
+  if(note){
+    if(phase==="playing")note.textContent="La sala ya comenzó.";
+    else if(phase==="processing_payments")note.textContent="La jornada finalizó.";
+    else if(!isOpen)note.textContent="Inscripciones cerradas · Abren en "+countdownLabel(registrationOpensAtMs(activeRoom))+".";
+    else if(full)note.textContent="La sala completó sus 48 lugares.";
+    else note.textContent="Inscripciones abiertas. Tu lugar se confirma cuando Mercado Pago acredita el pago.";
+  }
+}
 function formatRoomTimer(startAt){
   const target=new Date(startAt).getTime(),now=Date.now();
   if(!Number.isFinite(target))return "HORARIO SIN DEFINIR";
@@ -74,18 +121,23 @@ function renderRoomTimers(){
   const value=!activeRoom?"SIN SALA ACTIVA":phase==="processing_payments"?"PROCESANDO PAGOS":formatRoomTimer(activeRoom.startAt);
   if($("home-timer"))$("home-timer").textContent=value;
   if($("room-timer"))$("room-timer").textContent=value;
-  if($("home-status"))$("home-status").textContent=phase==="playing"?"JUGANDO":phase==="processing_payments"?"PROCESANDO PAGOS":activeRoom?"SALA PUBLICADA":"SIN SALA ACTIVA";
+  if($("home-status"))$("home-status").textContent=phase==="playing"?"JUGANDO":phase==="processing_payments"?"PROCESANDO PAGOS":activeRoom?(registrationIsOpen(activeRoom)?"INSCRIPCIONES ABIERTAS":"INSCRIPCIONES CERRADAS"):"SIN SALA ACTIVA";
+  renderRegistrationAction();
 }
 function startLocalTimer(){
   if(timerInterval)clearInterval(timerInterval);
   lastObservedPhase=roomPhase(activeRoom);
+  lastObservedRegistrationOpen=registrationIsOpen(activeRoom);
   renderRoomTimers();
   timerInterval=setInterval(()=>{
     renderRoomTimers();
     const phase=roomPhase(activeRoom);
-    if(phase!==lastObservedPhase){
+    const registrationOpen=registrationIsOpen(activeRoom);
+    if(phase!==lastObservedPhase||registrationOpen!==lastObservedRegistrationOpen){
       lastObservedPhase=phase;
+      lastObservedRegistrationOpen=registrationOpen;
       if(document.getElementById("view-room")?.classList.contains("active")&&$("register-room")?.dataset.loading!=="true")refreshRoom().catch(error=>{console.error(error);toast("No se pudo actualizar el estado de la sala.");});
+      if(document.getElementById("view-home")?.classList.contains("active"))refreshHome().catch(error=>console.warn("No se pudo actualizar el inicio:",error));
       if(document.getElementById("view-admin")?.classList.contains("active"))refreshAdmin().catch(error=>{console.error(error);toast("No se pudo actualizar administración.");});
     }
   },1000);
@@ -303,6 +355,7 @@ async function refreshRoom(){
     $("room-state").textContent="SIN SALA";
     $("room-layout").hidden=true;
     $("room-empty-state").hidden=false;
+    roomIsRegistered=false;
     roomRosterState={roomId:null,items:[],total:0,nextCursor:null,loading:false,loadFailed:false};
     if(roomRosterObserver)roomRosterObserver.disconnect();
     $("credentials-warning").hidden=true;
@@ -326,13 +379,13 @@ async function refreshRoom(){
   renderRoomTimers();
   const validation=validateProfile(currentProfile);
   const isRegistered=validation.valid&&snapshot?.isRegistered===true;
+  roomIsRegistered=isRegistered;
   const first=snapshot?.roster??{items:[],total:Number(activeRoom.registeredCount??0),nextCursor:null};
-  const alreadyFull=first.total>=APP_CONFIG.maxPlayersPerRoom;
+  activeRoom.registeredCount=Number(first.total??activeRoom.registeredCount??0);
   $("game-room-id").textContent=isRegistered?activeRoom.gameRoomId:"Disponible al inscribirte";
   $("game-room-password").textContent=isRegistered?activeRoom.gameRoomPassword:"••••••••";
   $("credentials-warning").hidden=!isRegistered;
-  $("register-room").disabled=!!isRegistered||alreadyFull||roomPhase(activeRoom)!=="published";
-  $("register-room").innerHTML=isRegistered?"YA ESTÁS INSCRIPTO":alreadyFull?"SALA COMPLETA":!validation.valid?"COMPLETAR MIS DATOS <span>→</span>":'PAGAR $1.400 <span>→</span>';
+  renderRegistrationAction();
   const mergedBySeat=new Map();
   for(const player of (first.items||[])){
     mergedBySeat.set(Number(player.seatNumber),player);
@@ -374,6 +427,7 @@ async function refreshAdmin(){
   $("save-room").disabled=!!active&&phase!=="published";
   if(active){
     $("start-at").value=toDateTimeLocal(active.startAt);
+    $("registration-open-before").value=String(active.registrationOpenBeforeMinutes??30);
     $("admin-game-room-id").value=active.gameRoomId;
     $("admin-game-room-password").value=active.gameRoomPassword;
     $("youtube-live-url").value=active.youtubeVideoId
@@ -554,13 +608,18 @@ $("room-form").addEventListener("submit",async event=>{
   const gameRoomId=$("admin-game-room-id").value.trim();
   const gameRoomPassword=$("admin-game-room-password").value.trim();
   const youtubeLiveUrl=$("youtube-live-url").value.trim();
+  const registrationOpenBeforeMinutes=Number($("registration-open-before").value);
+  if(!Number.isInteger(registrationOpenBeforeMinutes)||registrationOpenBeforeMinutes<1||registrationOpenBeforeMinutes>1440){
+    toast("La apertura debe ser entre 1 y 1440 minutos antes de la sala.");
+    return;
+  }
   if(!startAt||!Number.isFinite(new Date(startAt).getTime())||!gameRoomId||!gameRoomPassword){
     toast("Revisá la fecha, el ID y la contraseña.");
     return;
   }
   // datetime-local entrega hora local sin zona; normalizar a ISO UTC antes de enviarla al Worker.
   const startAtDate=new Date(startAt);
-  const input={startAt:startAtDate.toISOString(),gameRoomId,gameRoomPassword,youtubeLiveUrl};
+  const input={startAt:startAtDate.toISOString(),registrationOpenBeforeMinutes,gameRoomId,gameRoomPassword,youtubeLiveUrl};
   const button=$("save-room");
   roomSavePending=true;
   button.disabled=true;
