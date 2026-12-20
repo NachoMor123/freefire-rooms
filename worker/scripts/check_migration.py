@@ -139,7 +139,7 @@ connection.execute("DELETE FROM sa_players WHERE free_fire_id = 'before-open'")
 registered_player_cannot_reserve_second_seat = connection.execute(
     reserve_seat_sql,
     ("hold-registered-player", "111111", "sa-test-hold-registered", "2099-12-31T23:59:59Z",
-     "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z", "room-one", "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z", "111111")
+     "2099-12-20T17:30:00Z", "2099-12-20T17:30:00Z", "room-one", "2099-12-20T17:30:00Z", "2099-12-20T17:30:00Z", "111111")
 ).fetchone()
 assert registered_player_cannot_reserve_second_seat is None, (
     "A player already registered in the room must not reserve a second seat."
@@ -150,7 +150,7 @@ for seat_number in range(3, 49):
     row = connection.execute(
         reserve_seat_sql,
         (f"hold-{seat_number}", player_id, f"sa-test-hold-{seat_number}", "2099-12-31T23:59:59Z",
-         "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z", "room-one", "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z", player_id)
+         "2099-12-20T17:30:00Z", "2099-12-20T17:30:00Z", "room-one", "2099-12-20T17:30:00Z", "2099-12-20T17:30:00Z", player_id)
     ).fetchone()
     assert row == (seat_number,), f"Payment reservation should atomically receive seat {seat_number}."
 assert connection.execute(
@@ -161,7 +161,7 @@ connection.execute("INSERT INTO sa_players (free_fire_id) VALUES ('reserve-49')"
 no_49th_hold = connection.execute(
     reserve_seat_sql,
     ("hold-49", "reserve-49", "sa-test-hold-49", "2099-12-31T23:59:59Z",
-     "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z", "room-one", "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z", "reserve-49")
+     "2099-12-20T17:30:00Z", "2099-12-20T17:30:00Z", "room-one", "2099-12-20T17:30:00Z", "2099-12-20T17:30:00Z", "reserve-49")
 ).fetchone()
 assert no_49th_hold is None, "A 49th pending payment must not reserve a seat."
 
