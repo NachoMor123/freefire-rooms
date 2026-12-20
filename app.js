@@ -123,13 +123,13 @@ function updateWelcome(){
   if(title)title.textContent=greeting;
   if(date)date.textContent="HOY, "+new Intl.DateTimeFormat("es-AR",{day:"numeric",month:"long"}).format(now).toLocaleUpperCase("es-AR");
 }
-function toast(message){
+function toast(message,duration=2700){
   const el=$("toast");
   if(!el)return;
   el.textContent=message;
   el.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer=setTimeout(()=>el.classList.remove("show"),2700);
+  toastTimer=setTimeout(()=>el.classList.remove("show"),duration);
 }
 function go(view){
   document.querySelectorAll(".view").forEach(el=>el.classList.remove("active"));
@@ -623,6 +623,7 @@ $("close-room").addEventListener("click",async()=>{
 
 async function handlePaymentReturn(){
   const params=new URLSearchParams(window.location.search);
+  const returnState=params.get("mp_payment");
   let paymentId=params.get("sa_payment_intent");
   if(!paymentId){
     try{paymentId=localStorage.getItem("sa.pending.payment.id");}catch{}
@@ -632,19 +633,31 @@ async function handlePaymentReturn(){
     const result=await repository.getPaymentStatus(paymentId);
     if(result.status==="approved"){
       try{localStorage.removeItem("sa.pending.payment.id");}catch{}
-      toast("¡Pago aprobado! Tu lugar quedó confirmado.");
+      toast("¡Pago aprobado! Tu lugar quedó confirmado.",6500);
       clearRosterCache(activeRoom?.id);
       await refreshHome();
       await refreshRoom();
     }else if(result.status==="pending"){
-      toast("Mercado Pago todavía está procesando el pago. No vuelvas a pagar.");
+      if(returnState==="failure"){
+        toast("El pago no se completó. Tu inscripción todavía no está confirmada. Tu lugar sigue reservado temporalmente: podés tocar PAGAR para reabrir el mismo intento. Si la reserva vence sin acreditarse, el lugar se libera y podrías perderlo.",9500);
+      }else if(returnState==="success"){
+        toast("Mercado Pago volvió a la aplicación, pero todavía no confirmó el pago. Tu lugar está reservado temporalmente, pero aún no está confirmado. No inicies otro pago mientras verificamos.",9500);
+      }else{
+        toast("Mercado Pago todavía no confirmó el pago. Tu lugar está reservado temporalmente, pero la inscripción aún no está confirmada. No inicies otro pago por otro medio mientras verificamos.",9000);
+      }
     }else if(result.status==="rejected"||result.status==="cancelled"||result.status==="expired"){
       try{localStorage.removeItem("sa.pending.payment.id");}catch{}
-      toast("El pago no fue aprobado. Podés intentar nuevamente.");
+      toast("El pago no se completó y la reserva temporal terminó. No tenés un lugar confirmado. Podés volver a intentar si todavía quedan lugares disponibles.",9000);
+    }else{
+      toast("Todavía no pudimos confirmar tu inscripción. No tenés un lugar confirmado hasta que Mercado Pago acredite el pago.",8500);
     }
   }catch(error){
     console.error(error);
-    toast("Volviste de Mercado Pago. Estamos verificando el estado del pago.");
+    if(returnState==="failure"){
+      toast("No pudimos verificar si el pago se completó. Tu lugar todavía no está confirmado. No inicies otro pago por ahora; actualizá la página para volver a consultar.",9500);
+    }else{
+      toast("Volviste de Mercado Pago, pero todavía no pudimos verificar el pago. Tu lugar no está confirmado hasta que aparezca como aprobado y acreditado.",9500);
+    }
   }finally{
     const cleanUrl=new URL(window.location.href);
     cleanUrl.searchParams.delete("mp_payment");
