@@ -629,6 +629,7 @@ async function handlePaymentReturn(){
     try{paymentId=localStorage.getItem("sa.pending.payment.id");}catch{}
   }
   if(!paymentId)return;
+  if(returnState)go("room");
   try{
     const result=await repository.getPaymentStatus(paymentId);
     if(result.status==="approved"){
