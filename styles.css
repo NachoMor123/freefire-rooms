@@ -306,10 +306,10 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
   background:#3c1e2b;color:#ff9daa;font-size:9px;font-weight:900;letter-spacing:.1em;
 }
 .toast{
-  position:fixed;z-index:20;left:50%;bottom:22px;max-width:calc(100% - 28px);
-  padding:12px 17px;transform:translate(-50%,18px);opacity:0;pointer-events:none;
+  position:fixed;z-index:20;left:50%;bottom:22px;width:min(560px,calc(100% - 28px));max-width:calc(100% - 28px);
+  padding:13px 17px;transform:translate(-50%,18px);opacity:0;pointer-events:none;
   border:1px solid #438eb4;border-radius:9px;background:#0b2a45;color:#fff;
-  font-size:10px;box-shadow:0 10px 32px #0007;transition:.18s;
+  font-size:11px;line-height:1.55;text-align:center;box-shadow:0 10px 32px #0007;transition:.18s;
 }
 .toast.show{opacity:1;transform:translate(-50%,0)}
 [hidden]{display:none!important}
