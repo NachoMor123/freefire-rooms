@@ -59,7 +59,8 @@ async function mercadoPagoRequest<T>(
 
   const response = await fetch("https://api.mercadopago.com" + path, {
     ...init,
-    headers
+    headers,
+    signal: init.signal ?? AbortSignal.timeout(10_000)
   });
 
   const payload: unknown = await response.json().catch(() => null);
