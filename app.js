@@ -640,7 +640,7 @@ async function handlePaymentReturn(){
       await refreshRoom();
     }else if(result.status==="pending"){
       if(returnState==="failure"){
-        toast("El pago no se completó. Tu inscripción todavía no está confirmada. Tu lugar sigue reservado temporalmente. En la pantalla de la sala, tocá PAGAR para reabrir el mismo intento. Si la reserva vence sin acreditarse, el lugar se libera y podrías perderlo.",9500);
+        toast("El pago no se completó y tu inscripción aún no está confirmada. Tu lugar se mantiene reservado temporalmente mientras se verifica el intento. Si la reserva se libera antes de que se acredite, podrías perderlo. Para reintentar, entrá a la sala y tocá PAGAR: se reutiliza el mismo intento.",9500);
       }else if(returnState==="success"){
         toast("Mercado Pago volvió a la aplicación, pero todavía no confirmó el pago. Tu lugar está reservado temporalmente, pero aún no está confirmado. No inicies otro pago mientras verificamos.",9500);
       }else{
