@@ -45,7 +45,7 @@ export const demoRepository={
   async createRoom(input){
     const data=rooms();
     if(data.some(room=>room.status==="active"))throw new Error("Ya existe una sala activa. Cerrala antes de crear otra.");
-    const room={id:makeId("room"),startAt:input.startAt,gameRoomId:input.gameRoomId,gameRoomPassword:input.gameRoomPassword,status:"active",phase:"published",createdAt:new Date().toISOString(),closedAt:null};
+    const room={id:makeId("room"),startAt:input.startAt,registrationOpenBeforeMinutes:Number(input.registrationOpenBeforeMinutes??30),registrationOpensAt:new Date(new Date(input.startAt).getTime()-Number(input.registrationOpenBeforeMinutes??30)*60000).toISOString(),gameRoomId:input.gameRoomId,gameRoomPassword:input.gameRoomPassword,status:"active",phase:"published",createdAt:new Date().toISOString(),closedAt:null};
     data.push(room);write(KEYS.rooms,data);return clone(room);
   },
   async updateRoom(id,input){
