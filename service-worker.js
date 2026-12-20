@@ -1,9 +1,9 @@
-const CACHE_NAME = "sa-shell-20261220-registration-window1";
+const CACHE_NAME = "sa-shell-20261220-registration-window2";
 const SHELL_FILES = [
   "./",
   "./index.html",
   "./styles.css?v=salas-ui-20261220-registration-window1",
-  "./app.js?v=salas-app-20261220-registration-window1",
+  "./app.js?v=salas-app-20261220-registration-window2",
   "./pwa.js?v=salas-pwa-20261220-registration-window1",
   "./config.js",
   "./repository.js",
