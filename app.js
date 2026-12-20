@@ -4,7 +4,7 @@ import {repository} from "./repository.js";
 const $=id=>document.getElementById(id);
 const PAGE_SIZE=10;
 const ROSTER_CACHE_TTL=8000;
-const LIVE_SYNC_INTERVAL_MS=60000;
+const LIVE_SYNC_INTERVAL_MS=120000;
 const rosterCache=new Map();
 const formatDate=value=>value?new Intl.DateTimeFormat("es-AR",{weekday:"short",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}).format(new Date(value)):"Fecha a confirmar";
 let activeRoom=null,currentProfile=null,toastTimer=null,timerInterval=null,liveSyncInterval=null,liveSyncBusy=false,roomSavePending=false,adminFormDirty=false,lastObservedPhase="none",lastObservedRegistrationOpen=false,roomIsRegistered=false;
