@@ -1064,7 +1064,7 @@ async function createPaymentCheckout(
     }
     if (refreshed.status === "pending") {
       if (new Date(refreshed.expires_at).getTime() <= Date.now()) {
-        return fail("PAYMENT_STILL_PENDING", "El pago anterior todavía está pendiente de resolución. No vuelvas a pagar; lo estamos verificando.", 409, cors);
+        return fail("PAYMENT_STILL_PENDING", "Mercado Pago todavía no confirmó el intento anterior. Tu lugar sigue reservado mientras verificamos el estado. No inicies otro pago; volvé a consultar en unos minutos.", 409, cors);
       }
       if (refreshed.checkout_url) {
         return ok({
@@ -1107,7 +1107,7 @@ async function createPaymentCheckout(
         }, cors);
       } catch (error) {
         console.error("No se pudo recuperar el checkout de Mercado Pago:", refreshed.id, error);
-        return fail("MERCADOPAGO_CREATE_UNCONFIRMED", "No pudimos confirmar el enlace de pago. No intentes pagar por otro medio todavía; volvé a intentar en unos minutos.", 502, cors);
+        return fail("MERCADOPAGO_CREATE_UNCONFIRMED", "No pudimos confirmar el enlace de Mercado Pago. Tu lugar sigue reservado temporalmente mientras verificamos si el checkout se creó. No hagas otro pago por fuera de este intento; volvé a intentar en unos minutos.", 502, cors);
       }
     }
   }
@@ -1204,7 +1204,7 @@ async function createPaymentCheckout(
       "UPDATE sa_payment_intents SET mp_status = 'preference_creation_unconfirmed', updated_at = ? " +
       "WHERE id = ? AND status = 'pending'"
     ).bind(new Date().toISOString(), paymentIntentId).run();
-    return fail("MERCADOPAGO_CREATE_UNCONFIRMED", "No pudimos confirmar el enlace de pago. No intentes pagar por otro medio todavía; volvé a intentar en unos minutos.", 502, cors);
+    return fail("MERCADOPAGO_CREATE_UNCONFIRMED", "No pudimos confirmar el enlace de Mercado Pago. Tu lugar sigue reservado temporalmente mientras verificamos si el checkout se creó. No hagas otro pago por fuera de este intento; volvé a intentar en unos minutos.", 502, cors);
   }
 }
 
