@@ -62,7 +62,8 @@ async function sendTelegramMessage(
         chat_id: chatId,
         text: message,
         disable_web_page_preview: true
-      })
+      }),
+      signal: AbortSignal.timeout(8_000)
     }
   );
 
