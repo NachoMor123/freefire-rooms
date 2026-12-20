@@ -63,6 +63,21 @@ assert "registration_open_before_minutes" in room_columns
 outbox_columns = {row[1] for row in connection.execute("PRAGMA table_info(sa_room_notification_outbox)").fetchall()}
 assert {"room_id", "event_type", "sent_at", "attempts", "last_error"}.issubset(outbox_columns)
 
+# Keep external payment reconciliation out of the per-player checkout hot path.
+worker_source = (Path(__file__).resolve().parents[1] / "src" / "index.ts").read_text(encoding="utf-8")
+checkout_source = worker_source.split("async function createPaymentCheckout(", 1)[1].split("async function getPaymentStatus(", 1)[0]
+assert "reconcileExpiredPaymentIntents" not in checkout_source, (
+    "Checkout requests must not trigger global Mercado Pago reconciliation."
+)
+reconciliation_source = worker_source.split("async function reconcileExpiredPaymentIntents(", 1)[1].split("async function recoverMercadoPagoPreference(", 1)[0]
+assert "updated_at <= ?" in reconciliation_source and "LIMIT 20" in reconciliation_source, (
+    "Scheduled reconciliation must be throttled and bounded per invocation."
+)
+client_source = (Path(__file__).resolve().parents[2] / "app.js").read_text(encoding="utf-8")
+assert "LIVE_SYNC_INTERVAL_MS=120000" in client_source, (
+    "The active-view polling interval must stay at or above two minutes."
+)
+
 for payment_player_id in ("900003", "900004", "900005"):
     connection.execute("INSERT INTO sa_players (free_fire_id) VALUES (?)", (payment_player_id,))
 connection.execute(
