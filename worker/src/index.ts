@@ -1,4 +1,4 @@
-import { notifyProfileSaved, notifyRegistration, notifyRoomState } from "./telegram";
+import { notifyProfileSaved, notifyRegistration, notifyRegistrationOpen, notifyRoomScheduled, notifyRoomState } from "./telegram";
 import {
   createMercadoPagoPreference,
   getMercadoPagoPreference,
@@ -41,6 +41,7 @@ interface RoomRow {
   game_room_id: string;
   game_room_password: string;
   phase: "published" | "playing" | "processing_payments";
+  registration_open_before_minutes?: number;
   created_at: string;
   updated_at: string;
   registration_count?: number;
@@ -249,9 +250,15 @@ function roomPhase(room: RoomRow): "published" | "playing" | "processing_payment
 }
 
 function roomForClient(room: RoomRow, includeCredentials: boolean) {
+  const registrationOpenBeforeMinutes = Math.min(1440, Math.max(1, Number(room.registration_open_before_minutes ?? 30)));
+  const registrationOpensAt = new Date(
+    new Date(room.starts_at).getTime() - registrationOpenBeforeMinutes * 60 * 1000
+  ).toISOString();
   return {
     id: room.room_id,
     startAt: room.starts_at,
+    registrationOpenBeforeMinutes,
+    registrationOpensAt,
     gameRoomId: includeCredentials ? room.game_room_id : "",
     gameRoomPassword: includeCredentials ? room.game_room_password : "",
     youtubeVideoId: room.youtube_video_id ?? null,
@@ -563,7 +570,7 @@ async function getActiveRoom(
   cors: Headers
 ): Promise<Response> {
   const room = await env.DB.prepare(
-    "SELECT room_id, starts_at, game_room_id, game_room_password, youtube_video_id, phase, created_at, updated_at, " +
+    "SELECT room_id, starts_at, game_room_id, game_room_password, youtube_video_id, phase, registration_open_before_minutes, created_at, updated_at, " +
     "(SELECT COUNT(*) FROM sa_room_registrations r WHERE r.room_id = sa_active_room.room_id) AS registration_count " +
     "FROM sa_active_room WHERE slot = 1 LIMIT 1"
   ).first<RoomRow>();
@@ -1036,11 +1043,24 @@ async function createPaymentCheckout(
   await reconcileExpiredPaymentIntents(env, ctx);
 
   const room = await env.DB.prepare(
-    "SELECT room_id, starts_at, phase FROM sa_active_room WHERE slot = 1 LIMIT 1"
-  ).first<{ room_id: string; starts_at: string; phase: string }>();
+    "SELECT room_id, starts_at, phase, registration_open_before_minutes FROM sa_active_room WHERE slot = 1 LIMIT 1"
+  ).first<{ room_id: string; starts_at: string; phase: string; registration_open_before_minutes: number }>();
 
   if (!room || room.phase !== "published" || new Date(room.starts_at).getTime() <= Date.now()) {
-    return fail("ROOM_NOT_OPEN", "No hay una sala abierta para inscribirse.", 409, cors);
+    return fail("ROOM_NOT_OPEN", "No hay una sala disponible para inscribirse.", 409, cors);
+  }
+
+  const registrationOpenBeforeMinutes = Math.min(1440, Math.max(1, Number(room.registration_open_before_minutes ?? 30)));
+  const registrationOpensAt = new Date(
+    new Date(room.starts_at).getTime() - registrationOpenBeforeMinutes * 60 * 1000
+  ).getTime();
+  if (!Number.isFinite(registrationOpensAt) || Date.now() < registrationOpensAt) {
+    return fail(
+      "REGISTRATION_NOT_OPEN",
+      `Las inscripciones todavía están cerradas. Se habilitan automáticamente ${registrationOpenBeforeMinutes} minutos antes del inicio.`,
+      409,
+      cors
+    );
   }
 
   const registered = await env.DB.prepare(
@@ -1128,13 +1148,15 @@ async function createPaymentCheckout(
         "(id, room_id, free_fire_id, seat_number, external_reference, amount_ars, status, mp_status, expires_at, created_at, updated_at) " +
       "SELECT ?, r.room_id, ?, s.seat_number, ?, 1400, 'pending', 'preference_creating', ?, ?, ? " +
       "FROM sa_active_room r JOIN seat_candidates s " +
-      "WHERE r.slot = 1 AND r.room_id = ? AND r.phase = 'published' AND r.starts_at > ? " +
+      "WHERE r.slot = 1 AND r.room_id = ? AND r.phase = 'published' " +
+        "AND julianday(r.starts_at) - (r.registration_open_before_minutes / 1440.0) <= julianday(?) " +
+        "AND r.starts_at > ? " +
         "AND NOT EXISTS (SELECT 1 FROM sa_room_registrations x WHERE x.room_id = r.room_id AND x.seat_number = s.seat_number) " +
         "AND NOT EXISTS (SELECT 1 FROM sa_payment_intents p WHERE p.room_id = r.room_id AND p.seat_number = s.seat_number AND p.status = 'pending') " +
         "AND NOT EXISTS (SELECT 1 FROM sa_room_registrations existing WHERE existing.room_id = r.room_id AND existing.free_fire_id = ?) " +
       "ORDER BY s.seat_number LIMIT 1 " +
       "RETURNING id, room_id, free_fire_id, seat_number, external_reference, amount_ars, status, expires_at"
-    ).bind(paymentIntentId, playerId, externalReference, expiresAt, now, now, room.room_id, now, playerId)
+    ).bind(paymentIntentId, playerId, externalReference, expiresAt, now, now, room.room_id, now, now, playerId)
       .first<Pick<PaymentIntentRow, "id" | "room_id" | "free_fire_id" | "seat_number" | "external_reference" | "amount_ars" | "status" | "expires_at">>();
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -1357,7 +1379,7 @@ async function requireAdmin(
 
 async function getAdminRoom(env: Env, cors: Headers): Promise<Response> {
   const room = await env.DB.prepare(
-    "SELECT room_id, starts_at, game_room_id, game_room_password, youtube_video_id, phase, created_at, updated_at " +
+    "SELECT room_id, starts_at, game_room_id, game_room_password, youtube_video_id, phase, registration_open_before_minutes, created_at, updated_at " +
     "FROM sa_active_room WHERE slot = 1 LIMIT 1"
   ).first<RoomRow>();
 
@@ -1405,6 +1427,12 @@ async function saveAdminRoom(
 ): Promise<Response> {
   const body = await readJson(request);
   const startAt = typeof body?.startAt === "string" ? body.startAt : "";
+  const registrationOpenBeforeMinutes = body?.registrationOpenBeforeMinutes === undefined
+    ? 30
+    : Number(body.registrationOpenBeforeMinutes);
+  if (!Number.isInteger(registrationOpenBeforeMinutes) || registrationOpenBeforeMinutes < 1 || registrationOpenBeforeMinutes > 1440) {
+    return fail("INVALID_REGISTRATION_WINDOW", "Elegí una apertura entre 1 y 1440 minutos antes del inicio.", 400, cors);
+  }
   const gameRoomId = typeof body?.gameRoomId === "string" ? body.gameRoomId.trim() : "";
   const gameRoomPassword = typeof body?.gameRoomPassword === "string" ? body.gameRoomPassword.trim() : "";
   const youtubeLiveUrl = typeof body?.youtubeLiveUrl === "string" ? body.youtubeLiveUrl.trim() : "";
@@ -1418,11 +1446,15 @@ async function saveAdminRoom(
     return fail("INVALID_ROOM", "Ingresá una fecha futura y revisá el ID y la contraseña de la sala.", 400, cors);
   }
   const normalizedStartAt = parsedStartAt.toISOString();
+  const registrationOpensAt = new Date(
+    parsedStartAt.getTime() - registrationOpenBeforeMinutes * 60 * 1000
+  ).toISOString();
 
   const existing = await env.DB.prepare(
     "SELECT room_id, phase FROM sa_active_room WHERE slot = 1 LIMIT 1"
   ).first<{ room_id: string; phase: string }>();
   const creating = !existing;
+  let shouldNotifySchedule = creating;
 
   if (existing) {
     const fullRoom = await env.DB.prepare(
@@ -1434,11 +1466,35 @@ async function saveAdminRoom(
       return fail("ROOM_LOCKED", "La sala ya comenzó y no se puede editar.", 409, cors);
     }
 
+    const scheduleChanged = Boolean(fullRoom) && (
+      new Date(fullRoom!.starts_at).getTime() !== parsedStartAt.getTime() ||
+      Number(fullRoom!.registration_open_before_minutes ?? 30) !== registrationOpenBeforeMinutes
+    );
+    if (scheduleChanged && fullRoom) {
+      const activity = await env.DB.prepare(
+        "SELECT " +
+        "(SELECT COUNT(*) FROM sa_room_registrations WHERE room_id = ?) + " +
+        "(SELECT COUNT(*) FROM sa_payment_intents WHERE room_id = ? AND status IN ('pending', 'approved')) AS total"
+      ).bind(fullRoom.room_id, fullRoom.room_id).first<{ total: number }>();
+      if (Number(activity?.total ?? 0) > 0) {
+        return fail(
+          "ROOM_SCHEDULE_LOCKED",
+          "No podés cambiar el horario de apertura o inicio después de que haya pagos iniciados o inscripciones confirmadas.",
+          409,
+          cors
+        );
+      }
+      shouldNotifySchedule = true;
+      await env.DB.prepare(
+        "DELETE FROM sa_room_notification_outbox WHERE room_id = ? AND event_type = 'registration_open' AND sent_at IS NULL"
+      ).bind(fullRoom.room_id).run();
+    }
+
     const now = new Date().toISOString();
     const updated = await env.DB.prepare(
-      "UPDATE sa_active_room SET starts_at = ?, game_room_id = ?, game_room_password = ?, youtube_video_id = ?, updated_at = ? " +
+      "UPDATE sa_active_room SET starts_at = ?, registration_open_before_minutes = ?, game_room_id = ?, game_room_password = ?, youtube_video_id = ?, updated_at = ? " +
       "WHERE slot = 1 AND phase = 'published' AND starts_at > ?"
-    ).bind(normalizedStartAt, gameRoomId, gameRoomPassword, youtubeVideoId, now, now).run();
+    ).bind(normalizedStartAt, registrationOpenBeforeMinutes, gameRoomId, gameRoomPassword, youtubeVideoId, now, now).run();
 
     if (Number(updated.meta.changes ?? 0) === 0) {
       return fail("ROOM_LOCKED", "La sala ya comenzó y no se puede editar.", 409, cors);
@@ -1447,19 +1503,22 @@ async function saveAdminRoom(
     const roomId = crypto.randomUUID();
     try {
       await env.DB.prepare(
-        "INSERT INTO sa_active_room (slot, room_id, starts_at, game_room_id, game_room_password, youtube_video_id, phase) " +
-        "VALUES (1, ?, ?, ?, ?, ?, 'published')"
-      ).bind(roomId, normalizedStartAt, gameRoomId, gameRoomPassword, youtubeVideoId).run();
+        "INSERT INTO sa_active_room (slot, room_id, starts_at, game_room_id, game_room_password, youtube_video_id, registration_open_before_minutes, phase) " +
+        "VALUES (1, ?, ?, ?, ?, ?, ?, 'published')"
+      ).bind(roomId, normalizedStartAt, gameRoomId, gameRoomPassword, youtubeVideoId, registrationOpenBeforeMinutes).run();
     } catch (error) {
       console.error("No se pudo crear la sala:", error);
       return fail("ACTIVE_ROOM_EXISTS", "Ya existe una sala activa.", 409, cors);
     }
   }
 
-  if (creating) {
-    ctx.waitUntil(notifyRoomState(env, "published").catch(error =>
-      console.error("No se pudo notificar la publicación de la sala:", error)
-    ));
+  if (shouldNotifySchedule) {
+    ctx.waitUntil(notifyRoomScheduled(env, {
+      startAt: normalizedStartAt,
+      registrationOpensAt,
+      registrationOpenBeforeMinutes,
+      rescheduled: !creating
+    }).catch(error => console.error("No se pudo notificar la próxima sala:", error)));
   }
   return getAdminRoom(env, cors);
 }
@@ -1556,6 +1615,50 @@ async function closeActiveRoom(env: Env, ctx: ExecutionContext, cors: Headers): 
   return ok({ closed: true, historyRetained: false }, cors);
 }
 
+async function processDueRegistrationOpenNotifications(env: Env): Promise<void> {
+  const room = await env.DB.prepare(
+    "SELECT room_id, starts_at, registration_open_before_minutes FROM sa_active_room " +
+    "WHERE slot = 1 AND phase = 'published' LIMIT 1"
+  ).first<{ room_id: string; starts_at: string; registration_open_before_minutes: number }>();
+
+  if (!room) return;
+  const startAtMs = new Date(room.starts_at).getTime();
+  const openBefore = Math.min(1440, Math.max(1, Number(room.registration_open_before_minutes ?? 30)));
+  const opensAtMs = startAtMs - openBefore * 60 * 1000;
+  const now = Date.now();
+  if (!Number.isFinite(startAtMs) || now < opensAtMs || now >= startAtMs) return;
+
+  const registrationOpensAt = new Date(opensAtMs).toISOString();
+  await env.DB.prepare(
+    "INSERT OR IGNORE INTO sa_room_notification_outbox (id, room_id, event_type) VALUES (?, ?, 'registration_open')"
+  ).bind(crypto.randomUUID(), room.room_id).run();
+
+  const pending = await env.DB.prepare(
+    "SELECT id FROM sa_room_notification_outbox " +
+    "WHERE room_id = ? AND event_type = 'registration_open' AND sent_at IS NULL " +
+    "ORDER BY created_at LIMIT 1"
+  ).bind(room.room_id).first<{ id: string }>();
+  if (!pending) return;
+
+  try {
+    await notifyRegistrationOpen(env, {
+      startAt: room.starts_at,
+      registrationOpensAt,
+      registrationOpenBeforeMinutes: openBefore
+    });
+    await env.DB.prepare(
+      "UPDATE sa_room_notification_outbox SET sent_at = ?, attempts = attempts + 1, last_error = NULL " +
+      "WHERE id = ? AND sent_at IS NULL"
+    ).bind(new Date().toISOString(), pending.id).run();
+  } catch (error) {
+    const message = error instanceof Error ? error.message.slice(0, 500) : String(error).slice(0, 500);
+    await env.DB.prepare(
+      "UPDATE sa_room_notification_outbox SET attempts = attempts + 1, last_error = ? WHERE id = ? AND sent_at IS NULL"
+    ).bind(message, pending.id).run();
+    throw error;
+  }
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
@@ -1649,6 +1752,9 @@ export default {
     env: Env,
     ctx: ExecutionContext
   ): Promise<void> {
-    ctx.waitUntil(reconcileExpiredPaymentIntents(env, ctx));
+    ctx.waitUntil(Promise.all([
+      reconcileExpiredPaymentIntents(env, ctx),
+      processDueRegistrationOpenNotifications(env)
+    ]));
   }
 };
