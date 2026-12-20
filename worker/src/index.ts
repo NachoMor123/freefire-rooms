@@ -598,7 +598,7 @@ async function getActiveRoomSnapshot(
   cors: Headers
 ): Promise<Response> {
   const room = await env.DB.prepare(
-    "SELECT room_id, starts_at, game_room_id, game_room_password, youtube_video_id, phase, created_at, updated_at, " +
+    "SELECT room_id, starts_at, game_room_id, game_room_password, youtube_video_id, phase, registration_open_before_minutes, created_at, updated_at, " +
     "(SELECT COUNT(*) FROM sa_room_registrations r WHERE r.room_id = sa_active_room.room_id) AS registration_count " +
     "FROM sa_active_room WHERE slot = 1 LIMIT 1"
   ).first<RoomRow>();
@@ -1388,7 +1388,7 @@ async function getAdminRoom(env: Env, cors: Headers): Promise<Response> {
 
 async function getAdminSnapshot(env: Env, cors: Headers): Promise<Response> {
   const room = await env.DB.prepare(
-    "SELECT room_id, starts_at, game_room_id, game_room_password, youtube_video_id, phase, created_at, updated_at, " +
+    "SELECT room_id, starts_at, game_room_id, game_room_password, youtube_video_id, phase, registration_open_before_minutes, created_at, updated_at, " +
     "(SELECT COUNT(*) FROM sa_room_registrations r WHERE r.room_id = sa_active_room.room_id) AS registration_count " +
     "FROM sa_active_room WHERE slot = 1 LIMIT 1"
   ).first<RoomRow>();
@@ -1458,7 +1458,7 @@ async function saveAdminRoom(
 
   if (existing) {
     const fullRoom = await env.DB.prepare(
-      "SELECT room_id, starts_at, game_room_id, game_room_password, youtube_video_id, phase, created_at, updated_at " +
+      "SELECT room_id, starts_at, game_room_id, game_room_password, youtube_video_id, phase, registration_open_before_minutes, created_at, updated_at " +
       "FROM sa_active_room WHERE slot = 1 LIMIT 1"
     ).first<RoomRow>();
 
@@ -1486,7 +1486,7 @@ async function saveAdminRoom(
       }
       shouldNotifySchedule = true;
       await env.DB.prepare(
-        "DELETE FROM sa_room_notification_outbox WHERE room_id = ? AND event_type = 'registration_open' AND sent_at IS NULL"
+        "DELETE FROM sa_room_notification_outbox WHERE room_id = ? AND event_type = 'registration_open'"
       ).bind(fullRoom.room_id).run();
     }
 
