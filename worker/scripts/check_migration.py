@@ -133,7 +133,7 @@ at_open = connection.execute(
      "2099-12-20T17:30:00Z", "2099-12-20T17:30:00Z", "before-open")
 ).fetchone()
 assert at_open == (3,), "A player must be able to reserve a seat exactly when the window opens."
-connection.execute("UPDATE sa_payment_intents SET status = 'cancelled' WHERE external_reference = 'sa-test-at-open'")
+connection.execute("DELETE FROM sa_payment_intents WHERE external_reference IN ('sa-test-before-open', 'sa-test-at-open')")
 connection.execute("DELETE FROM sa_players WHERE free_fire_id = 'before-open'")
 
 registered_player_cannot_reserve_second_seat = connection.execute(
