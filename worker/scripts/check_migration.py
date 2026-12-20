@@ -40,6 +40,7 @@ connection.executescript((migration_dir / "0004_mercadopago_payments.sql").read_
 # Add PIN-protected player accounts and multi-device sessions.
 connection.executescript((migration_dir / "0005_player_pin_sessions.sql").read_text(encoding="utf-8"))
 connection.executescript((migration_dir / "0006_registration_windows.sql").read_text(encoding="utf-8"))
+connection.executescript((migration_dir / "0007_rate_limit_cleanup_index.sql").read_text(encoding="utf-8"))
 connection.execute(
     "INSERT INTO sa_player_sessions (session_id, free_fire_id, token_hash) "
     "VALUES ('session-two', '111111', 'hash-two')"
@@ -62,6 +63,12 @@ room_columns = {row[1] for row in connection.execute("PRAGMA table_info(sa_activ
 assert "registration_open_before_minutes" in room_columns
 outbox_columns = {row[1] for row in connection.execute("PRAGMA table_info(sa_room_notification_outbox)").fetchall()}
 assert {"room_id", "event_type", "sent_at", "attempts", "last_error"}.issubset(outbox_columns)
+rate_limit_indexes = {
+    row[1] for row in connection.execute("PRAGMA index_list(sa_auth_rate_limits)").fetchall()
+}
+assert "idx_sa_auth_rate_limits_window_start" in rate_limit_indexes, (
+    "Expired rate-limit entries must be pruned through an indexed timestamp."
+)
 
 # Keep external payment reconciliation out of the per-player checkout hot path.
 worker_source = (Path(__file__).resolve().parents[1] / "src" / "index.ts").read_text(encoding="utf-8")
@@ -76,6 +83,13 @@ assert "updated_at <= ?" in reconciliation_source and "LIMIT 20" in reconciliati
 client_source = (Path(__file__).resolve().parents[2] / "app.js").read_text(encoding="utf-8")
 assert "LIVE_SYNC_INTERVAL_MS=120000" in client_source, (
     "The active-view polling interval must stay at or above two minutes."
+)
+rate_limit_source = worker_source.split("async function consumeRateLimit(", 1)[1].split("function constantTimeEqual(", 1)[0]
+assert "DELETE FROM sa_auth_rate_limits" not in rate_limit_source, (
+    "Rate-limit cleanup must not run in authentication request handlers."
+)
+assert "async function pruneExpiredRateLimits(" in worker_source, (
+    "Expired rate-limit cleanup must run from the scheduled Worker task."
 )
 
 for payment_player_id in ("900003", "900004", "900005"):
