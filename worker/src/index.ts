@@ -1623,9 +1623,10 @@ async function closeActiveRoom(env: Env, ctx: ExecutionContext, cors: Headers): 
 
 async function processDueRegistrationOpenNotifications(env: Env): Promise<void> {
   const room = await env.DB.prepare(
-    "SELECT room_id, starts_at, registration_open_before_minutes FROM sa_active_room " +
-    "WHERE slot = 1 AND phase = 'published' LIMIT 1"
-  ).first<{ room_id: string; starts_at: string; registration_open_before_minutes: number }>();
+    "SELECT room_id, starts_at, registration_open_before_minutes, " +
+    "(SELECT COUNT(*) FROM sa_room_registrations r WHERE r.room_id = sa_active_room.room_id) AS registration_count " +
+    "FROM sa_active_room WHERE slot = 1 AND phase = 'published' LIMIT 1"
+  ).first<{ room_id: string; starts_at: string; registration_open_before_minutes: number; registration_count: number }>();
 
   if (!room) return;
   const startAtMs = new Date(room.starts_at).getTime();
@@ -1651,7 +1652,7 @@ async function processDueRegistrationOpenNotifications(env: Env): Promise<void> 
       startAt: room.starts_at,
       registrationOpensAt,
       registrationOpenBeforeMinutes: openBefore
-    });
+    }, Number(room.registration_count ?? 0));
     await env.DB.prepare(
       "UPDATE sa_room_notification_outbox SET sent_at = ?, attempts = attempts + 1, last_error = NULL " +
       "WHERE id = ? AND sent_at IS NULL"
