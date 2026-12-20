@@ -640,7 +640,7 @@ async function handlePaymentReturn(){
       await refreshRoom();
     }else if(result.status==="pending"){
       if(returnState==="failure"){
-        toast("El pago no se completó y tu inscripción aún no está confirmada. Tu lugar se mantiene reservado temporalmente mientras se verifica el intento. Si la reserva se libera antes de que se acredite, podrías perderlo. Para reintentar, entrá a la sala y tocá PAGAR: se reutiliza el mismo intento.",9500);
+        toast("El pago no se completó. ¿Te vas a perder la sala?",6500);
       }else if(returnState==="success"){
         toast("Mercado Pago volvió a la aplicación, pero todavía no confirmó el pago. Tu lugar está reservado temporalmente, pero aún no está confirmado. No inicies otro pago mientras verificamos.",9500);
       }else{
@@ -648,14 +648,18 @@ async function handlePaymentReturn(){
       }
     }else if(result.status==="rejected"||result.status==="cancelled"||result.status==="expired"){
       try{localStorage.removeItem("sa.pending.payment.id");}catch{}
-      toast("El pago no se completó y la reserva temporal terminó. No tenés un lugar confirmado. Podés volver a intentar si todavía quedan lugares disponibles.",9000);
+      if(returnState==="failure"){
+        toast("El pago no se completó. ¿Te vas a perder la sala?",6500);
+      }else{
+        toast("El pago no se completó y la reserva temporal terminó. No tenés un lugar confirmado. Podés volver a intentar si todavía quedan lugares disponibles.",9000);
+      }
     }else{
       toast("Todavía no pudimos confirmar tu inscripción. No tenés un lugar confirmado hasta que Mercado Pago acredite el pago.",8500);
     }
   }catch(error){
     console.error(error);
     if(returnState==="failure"){
-      toast("No pudimos verificar si el pago se completó. Tu lugar todavía no está confirmado. No inicies otro pago por ahora; actualizá la página para volver a consultar.",9500);
+      toast("No pudimos verificar el pago. Tu lugar aún no está confirmado.",6500);
     }else{
       toast("Volviste de Mercado Pago, pero todavía no pudimos verificar el pago. Tu lugar no está confirmado hasta que aparezca como aprobado y acreditado.",9500);
     }
