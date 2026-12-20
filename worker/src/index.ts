@@ -1513,12 +1513,18 @@ async function saveAdminRoom(
   }
 
   if (shouldNotifySchedule) {
-    ctx.waitUntil(notifyRoomScheduled(env, {
-      startAt: normalizedStartAt,
-      registrationOpensAt,
-      registrationOpenBeforeMinutes,
-      rescheduled: !creating
-    }).catch(error => console.error("No se pudo notificar la próxima sala:", error)));
+    if (Date.now() >= new Date(registrationOpensAt).getTime()) {
+      ctx.waitUntil(processDueRegistrationOpenNotifications(env).catch(error =>
+        console.error("No se pudo notificar la apertura de inscripciones:", error)
+      ));
+    } else {
+      ctx.waitUntil(notifyRoomScheduled(env, {
+        startAt: normalizedStartAt,
+        registrationOpensAt,
+        registrationOpenBeforeMinutes,
+        rescheduled: !creating
+      }).catch(error => console.error("No se pudo notificar la próxima sala:", error)));
+    }
   }
   return getAdminRoom(env, cors);
 }
