@@ -98,6 +98,37 @@ assert "!gameRoomId || !gameRoomPassword" not in save_admin_room_source, (
 assert 'VALUES (1, ?, ?, ?, ?, ?, ?, \'published\')' in save_admin_room_source and '.bind(roomId, normalizedStartAt, "", "", youtubeVideoId, registrationOpenBeforeMinutes)' in save_admin_room_source, (
     "A new scheduled room must be created with empty credential values."
 )
+assert "const credentialAssignments = scheduleChanged" in save_admin_room_source and "game_room_id = '', game_room_password = '', " in save_admin_room_source, (
+    "Changing a room schedule must clear credentials from the previous Free Fire room."
+)
+
+# Exercise the schedule update shape: changing only YouTube retains valid room
+# credentials, while changing the date/window clears them for the new event.
+connection.execute(
+    "UPDATE sa_active_room SET game_room_id = 'old-room', game_room_password = 'old-password' WHERE slot = 1"
+)
+connection.execute(
+    "UPDATE sa_active_room SET starts_at = ?, registration_open_before_minutes = ?, "
+    "youtube_video_id = ?, updated_at = ? WHERE slot = 1",
+    ("2099-12-20T18:00:00Z", 30, "abcdefghijk", "2026-12-21T00:00:00Z")
+)
+preserved_credentials = connection.execute(
+    "SELECT game_room_id, game_room_password FROM sa_active_room WHERE slot = 1"
+).fetchone()
+assert preserved_credentials == ("old-room", "old-password"), (
+    "Changing an unrelated field must preserve already published credentials."
+)
+connection.execute(
+    "UPDATE sa_active_room SET starts_at = ?, registration_open_before_minutes = ?, "
+    "game_room_id = '', game_room_password = '', youtube_video_id = ?, updated_at = ? WHERE slot = 1",
+    ("2099-12-20T19:00:00Z", 30, None, "2026-12-21T00:01:00Z")
+)
+cleared_credentials = connection.execute(
+    "SELECT game_room_id, game_room_password FROM sa_active_room WHERE slot = 1"
+).fetchone()
+assert cleared_credentials == ("", ""), (
+    "Changing the scheduled event must not expose credentials from the previous room."
+)
 publish_credentials_source = worker_source.split("async function publishAdminRoomCredentials(", 1)[1].split("async function getAdminRoster(", 1)[0]
 assert "game_room_id = ?, game_room_password = ?, updated_at = ?" in publish_credentials_source, (
     "Credential publication must update the room and its timestamp."
