@@ -73,6 +73,9 @@ assert "idx_sa_auth_rate_limits_window_start" in rate_limit_indexes, (
 # Keep external payment reconciliation out of the per-player checkout hot path.
 worker_source = (Path(__file__).resolve().parents[1] / "src" / "index.ts").read_text(encoding="utf-8")
 checkout_source = worker_source.split("async function createPaymentCheckout(", 1)[1].split("async function getPaymentStatus(", 1)[0]
+assert "registration_open_before_minutes" not in checkout_source and "REGISTRATION_NOT_OPEN" not in checkout_source, (
+    "Checkout must not depend on a delayed registration window."
+)
 assert "reconcileExpiredPaymentIntents" not in checkout_source, (
     "Checkout requests must not trigger global Mercado Pago reconciliation."
 )
@@ -95,7 +98,7 @@ save_admin_room_source = worker_source.split("async function saveAdminRoom(", 1)
 assert "!gameRoomId || !gameRoomPassword" not in save_admin_room_source, (
     "Scheduling a room must not require Free Fire credentials."
 )
-assert 'VALUES (1, ?, ?, ?, ?, ?, ?, \'published\')' in save_admin_room_source and '.bind(roomId, normalizedStartAt, "", "", youtubeVideoId, registrationOpenBeforeMinutes)' in save_admin_room_source, (
+assert 'VALUES (1, ?, ?, ?, ?, ?, \'published\')' in save_admin_room_source and '.bind(roomId, normalizedStartAt, "", "", youtubeVideoId)' in save_admin_room_source, (
     "A new scheduled room must be created with empty credential values."
 )
 assert "const credentialAssignments = scheduleChanged" in save_admin_room_source and "game_room_id = '', game_room_password = '', " in save_admin_room_source, (
@@ -108,9 +111,9 @@ connection.execute(
     "UPDATE sa_active_room SET game_room_id = 'old-room', game_room_password = 'old-password' WHERE slot = 1"
 )
 connection.execute(
-    "UPDATE sa_active_room SET starts_at = ?, registration_open_before_minutes = ?, "
+    "UPDATE sa_active_room SET starts_at = ?, "
     "youtube_video_id = ?, updated_at = ? WHERE slot = 1",
-    ("2099-12-20T18:00:00Z", 30, "abcdefghijk", "2026-12-21T00:00:00Z")
+    ("2099-12-20T18:00:00Z", "abcdefghijk", "2026-12-21T00:00:00Z")
 )
 preserved_credentials = connection.execute(
     "SELECT game_room_id, game_room_password FROM sa_active_room WHERE slot = 1"
@@ -119,9 +122,9 @@ assert preserved_credentials == ("old-room", "old-password"), (
     "Changing an unrelated field must preserve already published credentials."
 )
 connection.execute(
-    "UPDATE sa_active_room SET starts_at = ?, registration_open_before_minutes = ?, "
+    "UPDATE sa_active_room SET starts_at = ?, "
     "game_room_id = '', game_room_password = '', youtube_video_id = ?, updated_at = ? WHERE slot = 1",
-    ("2099-12-20T19:00:00Z", 30, None, "2026-12-21T00:01:00Z")
+    ("2099-12-20T19:00:00Z", None, "2026-12-21T00:01:00Z")
 )
 cleared_credentials = connection.execute(
     "SELECT game_room_id, game_room_password FROM sa_active_room WHERE slot = 1"
@@ -129,8 +132,7 @@ cleared_credentials = connection.execute(
 assert cleared_credentials == ("", ""), (
     "Changing the scheduled event must not expose credentials from the previous room."
 )
-# Restore the fixture's original start time so later payment-window tests use
-# their expected 17:30 UTC opening boundary.
+# Restore the fixture's original future start time for the remaining payment tests.
 connection.execute(
     "UPDATE sa_active_room SET starts_at = ? WHERE slot = 1",
     ("2099-12-20T18:00:00Z",)
@@ -213,35 +215,35 @@ reserve_seat_sql = (
     "SELECT ?, r.room_id, ?, s.seat_number, ?, 1400, 'pending', 'preference_creating', ?, ?, ? "
     "FROM sa_active_room r JOIN seat_candidates s "
     "WHERE r.slot = 1 AND r.room_id = ? AND r.phase = 'published' "
-    "AND julianday(r.starts_at) - (r.registration_open_before_minutes / 1440.0) <= julianday(?) "
     "AND r.starts_at > ? "
     "AND NOT EXISTS (SELECT 1 FROM sa_room_registrations x WHERE x.room_id = r.room_id AND x.seat_number = s.seat_number) "
     "AND NOT EXISTS (SELECT 1 FROM sa_payment_intents p WHERE p.room_id = r.room_id AND p.seat_number = s.seat_number AND p.status = 'pending') "
     "AND NOT EXISTS (SELECT 1 FROM sa_room_registrations existing WHERE existing.room_id = r.room_id AND existing.free_fire_id = ?) "
     "ORDER BY s.seat_number LIMIT 1 RETURNING seat_number"
 )
-connection.execute("INSERT INTO sa_players (free_fire_id) VALUES ('before-open')")
-before_open = connection.execute(
+connection.execute("INSERT INTO sa_players (free_fire_id) VALUES ('published-now')")
+published_now = connection.execute(
     reserve_seat_sql,
-    ("hold-before-open", "before-open", "sa-test-before-open", "2099-12-20T18:00:00Z",
-     "2099-12-20T17:00:00Z", "2099-12-20T17:29:59Z", "room-one",
-     "2099-12-20T17:29:59Z", "2099-12-20T17:29:59Z", "before-open")
+    ("hold-published-now", "published-now", "sa-test-published-now", "2099-12-20T18:00:00Z",
+     "2099-12-20T17:00:00Z", "2099-12-20T17:00:00Z", "room-one",
+     "2099-12-20T17:00:00Z", "published-now")
 ).fetchone()
-assert before_open is None, "A player must not reserve a seat before the registration window opens."
-at_open = connection.execute(
+assert published_now == (3,), "A player must be able to reserve immediately after publication, regardless of the match start time."
+connection.execute("INSERT INTO sa_players (free_fire_id) VALUES ('at-start')")
+at_start = connection.execute(
     reserve_seat_sql,
-    ("hold-at-open", "before-open", "sa-test-at-open", "2099-12-20T18:00:00Z",
-     "2099-12-20T17:00:00Z", "2099-12-20T17:30:00Z", "room-one",
-     "2099-12-20T17:30:00Z", "2099-12-20T17:30:00Z", "before-open")
+    ("hold-at-start", "at-start", "sa-test-at-start", "2099-12-20T18:20:00Z",
+     "2099-12-20T18:00:00Z", "2099-12-20T18:00:00Z", "room-one",
+     "2099-12-20T18:00:00Z", "at-start")
 ).fetchone()
-assert at_open == (3,), "A player must be able to reserve a seat exactly when the window opens."
-connection.execute("DELETE FROM sa_payment_intents WHERE external_reference IN ('sa-test-before-open', 'sa-test-at-open')")
-connection.execute("DELETE FROM sa_players WHERE free_fire_id = 'before-open'")
+assert at_start is None, "A player must not start a new payment once the scheduled match time has arrived."
+connection.execute("DELETE FROM sa_payment_intents WHERE external_reference IN ('sa-test-published-now', 'sa-test-at-start')")
+connection.execute("DELETE FROM sa_players WHERE free_fire_id IN ('published-now', 'at-start')")
 
 registered_player_cannot_reserve_second_seat = connection.execute(
     reserve_seat_sql,
     ("hold-registered-player", "111111", "sa-test-hold-registered", "2099-12-31T23:59:59Z",
-     "2099-12-20T17:30:00Z", "2099-12-20T17:30:00Z", "room-one", "2099-12-20T17:30:00Z", "2099-12-20T17:30:00Z", "111111")
+     "2099-12-20T17:30:00Z", "2099-12-20T17:30:00Z", "room-one", "2099-12-20T17:30:00Z", "111111")
 ).fetchone()
 assert registered_player_cannot_reserve_second_seat is None, (
     "A player already registered in the room must not reserve a second seat."
@@ -252,7 +254,7 @@ for seat_number in range(3, 49):
     row = connection.execute(
         reserve_seat_sql,
         (f"hold-{seat_number}", player_id, f"sa-test-hold-{seat_number}", "2099-12-31T23:59:59Z",
-         "2099-12-20T17:30:00Z", "2099-12-20T17:30:00Z", "room-one", "2099-12-20T17:30:00Z", "2099-12-20T17:30:00Z", player_id)
+         "2099-12-20T17:30:00Z", "2099-12-20T17:30:00Z", "room-one", "2099-12-20T17:30:00Z", player_id)
     ).fetchone()
     assert row == (seat_number,), f"Payment reservation should atomically receive seat {seat_number}."
 assert connection.execute(
@@ -263,7 +265,7 @@ connection.execute("INSERT INTO sa_players (free_fire_id) VALUES ('reserve-49')"
 no_49th_hold = connection.execute(
     reserve_seat_sql,
     ("hold-49", "reserve-49", "sa-test-hold-49", "2099-12-31T23:59:59Z",
-     "2099-12-20T17:30:00Z", "2099-12-20T17:30:00Z", "room-one", "2099-12-20T17:30:00Z", "2099-12-20T17:30:00Z", "reserve-49")
+     "2099-12-20T17:30:00Z", "2099-12-20T17:30:00Z", "room-one", "2099-12-20T17:30:00Z", "reserve-49")
 ).fetchone()
 assert no_49th_hold is None, "A 49th pending payment must not reserve a seat."
 
@@ -398,4 +400,4 @@ print("OK: invalid seat numbers rejected.")
 print("OK: rate-limit counters increment within a window and reset in the next window.")
 print("OK: player PIN columns exist and concurrent device sessions are preserved.")
 print("OK: an already registered player cannot reserve a second seat during a concurrent payment race.")
-print("OK: payment reservations are blocked before the configured registration window and enabled at its opening time.")
+print("OK: payment reservations open immediately when the room is published and stop at the scheduled start.")

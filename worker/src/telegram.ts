@@ -22,8 +22,6 @@ export interface RegistrationNotification {
 
 export interface RoomScheduleNotification {
   startAt: string;
-  registrationOpensAt: string;
-  registrationOpenBeforeMinutes: number;
   rescheduled?: boolean;
 }
 
@@ -146,35 +144,19 @@ export async function notifyRoomScheduled(
   env: TelegramEnv,
   schedule: RoomScheduleNotification
 ): Promise<void> {
-  const message = [
-    "🇦🇷 SALAS ARGENTINA",
-    schedule.rescheduled ? "📅 SALA REPROGRAMADA" : "📅 PRÓXIMA SALA PROGRAMADA",
-    "🎮 SOLO · BERMUDA",
-    `🕒 Inicio: ${argentinaDateTime(schedule.startAt)}`,
-    `🔓 Inscripciones: ${argentinaDateTime(schedule.registrationOpensAt)}`,
-    "🔒 Todavía no se puede pagar."
-  ].join("\n");
-
-  await sendToConfiguredChats(env, message);
-}
-
-export async function notifyRegistrationOpen(
-  env: TelegramEnv,
-  schedule: RoomScheduleNotification,
-  registeredCount: number
-): Promise<void> {
   const appUrl = (env.APP_ORIGIN || "https://salas-argentina.pages.dev").replace(/\/$/, "");
-  const available = Math.max(0, 48 - Math.min(48, registeredCount));
   const message = [
     "🇦🇷 SALAS ARGENTINA",
-    "🟢 INSCRIPCIONES ABIERTAS",
+    schedule.rescheduled
+      ? "📅 SALA REPROGRAMADA · INSCRIPCIONES ABIERTAS"
+      : "🟢 SALA PUBLICADA · INSCRIPCIONES ABIERTAS",
     "🎮 SOLO · BERMUDA",
-    `🪑 Lugares disponibles: ${available}/48`,
-    "💰 Inscripción: $1.400 ARS",
+    "🪑 Capacidad: 48 jugadores.",
     `🕒 Inicio: ${argentinaDateTime(schedule.startAt)}`,
+    "🔓 Podés reservar tu lugar desde ahora.",
+    "🔐 El ID y la contraseña se publicarán cuando la sala esté creada dentro de Free Fire.",
     appUrl
   ].join("\n");
-
   await sendToConfiguredChats(env, message);
 }
 

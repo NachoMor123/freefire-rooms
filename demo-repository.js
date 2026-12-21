@@ -45,7 +45,7 @@ export const demoRepository={
   async createRoom(input){
     const data=rooms();
     if(data.some(room=>room.status==="active"))throw new Error("Ya existe una sala activa. Cerrala antes de crear otra.");
-    const room={id:makeId("room"),startAt:input.startAt,registrationOpenBeforeMinutes:Number(input.registrationOpenBeforeMinutes??30),registrationOpensAt:new Date(new Date(input.startAt).getTime()-Number(input.registrationOpenBeforeMinutes??30)*60000).toISOString(),gameRoomId:"",gameRoomPassword:"",credentialsPublished:false,status:"active",phase:"published",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),closedAt:null};
+    const room={id:makeId("room"),startAt:input.startAt,gameRoomId:"",gameRoomPassword:"",credentialsPublished:false,status:"active",phase:"published",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),closedAt:null};
     data.push(room);write(KEYS.rooms,data);return clone(room);
   },
   async publishRoomCredentials(gameRoomId,gameRoomPassword){
@@ -62,8 +62,7 @@ export const demoRepository={
   async updateRoom(id,input){
     const data=rooms(),room=data.find(item=>item.id===id&&item.status==="active");
     if(!room)throw new Error("No se encontró una sala activa.");
-    const scheduleChanged=(input.startAt&&new Date(input.startAt).getTime()!==new Date(room.startAt).getTime())||
-      (input.registrationOpenBeforeMinutes!==undefined&&Number(input.registrationOpenBeforeMinutes)!==Number(room.registrationOpenBeforeMinutes??30));
+    const scheduleChanged=input.startAt&&new Date(input.startAt).getTime()!==new Date(room.startAt).getTime();
     Object.assign(room,input);
     if(scheduleChanged){
       room.gameRoomId="";

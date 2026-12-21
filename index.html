@@ -29,7 +29,7 @@
   document.documentElement.classList.toggle("pwa-install-required", !openedAsApp);
 })();
 </script>
-<link rel="stylesheet" href="./styles.css?v=salas-ui-20261221-entry-credentials1">
+<link rel="stylesheet" href="./styles.css?v=salas-ui-20261221-publish-open1">
 </head>
 <body>
 <section class="pwa-install-gate" id="pwa-install-gate" aria-labelledby="pwa-gate-title">
@@ -208,16 +208,15 @@
         </div>
         <section class="credentials-pending" id="credentials-pending" hidden>
           <strong>¡TU LUGAR YA ESTÁ CONFIRMADO!</strong>
-          <p>Tu inscripción está confirmada. Administración todavía tiene que crear la sala dentro de Free Fire y publicar manualmente el ID y la contraseña. Cuando los publique, van a aparecer acá automáticamente. Solo los jugadores inscriptos pueden verlos. No necesitás salir de la aplicación ni volver a pagar.</p>
-          <small id="credentials-release-at"></small>
+          <p id="credentials-pending-message">Tu pago fue confirmado y tu lugar está reservado. La sala todavía tiene que crearse dentro de Free Fire. Cuando administración publique el ID y la contraseña, aparecerán automáticamente acá. No vuelvas a pagar. Solo los jugadores inscriptos pueden verlos.</p>
         </section>
-        <p class="credentials-policy-note" id="credentials-policy-note">IMPORTANTE: tu inscripción reserva tu lugar. El ID y la contraseña de Free Fire se publicarán manualmente en esta pantalla, como máximo 30 minutos antes del inicio. Solo los jugadores con inscripción confirmada podrán verlos.</p>
+        <p class="credentials-policy-note" id="credentials-policy-note">El ID y la contraseña se publicarán en esta pantalla cuando la sala esté creada dentro de Free Fire. Solo los jugadores con inscripción confirmada podrán verlos.</p>
         <p class="credentials-warning" id="credentials-warning" hidden>
           <strong>🔒 ESTAS CREDENCIALES SON PERSONALES.</strong>
           No compartas el ID ni la contraseña. Están disponibles únicamente para jugadores con inscripción confirmada.
         </p>
         <button class="primary-button wide" id="register-room" type="button" disabled>INSCRIPCIONES CERRADAS</button>
-        <p class="help" id="registration-window-note">Las inscripciones se habilitan automáticamente antes del inicio.</p>
+        <p class="help" id="registration-status-note">Las inscripciones están abiertas desde que se publica la sala.</p>
         <p class="registration-policy">Si Salas Argentina cancela la sala, te reintegramos el pago. Si decidís no participar, no hay reintegro, salvo los derechos legales aplicables.</p>
         <section class="youtube-live surface" id="youtube-live" hidden>
           <div class="youtube-live-title">🔴 DIRECTO DE LA SALA</div>
@@ -264,17 +263,15 @@
         <form id="room-form">
           <label for="start-at">FECHA Y HORA</label>
           <input id="start-at" type="datetime-local" required>
-          <label for="registration-open-before">ABRIR INSCRIPCIONES (MINUTOS ANTES)</label>
-          <input id="registration-open-before" type="number" min="1" max="1440" step="1" value="30" required>
-          <p class="help">Elegí cuándo se habilitan las inscripciones (hasta 24 horas antes). No necesitás haber creado todavía la sala dentro de Free Fire: podés programar y recibir inscripciones con anticipación.</p>
+          <p class="help">Al publicar esta sala, las inscripciones quedan abiertas de inmediato. La fecha y hora indicadas corresponden al inicio de la partida. No necesitás crear todavía la sala dentro de Free Fire.</p>
           <label for="youtube-live-url">ENLACE DEL DIRECTO DE YOUTUBE (OPCIONAL)</label>
           <input id="youtube-live-url" type="url" maxlength="300" placeholder="https://youtube.com/live/...">
           <p class="help">Si cargás un directo, aparecerá en la pantalla de la sala.</p>
-          <button class="primary-button wide" id="save-room" type="submit">PROGRAMAR SALA <span>→</span></button>
+          <button class="primary-button wide" id="save-room" type="submit">PUBLICAR SALA <span>→</span></button>
         </form>
         <section class="admin-credentials-panel" id="admin-credentials-panel" hidden>
           <h3>PUBLICAR ID Y CONTRASEÑA</h3>
-          <p>Cuando crees la sala dentro de Free Fire (aproximadamente 30 minutos antes del inicio), cargá acá el ID y la contraseña. Al publicarlos, aparecerán en la aplicación únicamente para los jugadores con inscripción confirmada. Si ya están publicados, podés actualizarlos desde acá.</p>
+          <p>Cuando crees la sala dentro de Free Fire, cargá acá el ID y la contraseña. Al publicarlos, aparecerán automáticamente en la aplicación solo para los jugadores con inscripción confirmada. Si ya están publicados, podés actualizarlos desde acá.</p>
           <p class="admin-credentials-status" id="admin-credentials-status" aria-live="polite"></p>
           <form id="credentials-form">
             <label for="admin-game-room-id">ID DE SALA DE FREE FIRE</label>
@@ -308,6 +305,6 @@
   </nav>
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="./pwa.js?v=salas-pwa-20261221-entry-credentials1" defer></script>
+<script src="./pwa.js?v=salas-pwa-20261221-publish-open1" defer></script>
 </body>
 </html>

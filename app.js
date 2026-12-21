@@ -7,7 +7,7 @@ const ROSTER_CACHE_TTL=8000;
 const LIVE_SYNC_INTERVAL_MS=120000;
 const rosterCache=new Map();
 const formatDate=value=>value?new Intl.DateTimeFormat("es-AR",{weekday:"short",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}).format(new Date(value)):"Fecha a confirmar";
-let activeRoom=null,currentProfile=null,toastTimer=null,timerInterval=null,liveSyncInterval=null,liveSyncBusy=false,roomSavePending=false,adminFormDirty=false,lastObservedPhase="none",lastObservedRegistrationOpen=false,roomIsRegistered=false;
+let activeRoom=null,currentProfile=null,toastTimer=null,timerInterval=null,liveSyncInterval=null,liveSyncBusy=false,roomSavePending=false,adminFormDirty=false,lastObservedPhase="none",roomIsRegistered=false;
 let roomRosterState={roomId:null,items:[],total:0,nextCursor:null,loading:false,loadFailed:false};
 let roomRosterObserver=null;
 let adminRosterState={roomId:null,items:[],total:0,nextCursor:null,loading:false};
@@ -60,26 +60,8 @@ function roomPhase(room){
   if(room.phase==="processing_payments")return "processing_payments";
   return new Date(room.startAt).getTime()<=Date.now()?"playing":"published";
 }
-function registrationOpensAtMs(room){
-  if(!room)return NaN;
-  if(room.registrationOpensAt){
-    const value=new Date(room.registrationOpensAt).getTime();
-    if(Number.isFinite(value))return value;
-  }
-  const startAt=new Date(room.startAt).getTime();
-  const minutes=Math.min(1440,Math.max(1,Number(room.registrationOpenBeforeMinutes??30)));
-  return startAt-minutes*60000;
-}
 function registrationIsOpen(room){
-  return !!room&&roomPhase(room)==="published"&&Date.now()>=registrationOpensAtMs(room);
-}
-function countdownLabel(targetMs){
-  if(!Number.isFinite(targetMs))return "--:--:--";
-  const total=Math.max(0,Math.ceil((targetMs-Date.now())/1000));
-  const hours=String(Math.floor(total/3600)).padStart(2,"0");
-  const minutes=String(Math.floor(total%3600/60)).padStart(2,"0");
-  const seconds=String(total%60).padStart(2,"0");
-  return hours+":"+minutes+":"+seconds;
+  return !!room&&roomPhase(room)==="published";
 }
 function renderRegistrationAction(){
   const button=$("register-room");
@@ -98,7 +80,7 @@ function renderRegistrationAction(){
   button.disabled=phase!=="published"||!isOpen||roomIsRegistered||full;
   button.textContent=label;
   if(!button.disabled)button.innerHTML=label+' <span>→</span>';
-  const note=$("registration-window-note");
+  const note=$("registration-status-note");
   if(note){
     const credentialsPublished=roomIsRegistered&&activeRoom.credentialsPublished===true&&
       Boolean(activeRoom.gameRoomId)&&Boolean(activeRoom.gameRoomPassword);
@@ -109,11 +91,10 @@ function renderRegistrationAction(){
     }else if(roomIsRegistered&&phase==="playing"){
       note.textContent="Tu lugar está confirmado. La sala ya comenzó; si todavía no ves las credenciales, contactá a administración.";
     }else if(roomIsRegistered){
-      note.textContent="Tu lugar está confirmado. El ID y la contraseña se publicarán acá manualmente, como máximo 30 minutos antes del inicio. Solo los inscriptos podrán verlos.";
+      note.textContent="Tu lugar está confirmado. Administración publicará acá el ID y la contraseña cuando la sala esté creada dentro de Free Fire. Solo los jugadores inscriptos pueden verlos.";
     }else if(phase==="playing")note.textContent="La sala ya comenzó.";
     else if(phase==="processing_payments")note.textContent="La jornada finalizó.";
-    else if(!isOpen)note.textContent="Inscripciones cerradas · Abren en "+countdownLabel(registrationOpensAtMs(activeRoom))+".";
-    else if(full)note.textContent="La sala completó sus 48 lugares.";
+     else if(full)note.textContent="La sala completó sus 48 lugares.";
     else note.textContent="Inscripciones abiertas. Tu lugar se confirma cuando Mercado Pago acredita el pago.";
   }
 }
@@ -137,15 +118,12 @@ function renderRoomTimers(){
 function startLocalTimer(){
   if(timerInterval)clearInterval(timerInterval);
   lastObservedPhase=roomPhase(activeRoom);
-  lastObservedRegistrationOpen=registrationIsOpen(activeRoom);
   renderRoomTimers();
   timerInterval=setInterval(()=>{
     renderRoomTimers();
     const phase=roomPhase(activeRoom);
-    const registrationOpen=registrationIsOpen(activeRoom);
-    if(phase!==lastObservedPhase||registrationOpen!==lastObservedRegistrationOpen){
+    if(phase!==lastObservedPhase){
       lastObservedPhase=phase;
-      lastObservedRegistrationOpen=registrationOpen;
       if(document.getElementById("view-room")?.classList.contains("active")&&$("register-room")?.dataset.loading!=="true")refreshRoom().catch(error=>{console.error(error);toast("No se pudo actualizar el estado de la sala.");});
       if(document.getElementById("view-home")?.classList.contains("active"))refreshHome().catch(error=>console.warn("No se pudo actualizar el inicio:",error));
       if(document.getElementById("view-admin")?.classList.contains("active"))refreshAdmin().catch(error=>{console.error(error);toast("No se pudo actualizar administración.");});
@@ -419,21 +397,20 @@ async function refreshRoom(){
   const first=snapshot?.roster??{items:[],total:Number(activeRoom.registeredCount??0),nextCursor:null};
   activeRoom.registeredCount=Number(first.total??activeRoom.registeredCount??0);
   const credentialsPublished = isRegistered &&
+    phase !== "processing_payments" &&
     activeRoom.credentialsPublished === true &&
     Boolean(activeRoom.gameRoomId) &&
     Boolean(activeRoom.gameRoomPassword);
   $("room-credentials").hidden=!credentialsPublished;
-  $("credentials-pending").hidden=!isRegistered||credentialsPublished;
-  $("credentials-policy-note").hidden=false;
+  $("credentials-pending").hidden=!isRegistered||credentialsPublished||phase==="processing_payments";
+  $("credentials-policy-note").hidden=isRegistered;
   $("game-room-id").textContent=credentialsPublished?activeRoom.gameRoomId:"—";
   $("game-room-password").textContent=credentialsPublished?activeRoom.gameRoomPassword:"—";
   $("credentials-warning").hidden=!credentialsPublished;
-  $("credentials-pending").hidden=!isRegistered||credentialsPublished;
-  if(isRegistered&&!credentialsPublished){
-    const releaseAt=new Date(new Date(activeRoom.startAt).getTime()-30*60000);
-    $("credentials-release-at").textContent=Number.isFinite(releaseAt.getTime())
-      ?"PUBLICACIÓN PREVISTA: "+formatDate(releaseAt.toISOString())+" (hora de Argentina)."
-      :"Las credenciales aparecerán acá cuando administración las publique.";
+  if(isRegistered&&!credentialsPublished&&phase!=="processing_payments"){
+    $("credentials-pending-message").textContent=phase==="playing"
+      ?"Tu lugar sigue confirmado, pero la partida ya comenzó y las credenciales todavía no aparecen. Contactá a administración para resolverlo. No vuelvas a pagar."
+      :"Tu pago fue confirmado y tu lugar está reservado. La sala todavía tiene que crearse dentro de Free Fire. Cuando administración publique el ID y la contraseña, aparecerán automáticamente acá. No vuelvas a pagar. Solo los jugadores inscriptos pueden verlos.";
   }
   renderRegistrationAction();
   const mergedBySeat=new Map();
@@ -469,7 +446,7 @@ async function refreshAdmin(){
   const active=snapshot?.room?{...snapshot.room,status:"active"}:null;
   activeRoom=active;
   $("admin-room-title").textContent=active?"EDITAR SALA ACTIVA":"CREAR SALA";
-  $("save-room").innerHTML=(active?"GUARDAR CAMBIOS":"PROGRAMAR SALA")+" <span>→</span>";
+  $("save-room").innerHTML=(active?"GUARDAR CAMBIOS":"PUBLICAR SALA")+" <span>→</span>";
   const phase=roomPhase(active);
   $("finish-room").hidden=!active||phase!=="playing";
   $("processing-state").hidden=!active||phase!=="processing_payments";
@@ -478,12 +455,11 @@ async function refreshAdmin(){
   $("admin-credentials-panel").hidden=!active||phase==="processing_payments";
   if(active){
     $("start-at").value=toDateTimeLocal(active.startAt);
-    $("registration-open-before").value=String(active.registrationOpenBeforeMinutes??30);
     $("admin-game-room-id").value=active.gameRoomId||"";
     $("admin-game-room-password").value=active.gameRoomPassword||"";
     $("admin-credentials-status").textContent=active.credentialsPublished
       ?"Credenciales publicadas. Solo los jugadores con inscripción confirmada pueden verlas."
-      :"Todavía no publicaste las credenciales. La sala puede recibir inscripciones aunque aún no hayas creado la sala dentro de Free Fire.";
+      :"Inscripciones abiertas desde la publicación. Cuando crees la sala dentro de Free Fire, cargá acá el ID y la contraseña.";
     $("publish-credentials").innerHTML=(active.credentialsPublished?"ACTUALIZAR CREDENCIALES":"PUBLICAR PARA LOS INSCRIPTOS")+" <span>→</span>";
     $("youtube-live-url").value=active.youtubeVideoId
       ?"https://www.youtube.com/watch?v="+active.youtubeVideoId
@@ -663,18 +639,13 @@ $("room-form").addEventListener("submit",async event=>{
   if(roomSavePending)return;
   const startAt=$("start-at").value;
   const youtubeLiveUrl=$("youtube-live-url").value.trim();
-  const registrationOpenBeforeMinutes=Number($("registration-open-before").value);
-  if(!Number.isInteger(registrationOpenBeforeMinutes)||registrationOpenBeforeMinutes<1||registrationOpenBeforeMinutes>1440){
-    toast("La apertura debe ser entre 1 y 1440 minutos antes de la sala.");
-    return;
-  }
   if(!startAt||!Number.isFinite(new Date(startAt).getTime())||new Date(startAt).getTime()<=Date.now()){
     toast("Elegí una fecha y hora futuras.");
     return;
   }
   // datetime-local entrega hora local sin zona; normalizar a ISO UTC antes de enviarla al Worker.
   const startAtDate=new Date(startAt);
-  const input={startAt:startAtDate.toISOString(),registrationOpenBeforeMinutes,youtubeLiveUrl};
+  const input={startAt:startAtDate.toISOString(),youtubeLiveUrl};
   const button=$("save-room");
   roomSavePending=true;
   button.disabled=true;
@@ -686,7 +657,7 @@ $("room-form").addEventListener("submit",async event=>{
     adminFormDirty=false;
     await refreshHome();
     await refreshAdmin();
-    toast(active?"Sala actualizada.":"Sala publicada.");
+    toast(active?"Cambios guardados.":"Sala publicada. Inscripciones abiertas.");
   }catch(error){
     console.error(error);
     toast(error.message||"No se pudo publicar la sala.");
