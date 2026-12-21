@@ -1495,8 +1495,15 @@ async function saveAdminRoom(
     }
 
     const now = new Date().toISOString();
+    // If the event time/opening window changes, old Free Fire credentials no longer belong
+    // to that scheduled event. Clear them only for a real schedule change; preserve them
+    // when administration edits an unrelated field such as the YouTube link.
+    const credentialAssignments = scheduleChanged
+      ? "game_room_id = '', game_room_password = '', "
+      : "";
     const updated = await env.DB.prepare(
-      "UPDATE sa_active_room SET starts_at = ?, registration_open_before_minutes = ?, youtube_video_id = ?, updated_at = ? " +
+      "UPDATE sa_active_room SET starts_at = ?, registration_open_before_minutes = ?, " +
+      credentialAssignments + "youtube_video_id = ?, updated_at = ? " +
       "WHERE slot = 1 AND phase = 'published' AND starts_at > ?"
     ).bind(normalizedStartAt, registrationOpenBeforeMinutes, youtubeVideoId, now, now).run();
 
