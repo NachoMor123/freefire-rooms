@@ -62,7 +62,16 @@ export const demoRepository={
   async updateRoom(id,input){
     const data=rooms(),room=data.find(item=>item.id===id&&item.status==="active");
     if(!room)throw new Error("No se encontró una sala activa.");
-    Object.assign(room,input);write(KEYS.rooms,data);return clone(room);
+    const scheduleChanged=(input.startAt&&new Date(input.startAt).getTime()!==new Date(room.startAt).getTime())||
+      (input.registrationOpenBeforeMinutes!==undefined&&Number(input.registrationOpenBeforeMinutes)!==Number(room.registrationOpenBeforeMinutes??30));
+    Object.assign(room,input);
+    if(scheduleChanged){
+      room.gameRoomId="";
+      room.gameRoomPassword="";
+      room.credentialsPublished=false;
+    }
+    room.updatedAt=new Date().toISOString();
+    write(KEYS.rooms,data);return clone(room);
   },
   async closeRoom(id){
     const data=rooms(),room=data.find(item=>item.id===id&&item.status==="active");
