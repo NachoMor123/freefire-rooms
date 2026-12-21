@@ -72,6 +72,9 @@ assert "idx_sa_auth_rate_limits_window_start" in rate_limit_indexes, (
 
 # Keep external payment reconciliation out of the per-player checkout hot path.
 worker_source = (Path(__file__).resolve().parents[1] / "src" / "index.ts").read_text(encoding="utf-8")
+assert "registration_open_before_minutes" not in worker_source, (
+    "The Worker must not read or depend on the legacy delayed-opening column."
+)
 checkout_source = worker_source.split("async function createPaymentCheckout(", 1)[1].split("async function getPaymentStatus(", 1)[0]
 assert "registration_open_before_minutes" not in checkout_source and "REGISTRATION_NOT_OPEN" not in checkout_source, (
     "Checkout must not depend on a delayed registration window."
@@ -106,7 +109,7 @@ assert "const credentialAssignments = scheduleChanged" in save_admin_room_source
 )
 
 # Exercise the schedule update shape: changing only YouTube retains valid room
-# credentials, while changing the date/window clears them for the new event.
+# credentials, while changing the date/time clears them for the new event.
 connection.execute(
     "UPDATE sa_active_room SET game_room_id = 'old-room', game_room_password = 'old-password' WHERE slot = 1"
 )
