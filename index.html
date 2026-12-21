@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Salas Argentina">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="192x192" href="./icons/salas-192.png">
+<link rel="icon" type="image/svg+xml" href="./icons/salas-logo.svg">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 <meta name="description" content="Salas Argentina · Salas privadas de Free Fire en modo solo.">
 <title>Salas Argentina · Modo Solo</title>
@@ -29,12 +29,12 @@
   document.documentElement.classList.toggle("pwa-install-required", !openedAsApp);
 })();
 </script>
-<link rel="stylesheet" href="./styles.css?v=salas-ui-20261220-registration-window1">
+<link rel="stylesheet" href="./styles.css?v=salas-ui-20261221-sa-brand1">
 </head>
 <body>
 <section class="pwa-install-gate" id="pwa-install-gate" aria-labelledby="pwa-gate-title">
   <div class="pwa-gate-card">
-    <div class="pwa-gate-brand"><span aria-hidden="true">🇦🇷</span><strong>SALAS <b>ARGENTINA</b></strong></div>
+    <div class="pwa-gate-brand"><img class="pwa-gate-logo" src="./icons/salas-logo.svg" alt="" aria-hidden="true"><strong>SALAS <b>ARGENTINA</b></strong></div>
     <div class="pwa-gate-kicker">FREE FIRE · MODO SOLO</div>
     <h1 id="pwa-gate-title">TU PARTIDA<br>EMPIEZA <em>ACÁ.</em></h1>
     <p class="pwa-gate-intro">Para entrar a Salas Argentina, primero instalá la aplicación en tu dispositivo.</p>
@@ -62,7 +62,7 @@
 
 <header class="topbar">
   <a class="brand" href="#" data-home>
-    <span class="brand-flag" aria-hidden="true">🇦🇷</span>
+    <img class="brand-logo" src="./icons/salas-logo.svg" alt="" aria-hidden="true">
     <span class="brand-name"><strong>SALAS <b>ARGENTINA</b></strong><small>MODO SOLO</small></span>
   </a>
   <nav class="top-actions">
@@ -76,7 +76,7 @@
   <div class="home-shell">
     <section class="welcome-panel">
       <div class="welcome-copy">
-        <p class="welcome-kicker">🇦🇷 SALAS ARGENTINA</p>
+        <p class="welcome-kicker">SALAS ARGENTINA</p>
         <h1 id="welcome-title">BUENAS TARDES</h1>
         <div class="welcome-meta">
           <span id="today-date">HOY, 16 DE DICIEMBRE</span>
@@ -270,13 +270,13 @@
 </main>
 
 <footer class="footer">
-  <span>🇦🇷 SALAS ARGENTINA · MODO SOLO</span>
+  <span>SALAS ARGENTINA · MODO SOLO</span>
   <nav class="consumer-links footer-consumer-links" aria-label="Derechos y cancelaciones">
     <a href="https://wa.me/5492617529885?text=Hola%2C%20quiero%20ejercer%20mi%20derecho%20de%20arrepentimiento%20sobre%20una%20inscripci%C3%B3n%20en%20Salas%20Argentina." target="_blank" rel="noopener noreferrer">ARREPENTIMIENTO</a>
     <a href="https://wa.me/5492617529885?text=Hola%2C%20quiero%20solicitar%20la%20baja%20o%20cancelaci%C3%B3n%20de%20un%20servicio%20de%20Salas%20Argentina." target="_blank" rel="noopener noreferrer">BAJA DE SERVICIOS</a>
   </nav>
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="./pwa.js?v=salas-pwa-20261220-registration-window1" defer></script>
+<script src="./pwa.js?v=salas-pwa-20261221-sa-brand1" defer></script>
 </body>
 </html>
