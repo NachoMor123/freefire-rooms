@@ -254,6 +254,7 @@ function roomForClient(room: RoomRow, includeCredentials: boolean) {
     registrationOpensAt,
     gameRoomId: includeCredentials ? room.game_room_id : "",
     gameRoomPassword: includeCredentials ? room.game_room_password : "",
+    credentialsPublished: includeCredentials && Boolean(room.game_room_id && room.game_room_password),
     youtubeVideoId: room.youtube_video_id ?? null,
     phase: roomPhase(room),
     createdAt: room.created_at,
@@ -1438,8 +1439,6 @@ async function saveAdminRoom(
   if (!Number.isInteger(registrationOpenBeforeMinutes) || registrationOpenBeforeMinutes < 1 || registrationOpenBeforeMinutes > 1440) {
     return fail("INVALID_REGISTRATION_WINDOW", "Elegí una apertura entre 1 y 1440 minutos antes del inicio.", 400, cors);
   }
-  const gameRoomId = typeof body?.gameRoomId === "string" ? body.gameRoomId.trim() : "";
-  const gameRoomPassword = typeof body?.gameRoomPassword === "string" ? body.gameRoomPassword.trim() : "";
   const youtubeLiveUrl = typeof body?.youtubeLiveUrl === "string" ? body.youtubeLiveUrl.trim() : "";
   const youtubeVideoId = youtubeLiveUrl ? parseYoutubeVideoId(youtubeLiveUrl) : null;
   if (youtubeLiveUrl && !youtubeVideoId) {
@@ -1447,8 +1446,8 @@ async function saveAdminRoom(
   }
 
   const parsedStartAt = new Date(startAt);
-  if (!startAt || !Number.isFinite(parsedStartAt.getTime()) || parsedStartAt.getTime() <= Date.now() || !gameRoomId || !gameRoomPassword) {
-    return fail("INVALID_ROOM", "Ingresá una fecha futura y revisá el ID y la contraseña de la sala.", 400, cors);
+  if (!startAt || !Number.isFinite(parsedStartAt.getTime()) || parsedStartAt.getTime() <= Date.now()) {
+    return fail("INVALID_ROOM", "Ingresá una fecha y hora futuras para programar la sala.", 400, cors);
   }
   const normalizedStartAt = parsedStartAt.toISOString();
   const registrationOpensAt = new Date(
@@ -1497,9 +1496,9 @@ async function saveAdminRoom(
 
     const now = new Date().toISOString();
     const updated = await env.DB.prepare(
-      "UPDATE sa_active_room SET starts_at = ?, registration_open_before_minutes = ?, game_room_id = ?, game_room_password = ?, youtube_video_id = ?, updated_at = ? " +
+      "UPDATE sa_active_room SET starts_at = ?, registration_open_before_minutes = ?, youtube_video_id = ?, updated_at = ? " +
       "WHERE slot = 1 AND phase = 'published' AND starts_at > ?"
-    ).bind(normalizedStartAt, registrationOpenBeforeMinutes, gameRoomId, gameRoomPassword, youtubeVideoId, now, now).run();
+    ).bind(normalizedStartAt, registrationOpenBeforeMinutes, youtubeVideoId, now, now).run();
 
     if (Number(updated.meta.changes ?? 0) === 0) {
       return fail("ROOM_LOCKED", "La sala ya comenzó y no se puede editar.", 409, cors);
@@ -1510,7 +1509,7 @@ async function saveAdminRoom(
       await env.DB.prepare(
         "INSERT INTO sa_active_room (slot, room_id, starts_at, game_room_id, game_room_password, youtube_video_id, registration_open_before_minutes, phase) " +
         "VALUES (1, ?, ?, ?, ?, ?, ?, 'published')"
-      ).bind(roomId, normalizedStartAt, gameRoomId, gameRoomPassword, youtubeVideoId, registrationOpenBeforeMinutes).run();
+      ).bind(roomId, normalizedStartAt, "", "", youtubeVideoId, registrationOpenBeforeMinutes).run();
     } catch (error) {
       console.error("No se pudo crear la sala:", error);
       return fail("ACTIVE_ROOM_EXISTS", "Ya existe una sala activa.", 409, cors);
@@ -1531,6 +1530,42 @@ async function saveAdminRoom(
       }).catch(error => console.error("No se pudo notificar la próxima sala:", error)));
     }
   }
+  return getAdminRoom(env, cors);
+}
+
+async function publishAdminRoomCredentials(
+  request: Request,
+  env: Env,
+  cors: Headers
+): Promise<Response> {
+  const body = await readJson(request);
+  const gameRoomId = typeof body?.gameRoomId === "string" ? body.gameRoomId.trim() : "";
+  const gameRoomPassword = typeof body?.gameRoomPassword === "string" ? body.gameRoomPassword.trim() : "";
+
+  if (!gameRoomId || gameRoomId.length > 40 || !gameRoomPassword || gameRoomPassword.length > 40) {
+    return fail("INVALID_ROOM_CREDENTIALS", "Ingresá el ID y la contraseña de Free Fire (máximo 40 caracteres cada uno).", 400, cors);
+  }
+
+  const room = await env.DB.prepare(
+    "SELECT phase FROM sa_active_room WHERE slot = 1 LIMIT 1"
+  ).first<{ phase: string }>();
+
+  if (!room) {
+    return fail("NO_ACTIVE_ROOM", "Primero programá una sala.", 404, cors);
+  }
+  if (room.phase !== "published") {
+    return fail("ROOM_LOCKED", "La sala ya fue finalizada y no admite cambios de credenciales.", 409, cors);
+  }
+
+  const updated = await env.DB.prepare(
+    "UPDATE sa_active_room SET game_room_id = ?, game_room_password = ?, updated_at = ? " +
+    "WHERE slot = 1 AND phase = 'published'"
+  ).bind(gameRoomId, gameRoomPassword, new Date().toISOString()).run();
+
+  if (Number(updated.meta.changes ?? 0) === 0) {
+    return fail("ROOM_LOCKED", "No se pudieron publicar las credenciales porque la sala ya no está disponible.", 409, cors);
+  }
+
   return getAdminRoom(env, cors);
 }
 
@@ -1749,6 +1784,9 @@ export default {
         }
         if (request.method === "PUT" && url.pathname === "/v1/admin/room") {
           return await saveAdminRoom(request, env, ctx, cors);
+        }
+        if (request.method === "POST" && url.pathname === "/v1/admin/room/credentials") {
+          return await publishAdminRoomCredentials(request, env, cors);
         }
         if (request.method === "GET" && url.pathname === "/v1/admin/roster") {
           return await getAdminRoster(url, env, cors);
