@@ -38,7 +38,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
   box-shadow:0 8px 24px #0003;
 }
 .brand{display:flex;align-items:center;gap:11px;color:var(--white);text-decoration:none}
-.brand-flag{font-size:27px;filter:drop-shadow(0 3px 8px #0008)}
+.brand-logo{width:36px;height:36px;display:block;flex:0 0 auto;object-fit:contain;filter:drop-shadow(0 3px 8px #0008)}
 .brand-name{display:grid;gap:3px}
 .brand-name strong{font-size:13px;font-weight:900;letter-spacing:.13em}
 .brand-name b{color:var(--cyan)}
@@ -409,7 +409,7 @@ html.pwa-install-required .pwa-install-gate{display:grid}
   box-shadow:0 22px 70px #0008,inset 0 1px #ffffff12;text-align:center;
 }
 .pwa-gate-brand{display:flex;align-items:center;gap:10px;color:#fff}
-.pwa-gate-brand>span{font-size:31px;filter:drop-shadow(0 4px 10px #0008)}
+.pwa-gate-logo{width:44px;height:44px;display:block;flex:0 0 auto;object-fit:contain;filter:drop-shadow(0 4px 10px #0008)}
 .pwa-gate-brand strong{font-size:13px;font-weight:1000;letter-spacing:.16em}
 .pwa-gate-brand b{color:#62d5f1}
 .pwa-gate-kicker{margin-top:29px;color:#83dff4;font-size:9px;font-weight:900;letter-spacing:.24em}
