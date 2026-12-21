@@ -231,8 +231,29 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .capacity span{color:#9eb8ca;font-size:8px;font-weight:900;line-height:1.5;letter-spacing:.13em}
 .credentials{display:grid;gap:13px;padding:15px 0 3px}
 .credentials div{display:grid;gap:5px}
+.credentials .credential-line{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px}
+.credentials .credential-value{min-width:0;display:grid;gap:5px}
 .credentials small{color:#96b7ca;font-size:8px;font-weight:900;letter-spacing:.14em}
 .credentials strong{font-size:11px;overflow-wrap:anywhere}
+.copy-credential{
+  min-height:38px;padding:9px 11px;border:1px solid #4a9eb9;border-radius:8px;
+  background:linear-gradient(110deg,#0c3c5b,#14516d);color:#b9f0ff;
+  font-size:8px;font-weight:1000;letter-spacing:.09em;white-space:nowrap;
+}
+.copy-credential:hover{background:#176181;border-color:#8fe5fb;color:#fff}
+.credentials-pending{
+  margin:13px 0;padding:14px;border:1px solid #8b7048;border-radius:10px;
+  background:linear-gradient(110deg,#2b271f,#17293a);box-shadow:inset 4px 0 0 #e0b76b;
+}
+.credentials-pending>strong{display:block;color:#ffdb9e;font-size:10px;font-weight:1000;letter-spacing:.08em}
+.credentials-pending>p{margin:8px 0;color:#e7e5db;font-size:10px;line-height:1.7}
+.credentials-pending>small{color:#a9d9e9;font-size:9px;font-weight:900;line-height:1.6}
+.credentials-pending[hidden]{display:none!important}
+.credentials-policy-note{
+  margin:12px 0;padding:11px 12px;border-left:3px solid #55bcd9;
+  background:#0a263c;color:#c1d8e5;font-size:9px;line-height:1.65;
+}
+.credentials-policy-note[hidden]{display:none!important}
 .youtube-live{margin-top:16px;padding:12px;border:1px solid #4b6380;border-radius:10px;background:#081b2e}
 .youtube-live-title{margin-bottom:10px;color:#ff9ca5;font-size:10px;font-weight:900;letter-spacing:.12em}
 .youtube-frame{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:8px;background:#020811}
@@ -283,6 +304,21 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .admin-layout h2{margin:0 0 17px}
 .admin-room-form{min-width:0}
 .admin-room-form .form input{margin-bottom:8px}
+.admin-credentials-panel{
+  margin-top:20px;padding-top:18px;border-top:1px solid #3b647d;
+}
+.admin-credentials-panel h3{
+  margin:0 0 8px;color:#9ee9fb;font-family:'Barlow Condensed',sans-serif;
+  font-size:24px;font-weight:900;letter-spacing:.04em;
+}
+.admin-credentials-panel>p:not(.admin-credentials-status){
+  margin:0 0 10px;color:#b7ccda;font-size:9px;line-height:1.7;
+}
+.admin-credentials-status{
+  margin:10px 0;padding:10px;border:1px solid #3d7188;border-radius:8px;
+  background:#09243a;color:#aee9f6;font-size:9px;line-height:1.6;
+}
+.admin-credentials-panel[hidden]{display:none!important}
 .admin-players{min-width:0}
 .admin-players-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
 .admin-players-head h2{margin:0;font-size:26px}
@@ -594,3 +630,27 @@ body:before{
   .roster-row{transition:none}
   .roster-loading-spinner{animation:none}
 }
+
+
+/* Instagram in-app browser escape guidance. */
+.pwa-external-guide{
+  width:100%;display:grid;gap:12px;margin:22px 0 8px;padding:17px;
+  border:1px solid #4a90ad;border-radius:12px;background:#061b2d;text-align:left;
+}
+.pwa-external-guide[hidden]{display:none!important}
+.pwa-external-guide>strong{color:#a8edff;font-size:9px;font-weight:1000;letter-spacing:.12em}
+.pwa-external-guide>p{margin:0;color:#e2eff6;font-size:11px;line-height:1.7}
+.pwa-external-guide ol{display:grid;gap:9px;margin:0;padding-left:20px;color:#c8dce8;font-size:10px;line-height:1.65}
+.pwa-external-guide li::marker{color:#65d1ed;font-weight:900}
+.pwa-gate-secondary{
+  width:100%;min-height:48px;padding:12px 16px;border:1px solid #4b8ba8;border-radius:9px;
+  background:#0a2a43;color:#bdeeff;font-size:9px;font-weight:1000;letter-spacing:.12em;
+}
+.pwa-gate-secondary:hover{background:#124260;border-color:#8be2fa}
+.credentials-pending{animation:credentialReveal .25s ease-out}
+@keyframes credentialReveal{from{opacity:.55;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:640px){
+  .credentials .credential-line{grid-template-columns:minmax(0,1fr);gap:8px}
+  .copy-credential{width:100%;min-height:42px}
+}
+@media(prefers-reduced-motion:reduce){.credentials-pending{animation:none}}
