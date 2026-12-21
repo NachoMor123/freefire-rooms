@@ -129,6 +129,12 @@ cleared_credentials = connection.execute(
 assert cleared_credentials == ("", ""), (
     "Changing the scheduled event must not expose credentials from the previous room."
 )
+# Restore the fixture's original start time so later payment-window tests use
+# their expected 17:30 UTC opening boundary.
+connection.execute(
+    "UPDATE sa_active_room SET starts_at = ? WHERE slot = 1",
+    ("2099-12-20T18:00:00Z",)
+)
 publish_credentials_source = worker_source.split("async function publishAdminRoomCredentials(", 1)[1].split("async function getAdminRoster(", 1)[0]
 assert "game_room_id = ?, game_room_password = ?, updated_at = ?" in publish_credentials_source, (
     "Credential publication must update the room and its timestamp."
