@@ -84,6 +84,42 @@ client_source = (Path(__file__).resolve().parents[2] / "app.js").read_text(encod
 assert "LIVE_SYNC_INTERVAL_MS=120000" in client_source, (
     "The active-view polling interval must stay at or above two minutes."
 )
+
+# Room scheduling must not require a Free Fire room to exist yet. Credentials
+# are published later through a dedicated admin-authenticated endpoint.
+room_client_source = worker_source.split("function roomForClient(", 1)[1].split("function parseYoutubeVideoId(", 1)[0]
+assert "credentialsPublished: includeCredentials && Boolean(room.game_room_id && room.game_room_password)" in room_client_source, (
+    "Credential publication state must only be visible to registered players or admin."
+)
+save_admin_room_source = worker_source.split("async function saveAdminRoom(", 1)[1].split("async function publishAdminRoomCredentials(", 1)[0]
+assert "!gameRoomId || !gameRoomPassword" not in save_admin_room_source, (
+    "Scheduling a room must not require Free Fire credentials."
+)
+assert 'VALUES (1, ?, ?, ?, ?, ?, ?, \'published\')' in save_admin_room_source and '.bind(roomId, normalizedStartAt, "", "", youtubeVideoId, registrationOpenBeforeMinutes)' in save_admin_room_source, (
+    "A new scheduled room must be created with empty credential values."
+)
+publish_credentials_source = worker_source.split("async function publishAdminRoomCredentials(", 1)[1].split("async function getAdminRoster(", 1)[0]
+assert "game_room_id = ?, game_room_password = ?, updated_at = ?" in publish_credentials_source, (
+    "Credential publication must update the room and its timestamp."
+)
+assert 'url.pathname === "/v1/admin/room/credentials"' in worker_source, (
+    "Credential publication must have a dedicated admin API route."
+)
+api_repository_source = (Path(__file__).resolve().parents[2] / "api-repository.js").read_text(encoding="utf-8")
+assert '"/v1/admin/room/credentials"' in api_repository_source, (
+    "The production repository must call the protected credential publication route."
+)
+pwa_source = (Path(__file__).resolve().parents[2] / "pwa.js").read_text(encoding="utf-8")
+assert "isInstagramBrowser" in pwa_source and "Instagram" in pwa_source, (
+    "The PWA entry gate must recognize Instagram's embedded browser."
+)
+assert "pwa-external-guide" in (Path(__file__).resolve().parents[2] / "index.html").read_text(encoding="utf-8"), (
+    "The Instagram external-browser guide must be present in the entry page."
+)
+assert "credentials-pending" in client_source and "data-copy-credential" in (Path(__file__).resolve().parents[2] / "index.html").read_text(encoding="utf-8"), (
+    "Players need a clear pending-credentials state and copy controls."
+)
+
 rate_limit_source = worker_source.split("async function consumeRateLimit(", 1)[1].split("function constantTimeEqual(", 1)[0]
 assert "DELETE FROM sa_auth_rate_limits" not in rate_limit_source, (
     "Rate-limit cleanup must not run in authentication request handlers."
