@@ -8,6 +8,11 @@
   const instructions = document.getElementById("pwa-instructions");
   const instructionsTitle = document.getElementById("pwa-instructions-title");
   const instructionsCopy = document.getElementById("pwa-instructions-copy");
+  const externalGuide = document.getElementById("pwa-external-guide");
+  const externalCopy = document.getElementById("pwa-external-copy");
+  const externalOpenButton = document.getElementById("pwa-open-external");
+  const copyLinkButton = document.getElementById("pwa-copy-link");
+  const gateFeatures = gate?.querySelector(".pwa-gate-features");
 
   if (!gate || !button) return;
 
@@ -17,6 +22,7 @@
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const isAndroid = /android/i.test(navigator.userAgent);
+  const isInstagramBrowser = /Instagram/i.test(navigator.userAgent);
 
   function isStandalone() {
     try {
@@ -32,7 +38,7 @@
 
   function startApplication() {
     if (appModulePromise) return appModulePromise;
-    appModulePromise = import("./app.js?v=salas-app-20261220-registration-window2").catch((error) => {
+    appModulePromise = import("./app.js?v=salas-app-20261221-entry-credentials1").catch((error) => {
       console.error("No se pudo iniciar Salas Argentina:", error);
       root.classList.add("pwa-install-required");
       gate.hidden = false;
@@ -93,12 +99,83 @@
     setStatus("La aplicación se habilita cuando la abras desde el icono instalado.");
   }
 
+  async function copyText(value) {
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(value);
+        return;
+      } catch (error) {
+        // Use the selection fallback in embedded browsers with restricted clipboard access.
+      }
+    }
+    const field = document.createElement("textarea");
+    field.value = value;
+    field.setAttribute("readonly", "");
+    field.style.position = "fixed";
+    field.style.opacity = "0";
+    field.style.top = "-1000px";
+    document.body.appendChild(field);
+    field.select();
+    const copied = document.execCommand("copy");
+    field.remove();
+    if (!copied) throw new Error("No se pudo copiar el enlace.");
+  }
+
+  function showInstagramExternalGuide() {
+    const title = document.getElementById("pwa-gate-title");
+    const kicker = document.querySelector(".pwa-gate-kicker");
+    const intro = document.querySelector(".pwa-gate-intro");
+    if (title) title.textContent = "ABRÍ EN TU NAVEGADOR";
+    if (kicker) kicker.textContent = "SALAS ARGENTINA · ACCESO DESDE INSTAGRAM";
+    if (intro) intro.textContent = "Instagram abrió este enlace dentro de su propio navegador. Para instalar Salas Argentina y usar todas sus funciones, abrila en Chrome o Safari.";
+    if (gateFeatures) gateFeatures.hidden = true;
+    button.hidden = true;
+    if (externalGuide) externalGuide.hidden = false;
+
+    if (isAndroid) {
+      if (externalCopy) externalCopy.textContent = "En Android podés intentar abrir este mismo enlace directamente en Chrome. Si no se abre, tocá los tres puntos (⋯) de Instagram y elegí “Abrir en navegador externo”.";
+      if (externalOpenButton) externalOpenButton.hidden = false;
+    } else if (isIOS) {
+      if (externalCopy) externalCopy.textContent = "En iPhone o iPad, tocá los tres puntos (⋯) de Instagram y elegí “Abrir en navegador externo”. Cuando se abra Safari, usá Compartir → “Agregar a pantalla de inicio” para instalar la aplicación.";
+    } else {
+      if (externalCopy) externalCopy.textContent = "Tocá los tres puntos (⋯) del navegador de Instagram y elegí “Abrir en navegador externo”. Después abrí Salas Argentina en un navegador compatible.";
+    }
+    setStatus("Primero abrí el enlace fuera de Instagram. No necesitás registrarte ni pagar desde esta pantalla.");
+  }
+
+  if (externalOpenButton) {
+    externalOpenButton.addEventListener("click", () => {
+      const target = new URL("./", document.baseURI);
+      const intentPath = target.host + target.pathname + target.search + target.hash;
+      const intentUrl = "intent://" + intentPath +
+        "#Intent;scheme=" + target.protocol.slice(0, -1) +
+        ";package=com.android.chrome;S.browser_fallback_url=" +
+        encodeURIComponent(target.href) + ";end";
+      window.location.assign(intentUrl);
+    });
+  }
+
+  if (copyLinkButton) {
+    copyLinkButton.addEventListener("click", async () => {
+      try {
+        await copyText(new URL("./", document.baseURI).href);
+        setStatus("Enlace copiado. Pegalo en Chrome o en el navegador externo.");
+      } catch (error) {
+        console.error("No se pudo copiar el enlace:", error);
+        setStatus("No se pudo copiar automáticamente. Mantené presionada la dirección y copiala.");
+      }
+    });
+  }
+
   if (isStandalone()) {
     enterApp();
   } else {
     root.classList.add("pwa-install-required");
     gate.hidden = false;
 
+    if (isInstagramBrowser) {
+      showInstagramExternalGuide();
+    } else {
     button.addEventListener("click", async () => {
       if (isStandalone()) {
         enterApp();
@@ -152,16 +229,17 @@
       button.textContent = "ABRÍ DESDE EL ICONO";
       setStatus("Cerrá esta pestaña y abrí Salas Argentina desde el icono que se agregó a tu dispositivo.");
     });
+    }
   }
 
   window.addEventListener("online", () => {
-    if (!isStandalone()) setStatus("Conexión restablecida. Ya podés completar la instalación.");
+    if (!isStandalone() && !isInstagramBrowser) setStatus("Conexión restablecida. Ya podés completar la instalación.");
   });
   window.addEventListener("offline", () => {
-    if (!isStandalone()) setStatus("Necesitás conexión a internet para instalar y usar Salas Argentina.");
+    if (!isStandalone() && !isInstagramBrowser) setStatus("Necesitás conexión a internet para instalar y usar Salas Argentina.");
   });
 
-  if (!navigator.onLine && !isStandalone()) {
+  if (!navigator.onLine && !isStandalone() && !isInstagramBrowser) {
     setStatus("Necesitás conexión a internet para instalar y usar Salas Argentina.");
   }
 
