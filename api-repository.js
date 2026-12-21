@@ -154,6 +154,10 @@ export const apiRepository={
     return adminRequest("/v1/admin/room",json("PUT",input));
   },
 
+  publishRoomCredentials(gameRoomId,gameRoomPassword){
+    return adminRequest("/v1/admin/room/credentials",json("POST",{gameRoomId,gameRoomPassword}));
+  },
+
   async updateRoom(id,input){
     if(input?.phase==="processing_payments"){
       await adminRequest("/v1/admin/room/finish",json("POST",{}));
