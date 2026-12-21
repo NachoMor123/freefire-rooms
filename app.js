@@ -183,6 +183,29 @@ function toast(message,duration=2700){
   clearTimeout(toastTimer);
   toastTimer=setTimeout(()=>el.classList.remove("show"),duration);
 }
+async function copyText(value){
+  const text=String(value??"");
+  if(!text)throw new Error("No hay contenido para copiar.");
+  if(navigator.clipboard?.writeText){
+    try{
+      await navigator.clipboard.writeText(text);
+      return;
+    }catch(error){
+      // Fallback for browsers that block clipboard access in embedded contexts.
+    }
+  }
+  const field=document.createElement("textarea");
+  field.value=text;
+  field.setAttribute("readonly","");
+  field.style.position="fixed";
+  field.style.opacity="0";
+  field.style.top="-1000px";
+  document.body.appendChild(field);
+  field.select();
+  const copied=document.execCommand("copy");
+  field.remove();
+  if(!copied)throw new Error("El navegador no permitió copiar el contenido.");
+}
 function go(view){
   document.querySelectorAll(".view").forEach(el=>el.classList.remove("active"));
   $("view-"+view)?.classList.add("active");
@@ -359,6 +382,9 @@ async function refreshRoom(){
     roomRosterState={roomId:null,items:[],total:0,nextCursor:null,loading:false,loadFailed:false};
     if(roomRosterObserver)roomRosterObserver.disconnect();
     $("credentials-warning").hidden=true;
+    $("room-credentials").hidden=true;
+    $("credentials-pending").hidden=true;
+    $("credentials-policy-note").hidden=true;
     renderRoomTimers();
     return;
   }
@@ -382,9 +408,23 @@ async function refreshRoom(){
   roomIsRegistered=isRegistered;
   const first=snapshot?.roster??{items:[],total:Number(activeRoom.registeredCount??0),nextCursor:null};
   activeRoom.registeredCount=Number(first.total??activeRoom.registeredCount??0);
-  $("game-room-id").textContent=isRegistered?activeRoom.gameRoomId:"Disponible al inscribirte";
-  $("game-room-password").textContent=isRegistered?activeRoom.gameRoomPassword:"••••••••";
-  $("credentials-warning").hidden=!isRegistered;
+  const credentialsPublished = isRegistered &&
+    activeRoom.credentialsPublished === true &&
+    Boolean(activeRoom.gameRoomId) &&
+    Boolean(activeRoom.gameRoomPassword);
+  $("room-credentials").hidden=!credentialsPublished;
+  $("credentials-pending").hidden=!isRegistered||credentialsPublished;
+  $("credentials-policy-note").hidden=false;
+  $("game-room-id").textContent=credentialsPublished?activeRoom.gameRoomId:"—";
+  $("game-room-password").textContent=credentialsPublished?activeRoom.gameRoomPassword:"—";
+  $("credentials-warning").hidden=!credentialsPublished;
+  $("credentials-pending").hidden=!isRegistered||credentialsPublished;
+  if(isRegistered&&!credentialsPublished){
+    const releaseAt=new Date(new Date(activeRoom.startAt).getTime()-30*60000);
+    $("credentials-release-at").textContent=Number.isFinite(releaseAt.getTime())
+      ?"PUBLICACIÓN PREVISTA: "+formatDate(releaseAt.toISOString())+" (hora de Argentina)."
+      :"Las credenciales aparecerán acá cuando administración las publique.";
+  }
   renderRegistrationAction();
   const mergedBySeat=new Map();
   for(const player of (first.items||[])){
@@ -419,22 +459,29 @@ async function refreshAdmin(){
   const active=snapshot?.room?{...snapshot.room,status:"active"}:null;
   activeRoom=active;
   $("admin-room-title").textContent=active?"EDITAR SALA ACTIVA":"CREAR SALA";
-  $("save-room").innerHTML=(active?"GUARDAR CAMBIOS":"PUBLICAR SALA")+" <span>→</span>";
+  $("save-room").innerHTML=(active?"GUARDAR CAMBIOS":"PROGRAMAR SALA")+" <span>→</span>";
   const phase=roomPhase(active);
   $("finish-room").hidden=!active||phase!=="playing";
   $("processing-state").hidden=!active||phase!=="processing_payments";
   $("close-room").hidden=!active||phase!=="processing_payments";
   $("save-room").disabled=!!active&&phase!=="published";
+  $("admin-credentials-panel").hidden=!active||phase==="processing_payments";
   if(active){
     $("start-at").value=toDateTimeLocal(active.startAt);
     $("registration-open-before").value=String(active.registrationOpenBeforeMinutes??30);
-    $("admin-game-room-id").value=active.gameRoomId;
-    $("admin-game-room-password").value=active.gameRoomPassword;
+    $("admin-game-room-id").value=active.gameRoomId||"";
+    $("admin-game-room-password").value=active.gameRoomPassword||"";
+    $("admin-credentials-status").textContent=active.credentialsPublished
+      ?"Credenciales publicadas. Solo los jugadores con inscripción confirmada pueden verlas."
+      :"Todavía no publicaste las credenciales. La sala puede recibir inscripciones aunque aún no hayas creado la sala dentro de Free Fire.";
+    $("publish-credentials").innerHTML=(active.credentialsPublished?"ACTUALIZAR CREDENCIALES":"PUBLICAR PARA LOS INSCRIPTOS")+" <span>→</span>";
     $("youtube-live-url").value=active.youtubeVideoId
       ?"https://www.youtube.com/watch?v="+active.youtubeVideoId
       :"";
   }else{
     $("room-form").reset();
+    $("credentials-form").reset();
+    $("admin-credentials-status").textContent="Primero programá la fecha y hora de la sala.";
   }
   const roster=snapshot?.roster??{items:[],total:0,nextCursor:null};
   adminRosterState={
@@ -605,21 +652,19 @@ $("room-form").addEventListener("submit",async event=>{
   event.preventDefault();
   if(roomSavePending)return;
   const startAt=$("start-at").value;
-  const gameRoomId=$("admin-game-room-id").value.trim();
-  const gameRoomPassword=$("admin-game-room-password").value.trim();
   const youtubeLiveUrl=$("youtube-live-url").value.trim();
   const registrationOpenBeforeMinutes=Number($("registration-open-before").value);
   if(!Number.isInteger(registrationOpenBeforeMinutes)||registrationOpenBeforeMinutes<1||registrationOpenBeforeMinutes>1440){
     toast("La apertura debe ser entre 1 y 1440 minutos antes de la sala.");
     return;
   }
-  if(!startAt||!Number.isFinite(new Date(startAt).getTime())||!gameRoomId||!gameRoomPassword){
-    toast("Revisá la fecha, el ID y la contraseña.");
+  if(!startAt||!Number.isFinite(new Date(startAt).getTime())||new Date(startAt).getTime()<=Date.now()){
+    toast("Elegí una fecha y hora futuras.");
     return;
   }
   // datetime-local entrega hora local sin zona; normalizar a ISO UTC antes de enviarla al Worker.
   const startAtDate=new Date(startAt);
-  const input={startAt:startAtDate.toISOString(),registrationOpenBeforeMinutes,gameRoomId,gameRoomPassword,youtubeLiveUrl};
+  const input={startAt:startAtDate.toISOString(),registrationOpenBeforeMinutes,youtubeLiveUrl};
   const button=$("save-room");
   roomSavePending=true;
   button.disabled=true;
@@ -638,6 +683,53 @@ $("room-form").addEventListener("submit",async event=>{
   }finally{
     roomSavePending=false;
     button.disabled=false;
+  }
+});
+
+$("credentials-form").addEventListener("input",()=>{adminFormDirty=true;});
+$("credentials-form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  if(roomSavePending)return;
+  if(!activeRoom){
+    toast("Primero programá una sala.");
+    return;
+  }
+  const gameRoomId=$("admin-game-room-id").value.trim();
+  const gameRoomPassword=$("admin-game-room-password").value.trim();
+  if(!gameRoomId||gameRoomId.length>40||!gameRoomPassword||gameRoomPassword.length>40){
+    toast("Ingresá el ID y la contraseña de Free Fire (máximo 40 caracteres cada uno).");
+    return;
+  }
+  const button=$("publish-credentials");
+  roomSavePending=true;
+  button.disabled=true;
+  button.textContent="PUBLICANDO CREDENCIALES...";
+  try{
+    await repository.publishRoomCredentials(gameRoomId,gameRoomPassword);
+    adminFormDirty=false;
+    await refreshAdmin();
+    toast("Credenciales publicadas. Solo los jugadores inscriptos pueden verlas.");
+  }catch(error){
+    console.error(error);
+    toast(error.message||"No se pudieron publicar las credenciales.");
+  }finally{
+    roomSavePending=false;
+    button.disabled=false;
+  }
+});
+
+$("room-credentials").addEventListener("click",async event=>{
+  const button=event.target.closest("[data-copy-credential]");
+  if(!button||button.disabled||!roomIsRegistered||!activeRoom?.credentialsPublished)return;
+  const value=button.dataset.copyCredential==="id"
+    ?activeRoom.gameRoomId
+    :activeRoom.gameRoomPassword;
+  try{
+    await copyText(value);
+    toast(button.dataset.copyCredential==="id"?"ID de sala copiado.":"Contraseña copiada.");
+  }catch(error){
+    console.error(error);
+    toast("No se pudo copiar. Mantené presionado el dato para seleccionarlo.");
   }
 });
 
