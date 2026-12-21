@@ -1,15 +1,16 @@
-const CACHE_NAME = "sa-shell-20261220-registration-window2";
+const CACHE_NAME = "sa-shell-20261221-sa-brand1";
 const SHELL_FILES = [
   "./",
   "./index.html",
-  "./styles.css?v=salas-ui-20261220-registration-window1",
+  "./styles.css?v=salas-ui-20261221-sa-brand1",
   "./app.js?v=salas-app-20261220-registration-window2",
-  "./pwa.js?v=salas-pwa-20261220-registration-window1",
+  "./pwa.js?v=salas-pwa-20261221-sa-brand1",
   "./config.js",
   "./repository.js",
   "./api-repository.js",
   "./demo-repository.js",
   "./manifest.webmanifest",
+  "./icons/salas-logo.svg",
   "./icons/salas-192.png",
   "./icons/salas-512.png",
   "./icons/apple-touch-icon.png",
@@ -19,7 +20,7 @@ const SHELL_FILES = [
 const SHELL_NAMES = new Set([
   "", "index.html", "styles.css", "app.js", "pwa.js", "config.js",
   "repository.js", "api-repository.js", "demo-repository.js",
-  "manifest.webmanifest", "icons/icon.svg", "icons/salas-192.png", "icons/salas-512.png",
+  "manifest.webmanifest", "icons/icon.svg", "icons/salas-logo.svg", "icons/salas-192.png", "icons/salas-512.png",
   "icons/apple-touch-icon.png", "bermuda-bg.svg", "island-bay.svg"
 ]);
 
