@@ -45,8 +45,19 @@ export const demoRepository={
   async createRoom(input){
     const data=rooms();
     if(data.some(room=>room.status==="active"))throw new Error("Ya existe una sala activa. Cerrala antes de crear otra.");
-    const room={id:makeId("room"),startAt:input.startAt,registrationOpenBeforeMinutes:Number(input.registrationOpenBeforeMinutes??30),registrationOpensAt:new Date(new Date(input.startAt).getTime()-Number(input.registrationOpenBeforeMinutes??30)*60000).toISOString(),gameRoomId:input.gameRoomId,gameRoomPassword:input.gameRoomPassword,status:"active",phase:"published",createdAt:new Date().toISOString(),closedAt:null};
+    const room={id:makeId("room"),startAt:input.startAt,registrationOpenBeforeMinutes:Number(input.registrationOpenBeforeMinutes??30),registrationOpensAt:new Date(new Date(input.startAt).getTime()-Number(input.registrationOpenBeforeMinutes??30)*60000).toISOString(),gameRoomId:"",gameRoomPassword:"",credentialsPublished:false,status:"active",phase:"published",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),closedAt:null};
     data.push(room);write(KEYS.rooms,data);return clone(room);
+  },
+  async publishRoomCredentials(gameRoomId,gameRoomPassword){
+    const data=rooms(),room=data.find(item=>item.status==="active");
+    if(!room)throw new Error("No hay una sala programada para publicar sus credenciales.");
+    room.gameRoomId=String(gameRoomId||"").trim();
+    room.gameRoomPassword=String(gameRoomPassword||"").trim();
+    if(!room.gameRoomId||!room.gameRoomPassword)throw new Error("Ingresá el ID y la contraseña.");
+    room.credentialsPublished=true;
+    room.updatedAt=new Date().toISOString();
+    write(KEYS.rooms,data);
+    return clone(room);
   },
   async updateRoom(id,input){
     const data=rooms(),room=data.find(item=>item.id===id&&item.status==="active");
