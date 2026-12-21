@@ -154,7 +154,7 @@ export async function notifyRoomScheduled(
     "🪑 Capacidad: 48 jugadores.",
     `🕒 Inicio: ${argentinaDateTime(schedule.startAt)}`,
     "🔓 Podés reservar tu lugar desde ahora.",
-    "🔐 El ID y la contraseña se publicarán cuando la sala esté creada dentro de Free Fire.",
+    "🔐 Cuando se cree la sala, el ID y la contraseña aparecerán dentro de la app. Solo podrán verlos los jugadores inscriptos con su lugar confirmado.",
     appUrl
   ].join("\n");
   await sendToConfiguredChats(env, message);
