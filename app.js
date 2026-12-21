@@ -90,9 +90,9 @@ function renderRegistrationAction(){
   const full=total>=APP_CONFIG.maxPlayersPerRoom;
   const profileReady=validateProfile(currentProfile).valid;
   let label="PAGAR $1.400";
-  if(phase==="playing")label="SALA EN JUEGO";
+  if(roomIsRegistered)label="YA ESTÁS INSCRIPTO";
+  else if(phase==="playing")label="SALA EN JUEGO";
   else if(phase==="processing_payments")label="SALA FINALIZADA";
-  else if(roomIsRegistered)label="YA ESTÁS INSCRIPTO";
   else if(full)label="SALA COMPLETA";
   else if(isOpen&&!profileReady)label="COMPLETAR MIS DATOS";
   button.disabled=phase!=="published"||!isOpen||roomIsRegistered||full;
@@ -100,7 +100,17 @@ function renderRegistrationAction(){
   if(!button.disabled)button.innerHTML=label+' <span>→</span>';
   const note=$("registration-window-note");
   if(note){
-    if(phase==="playing")note.textContent="La sala ya comenzó.";
+    const credentialsPublished=roomIsRegistered&&activeRoom.credentialsPublished===true&&
+      Boolean(activeRoom.gameRoomId)&&Boolean(activeRoom.gameRoomPassword);
+    if(roomIsRegistered&&credentialsPublished){
+      note.textContent="Tu lugar está confirmado. Ya podés copiar el ID y la contraseña desde esta misma pantalla.";
+    }else if(roomIsRegistered&&phase==="processing_payments"){
+      note.textContent="Tu lugar quedó registrado. La jornada finalizó y las credenciales no están disponibles.";
+    }else if(roomIsRegistered&&phase==="playing"){
+      note.textContent="Tu lugar está confirmado. La sala ya comenzó; si todavía no ves las credenciales, contactá a administración.";
+    }else if(roomIsRegistered){
+      note.textContent="Tu lugar está confirmado. El ID y la contraseña se publicarán acá manualmente, como máximo 30 minutos antes del inicio. Solo los inscriptos podrán verlos.";
+    }else if(phase==="playing")note.textContent="La sala ya comenzó.";
     else if(phase==="processing_payments")note.textContent="La jornada finalizó.";
     else if(!isOpen)note.textContent="Inscripciones cerradas · Abren en "+countdownLabel(registrationOpensAtMs(activeRoom))+".";
     else if(full)note.textContent="La sala completó sus 48 lugares.";
