@@ -9,6 +9,7 @@ const rosterCache=new Map();
 const formatDate=value=>value?new Intl.DateTimeFormat("es-AR",{weekday:"short",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}).format(new Date(value)):"Fecha a confirmar";
 let activeRoom=null,currentProfile=null,toastTimer=null,timerInterval=null,liveSyncInterval=null,liveSyncBusy=false,roomSavePending=false,adminFormDirty=false,lastObservedPhase="none",roomIsRegistered=false;
 let communityLinks={whatsappUrl:"",telegramUrl:"",youtubeUrl:""};
+let communityLinksDirty=false;
 let roomRosterState={roomId:null,items:[],total:0,nextCursor:null,loading:false,loadFailed:false};
 let roomRosterObserver=null;
 let adminRosterState={roomId:null,items:[],total:0,nextCursor:null,loading:false};
@@ -143,7 +144,7 @@ async function syncVisibleView(){
   if(liveSyncBusy||document.visibilityState!=="visible"||!navigator.onLine)return;
   const view=document.querySelector(".view.active")?.id;
   if(view==="view-profile"||view==="view-login"||!view)return;
-  if(view==="view-admin"&&(adminFormDirty||roomSavePending))return;
+  if(view==="view-admin"&&(adminFormDirty||communityLinksDirty||roomSavePending))return;
   if(view==="view-room"&&$("register-room")?.dataset.loading==="true")return;
   liveSyncBusy=true;
   try{
@@ -503,7 +504,7 @@ async function refreshAdmin(){
   let configuredLinks={whatsappUrl:"",telegramUrl:"",youtubeUrl:""};
   try{configuredLinks=await repository.getCommunityLinks();renderCommunityLinks(configuredLinks);}
   catch(error){console.warn("No se pudieron cargar los enlaces configurados:",error);}
-  if(!adminFormDirty){
+  if(!communityLinksDirty){
     $("community-whatsapp-url").value=configuredLinks.whatsappUrl||"";
     $("community-telegram-url").value=configuredLinks.telegramUrl||"";
     $("community-youtube-url").value=configuredLinks.youtubeUrl||"";
@@ -733,7 +734,7 @@ $("room-form").addEventListener("submit",async event=>{
   }
 });
 
-$("community-links-form").addEventListener("input",()=>{adminFormDirty=true;});
+$("community-links-form").addEventListener("input",()=>{communityLinksDirty=true;});
 $("community-links-form").addEventListener("submit",async event=>{
   event.preventDefault();
   if(roomSavePending)return;
@@ -751,7 +752,7 @@ $("community-links-form").addEventListener("submit",async event=>{
   try{
     const saved=await repository.saveCommunityLinks(links);
     renderCommunityLinks(saved);
-    adminFormDirty=false;
+    communityLinksDirty=false;
     $("community-links-status").textContent="Enlaces guardados. Ya aparecen en el inicio.";
     toast("Enlaces de comunidad actualizados.");
   }catch(error){
