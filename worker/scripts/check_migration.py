@@ -175,7 +175,8 @@ links_route_source = worker_source.split('async function getCommunityLinks(', 1)
 assert 'FROM sa_public_links WHERE slot = 1' in links_route_source and 'ON CONFLICT(slot) DO UPDATE' in links_route_source, (
     "The public links must be persisted globally, not attached to the active room."
 )
-assert 'host === "wa.me"' in links_route_source and 'host === "t.me"' in links_route_source and 'host === "youtu.be"' in links_route_source, (
+normalize_link_source = worker_source.split("function normalizeCommunityLink(", 1)[1].split("async function getCommunityLinks(", 1)[0]
+assert 'host === "wa.me"' in normalize_link_source and 'host === "t.me"' in normalize_link_source and 'host === "youtu.be"' in normalize_link_source, (
     "Admin links must be restricted to HTTPS URLs belonging to the expected platforms."
 )
 assert 'url.pathname === "/v1/community-links"' in worker_source and 'url.pathname === "/v1/admin/community-links"' in worker_source, (
