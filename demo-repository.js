@@ -1,5 +1,6 @@
 // Persistencia local de demostración. No sincroniza información entre navegadores.
-const KEYS={profile:"sa.demo.profile.v1",rooms:"sa.demo.rooms.v1",registrations:"sa.demo.registrations.v1"};
+const KEYS={profile:"sa.demo.profile.v1",rooms:"sa.demo.rooms.v1",registrations:"sa.demo.registrations.v1",communityLinks:"sa.demo.community-links.v1"};
+const DEFAULT_COMMUNITY_LINKS={whatsappUrl:"",telegramUrl:"",youtubeUrl:""};
 const MAX_PLAYERS=48;
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}};
 const write=(key,value)=>localStorage.setItem(key,JSON.stringify(value));
@@ -19,6 +20,16 @@ function profileFields(profile){
 export const demoRepository={
   mode:"demo",
   async getProfile(){return read(KEYS.profile,null);},
+  async getCommunityLinks(){return clone(read(KEYS.communityLinks,DEFAULT_COMMUNITY_LINKS));},
+  async saveCommunityLinks(links){
+    const saved={
+      whatsappUrl:String(links?.whatsappUrl||""),
+      telegramUrl:String(links?.telegramUrl||""),
+      youtubeUrl:String(links?.youtubeUrl||"")
+    };
+    write(KEYS.communityLinks,saved);
+    return clone(saved);
+  },
   async saveProfile(profile){
     const saved={nickname:profile.nickname,playerId:String(profile.playerId).trim(),whatsapp:String(profile.whatsapp).replace(/\D/g,""),mpAlias:String(profile.mpAlias).trim(),shareContact:profile.shareContact===true,updatedAt:new Date().toISOString()};
     const previous=read(KEYS.profile,null);

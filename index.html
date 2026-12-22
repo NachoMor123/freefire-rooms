@@ -29,7 +29,7 @@
   document.documentElement.classList.toggle("pwa-install-required", !openedAsApp);
 })();
 </script>
-<link rel="stylesheet" href="./styles.css?v=salas-ui-20261221-publish-open1">
+<link rel="stylesheet" href="./styles.css?v=salas-ui-20261221-communitylinks1">
 </head>
 <body>
 <section class="pwa-install-gate" id="pwa-install-gate" aria-labelledby="pwa-gate-title">
@@ -77,7 +77,7 @@
     <span class="brand-name"><strong>SALAS <b>ARGENTINA</b></strong><small>MODO SOLO</small></span>
   </a>
   <nav class="top-actions">
-    <button class="link-button" type="button" data-view="profile">MIS DATOS</button>
+    <button class="link-button" type="button" data-view="profile">EDITAR DATOS</button>
     <button class="admin-button" type="button" data-view="login">ADMIN</button>
   </nav>
 </header>
@@ -123,19 +123,22 @@
       </article>
     </div>
 
-    <div class="home-actions">
-      <button class="action-card profile-action" type="button" data-view="profile">
-        <span class="action-copy"><strong>MIS DATOS</strong><small>Nickname · ID · WhatsApp · Alias</small></span>
-        <span class="action-open">EDITAR ↗</span>
-      </button>
-      <div class="action-card payout-action">
-        <span class="action-copy"><strong>TU PERFIL GUARDADO</strong><small>Ingresá con tu ID de Free Fire y tu clave personal desde cualquier teléfono.</small></span>
-      </div>
-    </div>
-
-    <section class="trust-note">
-      <strong>INFORMACIÓN DE CADA SALA</strong>
-      <p>Revisá el horario antes de inscribirte. El ID y la contraseña de la sala se muestran únicamente a los jugadores inscriptos.</p>
+    <section class="community-links" id="community-links" aria-label="Comunidad de Salas Argentina" hidden>
+      <a class="community-link community-link-whatsapp" id="community-whatsapp" href="#" target="_blank" rel="noopener noreferrer" hidden>
+        <span class="community-icon" aria-hidden="true">◉</span>
+        <span class="community-copy"><strong>GRUPO DE WHATSAPP</strong><small>Sumate a la comunidad de jugadores</small></span>
+        <span class="community-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="community-link community-link-telegram" id="community-telegram" href="#" target="_blank" rel="noopener noreferrer" hidden>
+        <span class="community-icon" aria-hidden="true">➤</span>
+        <span class="community-copy"><strong>CANAL DE TELEGRAM</strong><small>Avisos y novedades de Salas Argentina</small></span>
+        <span class="community-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="community-link community-link-youtube" id="community-youtube" href="#" target="_blank" rel="noopener noreferrer" hidden>
+        <span class="community-icon" aria-hidden="true">▶</span>
+        <span class="community-copy"><strong>SALA EN VIVO</strong><small>Mirá la partida por YouTube</small></span>
+        <span class="community-arrow" aria-hidden="true">↗</span>
+      </a>
     </section>
   </div>
 </section>
@@ -227,7 +230,7 @@
           </div>
           <a class="youtube-open" id="youtube-open" href="#" target="_blank" rel="noopener noreferrer">ABRIR EN YOUTUBE ↗</a>
         </section>
-        <a class="telegram-open" href="https://t.me/SalasArgentina" target="_blank" rel="noopener noreferrer">TELEGRAM ↗</a>
+        <a class="telegram-open" id="telegram-open" href="#" target="_blank" rel="noopener noreferrer" hidden>CANAL DE TELEGRAM ↗</a>
       </article>
 
       <section class="surface roster">
@@ -292,6 +295,32 @@
         <div id="admin-roster" class="admin-roster"><p class="empty">Todavía no hay lugares reservados en la sala activa.</p></div>
         <button class="load-more" id="load-more-admin" type="button" hidden>CARGAR MÁS <span>↓</span></button>
       </section>
+
+      <section class="surface admin-community-links" aria-labelledby="admin-community-title">
+        <h2 id="admin-community-title">ENLACES DE COMUNIDAD</h2>
+        <p class="admin-community-intro">Estos tres accesos aparecen en el inicio. Podés cambiarlos cuando quieras; no dependen de que haya una sala activa.</p>
+        <form id="community-links-form" class="form community-links-form">
+          <div class="community-admin-grid">
+            <div>
+              <label for="community-whatsapp-url">GRUPO DE WHATSAPP</label>
+              <input id="community-whatsapp-url" type="url" maxlength="300" placeholder="https://chat.whatsapp.com/...">
+              <p class="help">Enlace de invitación al grupo o comunidad.</p>
+            </div>
+            <div>
+              <label for="community-telegram-url">CANAL DE TELEGRAM</label>
+              <input id="community-telegram-url" type="url" maxlength="300" placeholder="https://t.me/...">
+              <p class="help">Enlace del canal o grupo de Telegram.</p>
+            </div>
+            <div>
+              <label for="community-youtube-url">SALA EN VIVO / VIDEO DE YOUTUBE</label>
+              <input id="community-youtube-url" type="url" maxlength="300" placeholder="https://youtube.com/live/...">
+              <p class="help">Enlace del directo o video que querés mostrar en el inicio.</p>
+            </div>
+          </div>
+          <button class="primary-button wide" id="save-community-links" type="submit">GUARDAR ENLACES <span>→</span></button>
+          <p class="form-status" id="community-links-status" aria-live="polite"></p>
+        </form>
+      </section>
     </div>
   </div>
 </section>
@@ -305,6 +334,6 @@
   </nav>
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="./pwa.js?v=salas-pwa-20261221-publish-open1" defer></script>
+<script src="./pwa.js?v=salas-pwa-20261221-communitylinks1" defer></script>
 </body>
 </html>

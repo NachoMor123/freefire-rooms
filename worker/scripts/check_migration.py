@@ -41,6 +41,7 @@ connection.executescript((migration_dir / "0004_mercadopago_payments.sql").read_
 connection.executescript((migration_dir / "0005_player_pin_sessions.sql").read_text(encoding="utf-8"))
 connection.executescript((migration_dir / "0006_registration_windows.sql").read_text(encoding="utf-8"))
 connection.executescript((migration_dir / "0007_rate_limit_cleanup_index.sql").read_text(encoding="utf-8"))
+connection.executescript((migration_dir / "0008_public_community_links.sql").read_text(encoding="utf-8"))
 connection.execute(
     "INSERT INTO sa_player_sessions (session_id, free_fire_id, token_hash) "
     "VALUES ('session-two', '111111', 'hash-two')"
@@ -63,6 +64,24 @@ room_columns = {row[1] for row in connection.execute("PRAGMA table_info(sa_activ
 assert "registration_open_before_minutes" in room_columns
 outbox_columns = {row[1] for row in connection.execute("PRAGMA table_info(sa_room_notification_outbox)").fetchall()}
 assert {"room_id", "event_type", "sent_at", "attempts", "last_error"}.issubset(outbox_columns)
+
+community_link_defaults = connection.execute(
+    "SELECT whatsapp_url, telegram_url, youtube_url FROM sa_public_links WHERE slot = 1"
+).fetchone()
+assert community_link_defaults == ("", "", ""), (
+    "The global community links must exist with empty defaults and must not depend on an active room."
+)
+connection.execute(
+    "UPDATE sa_public_links SET whatsapp_url = ?, telegram_url = ?, youtube_url = ? WHERE slot = 1",
+    ("https://chat.whatsapp.com/example", "https://t.me/example", "https://youtube.com/live/example")
+)
+saved_community_links = connection.execute(
+    "SELECT whatsapp_url, telegram_url, youtube_url FROM sa_public_links WHERE slot = 1"
+).fetchone()
+assert saved_community_links == (
+    "https://chat.whatsapp.com/example", "https://t.me/example", "https://youtube.com/live/example"
+), "The three public community links must be stored independently in D1."
+
 rate_limit_indexes = {
     row[1] for row in connection.execute("PRAGMA index_list(sa_auth_rate_limits)").fetchall()
 }
@@ -151,6 +170,28 @@ api_repository_source = (Path(__file__).resolve().parents[2] / "api-repository.j
 assert '"/v1/admin/room/credentials"' in api_repository_source, (
     "The production repository must call the protected credential publication route."
 )
+
+links_route_source = worker_source.split('async function getCommunityLinks(', 1)[1].split('async function getAdminRoom(', 1)[0]
+assert 'FROM sa_public_links WHERE slot = 1' in links_route_source and 'ON CONFLICT(slot) DO UPDATE' in links_route_source, (
+    "The public links must be persisted globally, not attached to the active room."
+)
+assert 'host === "wa.me"' in links_route_source and 'host === "t.me"' in links_route_source and 'host === "youtu.be"' in links_route_source, (
+    "Admin links must be restricted to HTTPS URLs belonging to the expected platforms."
+)
+assert 'url.pathname === "/v1/community-links"' in worker_source and 'url.pathname === "/v1/admin/community-links"' in worker_source, (
+    "Public reading and admin-only community link routes must exist."
+)
+html_source = (Path(__file__).resolve().parents[2] / "index.html").read_text(encoding="utf-8")
+assert all(f'id="community-{name}"' in html_source for name in ("whatsapp", "telegram", "youtube")), (
+    "The home page must expose the three configurable community cards."
+)
+assert 'id="community-links-form"' in html_source and 'id="community-youtube-url"' in html_source, (
+    "The admin page must include the editable community links form."
+)
+assert "TU PERFIL GUARDADO" not in html_source and "INFORMACIÓN DE CADA SALA" not in html_source and 'class="home-actions"' not in html_source, (
+    "The previous lower profile/status panels must be removed from the home page."
+)
+
 pwa_source = (Path(__file__).resolve().parents[2] / "pwa.js").read_text(encoding="utf-8")
 assert "isInstagramBrowser" in pwa_source and "Instagram" in pwa_source, (
     "The PWA entry gate must recognize Instagram's embedded browser."
@@ -404,3 +445,4 @@ print("OK: rate-limit counters increment within a window and reset in the next w
 print("OK: player PIN columns exist and concurrent device sessions are preserved.")
 print("OK: an already registered player cannot reserve a second seat during a concurrent payment race.")
 print("OK: payment reservations open immediately when the room is published and stop at the scheduled start.")
+print("OK: WhatsApp, Telegram and YouTube links persist globally and require valid HTTPS platform URLs.")

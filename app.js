@@ -8,6 +8,7 @@ const LIVE_SYNC_INTERVAL_MS=120000;
 const rosterCache=new Map();
 const formatDate=value=>value?new Intl.DateTimeFormat("es-AR",{weekday:"short",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}).format(new Date(value)):"Fecha a confirmar";
 let activeRoom=null,currentProfile=null,toastTimer=null,timerInterval=null,liveSyncInterval=null,liveSyncBusy=false,roomSavePending=false,adminFormDirty=false,lastObservedPhase="none",roomIsRegistered=false;
+let communityLinks={whatsappUrl:"",telegramUrl:"",youtubeUrl:""};
 let roomRosterState={roomId:null,items:[],total:0,nextCursor:null,loading:false,loadFailed:false};
 let roomRosterObserver=null;
 let adminRosterState={roomId:null,items:[],total:0,nextCursor:null,loading:false};
@@ -209,6 +210,58 @@ function playerWhatsapp(value){
   const digits=phoneDigits(value);
   return digits.length===10?"https://wa.me/549"+digits:"";
 }
+function checkedCommunityUrl(value,kind){
+  const raw=String(value??"").trim();
+  if(!raw)return "";
+  if(raw.length>300)return null;
+  try{
+    const url=new URL(raw);
+    const host=url.hostname.toLowerCase();
+    if(url.protocol!=="https:"||url.username||url.password)return null;
+    const allowed=kind==="whatsapp"
+      ?host==="wa.me"||host==="whatsapp.com"||host.endsWith(".whatsapp.com")
+      :kind==="telegram"
+        ?host==="t.me"||host==="telegram.me"||host==="telegram.org"||host.endsWith(".telegram.org")
+        :host==="youtu.be"||host==="youtube.com"||host.endsWith(".youtube.com");
+    return allowed?url.href:null;
+  }catch{return null;}
+}
+function readCommunityLinksForm(){
+  const normalized={
+    whatsappUrl:checkedCommunityUrl($("community-whatsapp-url").value,"whatsapp"),
+    telegramUrl:checkedCommunityUrl($("community-telegram-url").value,"telegram"),
+    youtubeUrl:checkedCommunityUrl($("community-youtube-url").value,"youtube")
+  };
+  return Object.values(normalized).some(value=>value===null)?null:normalized;
+}
+function renderCommunityLinks(source){
+  const links={
+    whatsappUrl:checkedCommunityUrl(source?.whatsappUrl,"whatsapp")||"",
+    telegramUrl:checkedCommunityUrl(source?.telegramUrl,"telegram")||"",
+    youtubeUrl:checkedCommunityUrl(source?.youtubeUrl,"youtube")||""
+  };
+  communityLinks=links;
+  const entries=[
+    ["community-whatsapp",links.whatsappUrl],
+    ["community-telegram",links.telegramUrl],
+    ["community-youtube",links.youtubeUrl]
+  ];
+  let visible=0;
+  for(const [id,url] of entries){
+    const anchor=$(id);
+    if(!anchor)continue;
+    anchor.hidden=!url;
+    anchor.href=url||"#";
+    if(url)visible++;
+  }
+  const panel=$("community-links");
+  if(panel)panel.hidden=visible===0;
+  const telegramLink=$("telegram-open");
+  if(telegramLink){
+    telegramLink.hidden=!links.telegramUrl;
+    telegramLink.href=links.telegramUrl||"#";
+  }
+}
 async function rosterPage(roomId,cursor){
   const key=roomId+"|"+String(cursor??"0");
   const cached=rosterCache.get(key);
@@ -253,6 +306,8 @@ function observeRoomRosterSentinel(){
 }
 async function refreshHome(){
   activeRoom=await repository.getActiveRoom();
+  try{renderCommunityLinks(await repository.getCommunityLinks());}
+  catch(error){console.warn("No se pudieron cargar los enlaces de comunidad:",error);renderCommunityLinks({});}
   const total=activeRoom?Number(activeRoom.registeredCount??0):0;
   const phase=roomPhase(activeRoom);
   const noRoom=!activeRoom;
@@ -358,6 +413,8 @@ async function refreshRoom(){
   const previousRoster=roomRosterState;
   const previousRoomUpdatedAt=activeRoom?.updatedAt??null;
   const snapshot=await repository.getRoomSnapshot();
+  try{renderCommunityLinks(await repository.getCommunityLinks());}
+  catch(error){console.warn("No se pudieron cargar los enlaces de comunidad:",error);renderCommunityLinks({});}
   activeRoom=snapshot?.room??null;
   currentProfile=snapshot?.profile??null;
   if(!activeRoom){
@@ -443,6 +500,15 @@ async function refreshRoom(){
 }
 async function refreshAdmin(){
   const snapshot=await repository.getAdminSnapshot();
+  let configuredLinks={whatsappUrl:"",telegramUrl:"",youtubeUrl:""};
+  try{configuredLinks=await repository.getCommunityLinks();renderCommunityLinks(configuredLinks);}
+  catch(error){console.warn("No se pudieron cargar los enlaces configurados:",error);}
+  if(!adminFormDirty){
+    $("community-whatsapp-url").value=configuredLinks.whatsappUrl||"";
+    $("community-telegram-url").value=configuredLinks.telegramUrl||"";
+    $("community-youtube-url").value=configuredLinks.youtubeUrl||"";
+    $("community-links-status").textContent="";
+  }
   const active=snapshot?.room?{...snapshot.room,status:"active"}:null;
   activeRoom=active;
   $("admin-room-title").textContent=active?"EDITAR SALA ACTIVA":"CREAR SALA";
@@ -664,6 +730,38 @@ $("room-form").addEventListener("submit",async event=>{
   }finally{
     roomSavePending=false;
     button.disabled=false;
+  }
+});
+
+$("community-links-form").addEventListener("input",()=>{adminFormDirty=true;});
+$("community-links-form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  if(roomSavePending)return;
+  const links=readCommunityLinksForm();
+  if(!links){
+    $("community-links-status").textContent="Usá enlaces HTTPS válidos de WhatsApp, Telegram y YouTube.";
+    toast("Revisá los enlaces. Cada uno debe pertenecer a su plataforma.");
+    return;
+  }
+  const button=$("save-community-links");
+  roomSavePending=true;
+  button.disabled=true;
+  button.textContent="GUARDANDO ENLACES...";
+  $("community-links-status").textContent="";
+  try{
+    const saved=await repository.saveCommunityLinks(links);
+    renderCommunityLinks(saved);
+    adminFormDirty=false;
+    $("community-links-status").textContent="Enlaces guardados. Ya aparecen en el inicio.";
+    toast("Enlaces de comunidad actualizados.");
+  }catch(error){
+    console.error(error);
+    $("community-links-status").textContent=error.message||"No se pudieron guardar los enlaces.";
+    toast(error.message||"No se pudieron guardar los enlaces.");
+  }finally{
+    roomSavePending=false;
+    button.disabled=false;
+    button.innerHTML="GUARDAR ENLACES <span>→</span>";
   }
 });
 

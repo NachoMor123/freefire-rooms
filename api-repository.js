@@ -131,6 +131,14 @@ export const apiRepository={
     return {...result.profile,playerId:result.profile.playerId||id};
   },
 
+  async getCommunityLinks(){
+    return request("/v1/community-links");
+  },
+
+  async saveCommunityLinks(links){
+    return adminRequest("/v1/admin/community-links",json("PUT",links));
+  },
+
   async getActiveRoom(){
     const token=playerToken();
     return request("/v1/rooms/active",{},token);

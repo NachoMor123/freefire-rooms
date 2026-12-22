@@ -58,6 +58,13 @@ interface RegistrationRow {
   seat_number: number;
 }
 
+interface CommunityLinksRow {
+  whatsapp_url: string;
+  telegram_url: string;
+  youtube_url: string;
+  updated_at: string;
+}
+
 interface PaymentIntentRow {
   id: string;
   room_id: string;
@@ -1364,6 +1371,61 @@ async function requireAdmin(
     : fail("ADMIN_UNAUTHORIZED", "Iniciá sesión como administrador.", 401, cors);
 }
 
+function normalizeCommunityLink(value: unknown, kind: "whatsapp" | "telegram" | "youtube"): string | null {
+  if (typeof value !== "string") return null;
+  const raw = value.trim();
+  if (!raw) return "";
+  if (raw.length > 300) return null;
+  try {
+    const url = new URL(raw);
+    const host = url.hostname.toLowerCase();
+    if (url.protocol !== "https:" || url.username || url.password) return null;
+    const allowed = kind === "whatsapp"
+      ? host === "wa.me" || host === "whatsapp.com" || host.endsWith(".whatsapp.com")
+      : kind === "telegram"
+        ? host === "t.me" || host === "telegram.me" || host === "telegram.org" || host.endsWith(".telegram.org")
+        : host === "youtu.be" || host === "youtube.com" || host.endsWith(".youtube.com");
+    return allowed ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+async function getCommunityLinks(env: Env, cors: Headers): Promise<Response> {
+  const row = await env.DB.prepare(
+    "SELECT whatsapp_url, telegram_url, youtube_url, updated_at FROM sa_public_links WHERE slot = 1 LIMIT 1"
+  ).first<CommunityLinksRow>();
+  return ok({
+    whatsappUrl: row?.whatsapp_url ?? "",
+    telegramUrl: row?.telegram_url ?? "",
+    youtubeUrl: row?.youtube_url ?? "",
+    updatedAt: row?.updated_at ?? null
+  }, cors);
+}
+
+async function saveCommunityLinks(request: Request, env: Env, cors: Headers): Promise<Response> {
+  const body = await readJson(request);
+  const whatsappUrl = normalizeCommunityLink(body?.whatsappUrl, "whatsapp");
+  const telegramUrl = normalizeCommunityLink(body?.telegramUrl, "telegram");
+  const youtubeUrl = normalizeCommunityLink(body?.youtubeUrl, "youtube");
+  if (whatsappUrl === null || telegramUrl === null || youtubeUrl === null) {
+    return fail(
+      "INVALID_COMMUNITY_LINKS",
+      "Usá enlaces HTTPS válidos de WhatsApp, Telegram y YouTube. Cada enlace debe pertenecer a su plataforma.",
+      400,
+      cors
+    );
+  }
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    "INSERT INTO sa_public_links (slot, whatsapp_url, telegram_url, youtube_url, updated_at) " +
+    "VALUES (1, ?, ?, ?, ?) " +
+    "ON CONFLICT(slot) DO UPDATE SET whatsapp_url = excluded.whatsapp_url, " +
+    "telegram_url = excluded.telegram_url, youtube_url = excluded.youtube_url, updated_at = excluded.updated_at"
+  ).bind(whatsappUrl, telegramUrl, youtubeUrl, now).run();
+  return getCommunityLinks(env, cors);
+}
+
 async function getAdminRoom(env: Env, cors: Headers): Promise<Response> {
   const room = await env.DB.prepare(
     "SELECT room_id, starts_at, game_room_id, game_room_password, youtube_video_id, phase, created_at, updated_at " +
@@ -1651,6 +1713,9 @@ export default {
         return ok({ status: "ok", service: "salas-argentina-api" }, cors);
       }
 
+      if (request.method === "GET" && url.pathname === "/v1/community-links") {
+        return await getCommunityLinks(env, cors);
+      }
       if (request.method === "POST" && url.pathname === "/v1/player/register") {
         return await registerPlayer(request, env, ctx, cors);
       }
@@ -1700,6 +1765,9 @@ export default {
 
         if (request.method === "GET" && url.pathname === "/v1/admin/snapshot") {
           return await getAdminSnapshot(env, cors);
+        }
+        if (request.method === "PUT" && url.pathname === "/v1/admin/community-links") {
+          return await saveCommunityLinks(request, env, cors);
         }
         if (request.method === "GET" && url.pathname === "/v1/admin/room") {
           return await getAdminRoom(env, cors);
