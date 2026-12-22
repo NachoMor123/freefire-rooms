@@ -38,7 +38,7 @@
 
   function startApplication() {
     if (appModulePromise) return appModulePromise;
-    appModulePromise = import("./app.js?v=salas-app-20261221-communitylinks1").catch((error) => {
+    appModulePromise = import("./app.js?v=salas-app-20261222-communitylinksfix1").catch((error) => {
       console.error("No se pudo iniciar Salas Argentina:", error);
       root.classList.add("pwa-install-required");
       gate.hidden = false;
