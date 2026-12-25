@@ -1,4 +1,4 @@
-const CACHE_NAME = "sa-shell-20261222-communitylinksfix1";
+const CACHE_NAME = "sa-shell-20261225-muypronto1";
 const SHELL_FILES = [
   "./",
   "./index.html",

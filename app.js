@@ -116,10 +116,10 @@ function formatRoomTimer(startAt){
 }
 function renderRoomTimers(){
   const phase=roomPhase(activeRoom);
-  const value=!activeRoom?"SIN SALA ACTIVA":phase==="processing_payments"?"PROCESANDO PAGOS":formatRoomTimer(activeRoom.startAt);
+  const value=!activeRoom?"MUY PRONTO: SALAS":phase==="processing_payments"?"PROCESANDO PAGOS":formatRoomTimer(activeRoom.startAt);
   if($("home-timer"))$("home-timer").textContent=value;
   if($("room-timer"))$("room-timer").textContent=value;
-  if($("home-status"))$("home-status").textContent=phase==="playing"?"JUGANDO":phase==="processing_payments"?"PROCESANDO PAGOS":activeRoom?(registrationIsOpen(activeRoom)?"INSCRIPCIONES ABIERTAS":"INSCRIPCIONES CERRADAS"):"SIN SALA ACTIVA";
+  if($("home-status"))$("home-status").textContent=phase==="playing"?"JUGANDO":phase==="processing_payments"?"PROCESANDO PAGOS":activeRoom?(registrationIsOpen(activeRoom)?"INSCRIPCIONES ABIERTAS":"INSCRIPCIONES CERRADAS"):"MUY PRONTO: SALAS";
   renderRegistrationAction();
 }
 function startLocalTimer(){
@@ -317,8 +317,8 @@ async function refreshHome(){
   const total=activeRoom?Number(activeRoom.registeredCount??0):0;
   const phase=roomPhase(activeRoom);
   const noRoom=!activeRoom;
-  const buttonLabel=noRoom?"SIN SALA ACTIVA":"VER SALAS Y JUGADORES";
-  $("home-status").textContent=noRoom?"SIN SALA ACTIVA":phase==="playing"?"JUGANDO":phase==="processing_payments"?"PROCESANDO PAGOS":"SALA PUBLICADA";
+  const buttonLabel=noRoom?"MUY PRONTO: SALAS":"VER SALAS Y JUGADORES";
+  $("home-status").textContent=noRoom?"MUY PRONTO: SALAS":phase==="playing"?"JUGANDO":phase==="processing_payments"?"PROCESANDO PAGOS":"SALA PUBLICADA";
   $("home-date").textContent=activeRoom?formatDate(activeRoom.startAt):"Sin fecha programada";
   $("home-count").textContent=activeRoom?total+" / "+APP_CONFIG.maxPlayersPerRoom:"— / "+APP_CONFIG.maxPlayersPerRoom;
   $("open-room").innerHTML=buttonLabel+" <span>↗</span>";
@@ -445,9 +445,9 @@ async function refreshRoom(){
   activeRoom=snapshot?.room??null;
   currentProfile=snapshot?.profile??null;
   if(!activeRoom){
-    $("room-view-title").innerHTML="SIN <em>SALA ACTIVA</em>";
-    $("room-subtitle").textContent="No hay ninguna sala publicada en este momento.";
-    $("room-state").textContent="SIN SALA";
+    $("room-view-title").innerHTML="MUY PRONTO: <em>SALAS</em>";
+    $("room-subtitle").textContent="Estamos preparando las próximas salas.";
+    $("room-state").textContent="MUY PRONTO";
     $("room-layout").hidden=true;
     $("room-empty-state").hidden=false;
     roomIsRegistered=false;
