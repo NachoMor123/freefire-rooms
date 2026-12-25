@@ -42,6 +42,7 @@ connection.executescript((migration_dir / "0005_player_pin_sessions.sql").read_t
 connection.executescript((migration_dir / "0006_registration_windows.sql").read_text(encoding="utf-8"))
 connection.executescript((migration_dir / "0007_rate_limit_cleanup_index.sql").read_text(encoding="utf-8"))
 connection.executescript((migration_dir / "0008_public_community_links.sql").read_text(encoding="utf-8"))
+connection.executescript((migration_dir / "0009_earning_announcement_outbox.sql").read_text(encoding="utf-8"))
 connection.execute(
     "INSERT INTO sa_player_sessions (session_id, free_fire_id, token_hash) "
     "VALUES ('session-two', '111111', 'hash-two')"
@@ -56,6 +57,63 @@ player_auth_columns = {
 assert {"auth_pin_salt", "auth_pin_hash"}.issubset(player_auth_columns), (
     "Player PIN salt and hash fields must exist."
 )
+
+# A Free Fire ID is a global account key: an existing profile and PIN cannot
+# be overwritten by a second public registration attempt.
+connection.execute(
+    "UPDATE sa_players SET nickname = 'Cuenta protegida', mp_alias = 'alias.original', " 
+    "auth_pin_salt = 'salt-original', auth_pin_hash = 'hash-original' WHERE free_fire_id = '111111'"
+)
+duplicate_account = connection.execute(
+    "INSERT INTO sa_players (free_fire_id, nickname, mp_alias, auth_pin_salt, auth_pin_hash) "
+    "VALUES ('111111', 'Impostor', 'alias.impostor', 'salt-new', 'hash-new') "
+    "ON CONFLICT(free_fire_id) DO UPDATE SET nickname = excluded.nickname, mp_alias = excluded.mp_alias, "
+    "auth_pin_salt = excluded.auth_pin_salt, auth_pin_hash = excluded.auth_pin_hash "
+    "WHERE sa_players.nickname IS NULL AND sa_players.auth_pin_hash IS NULL"
+)
+assert duplicate_account.rowcount == 0, "A second registration must not replace an existing Free Fire account."
+protected_account = connection.execute(
+    "SELECT nickname, mp_alias, auth_pin_hash FROM sa_players WHERE free_fire_id = '111111'"
+).fetchone()
+assert protected_account == ("Cuenta protegida", "alias.original", "hash-original"), (
+    "The original player's nickname, Mercado Pago alias and PIN hash must remain unchanged."
+)
+try:
+    connection.execute("INSERT INTO sa_players (free_fire_id) VALUES ('111111')")
+    raise AssertionError("A duplicate Free Fire account ID was accepted.")
+except sqlite3.IntegrityError as error:
+    assert "UNIQUE constraint failed" in str(error)
+
+earning_columns = {
+    row[1] for row in connection.execute("PRAGMA table_info(sa_earning_announcement_outbox)").fetchall()
+}
+assert {"room_id", "free_fire_id", "amount_ars", "status", "attempts", "claimed_at", "sent_at", "last_error"}.issubset(earning_columns), (
+    "The Telegram result outbox must persist delivery and retry state."
+)
+connection.execute(
+    "INSERT INTO sa_earning_announcement_outbox "
+    "(id, room_id, free_fire_id, nickname, seat_number, amount_ars, status) "
+    "VALUES ('earning-one', 'room-one', '111111', 'Cuenta protegida', 1, 1000, 'pending')"
+)
+try:
+    connection.execute(
+        "INSERT INTO sa_earning_announcement_outbox "
+        "(id, room_id, free_fire_id, nickname, seat_number, amount_ars, status) "
+        "VALUES ('earning-duplicate', 'room-one', '111111', 'Impostor', 1, 9000, 'pending')"
+    )
+    raise AssertionError("A duplicate earnings announcement was accepted.")
+except sqlite3.IntegrityError as error:
+    assert "UNIQUE constraint failed" in str(error)
+try:
+    connection.execute(
+        "INSERT INTO sa_earning_announcement_outbox "
+        "(id, room_id, free_fire_id, nickname, seat_number, amount_ars, status) "
+        "VALUES ('earning-below-minimum', 'room-one', '222222', 'Player Two', 2, 999, 'pending')"
+    )
+    raise AssertionError("An earnings amount below ARS 1,000 was accepted.")
+except sqlite3.IntegrityError as error:
+    assert "CHECK constraint failed" in str(error)
+
 room_window = connection.execute(
     "SELECT registration_open_before_minutes FROM sa_active_room WHERE slot = 1"
 ).fetchone()[0]
@@ -104,6 +162,35 @@ assert "reconcileExpiredPaymentIntents" not in checkout_source, (
 reconciliation_source = worker_source.split("async function reconcileExpiredPaymentIntents(", 1)[1].split("async function recoverMercadoPagoPreference(", 1)[0]
 assert "updated_at <= ?" in reconciliation_source and "LIMIT 20" in reconciliation_source, (
     "Scheduled reconciliation must be throttled and bounded per invocation."
+)
+register_source = worker_source.split("async function registerPlayer(", 1)[1].split("async function playerIdFromRequest(", 1)[0]
+assert "validNewPlayerSecret(pin)" in register_source and "sa_players.auth_pin_hash IS NULL" in register_source, (
+    "New registrations need an 8-64 character key and cannot overwrite an account that already has a key."
+)
+login_source = worker_source.split("async function createPlayerSession(", 1)[1].split("async function registerPlayer(", 1)[0]
+assert "validPlayerLoginSecret(pin)" in login_source, (
+    "Legacy six-digit accounts must keep working while new keys are stronger."
+)
+profile_update_source = worker_source.split("async function saveMyProfile(", 1)[1].split("async function getActiveRoom(", 1)[0]
+assert "requirePlayer(request, env, cors)" in profile_update_source and "WHERE free_fire_id = ?" in profile_update_source, (
+    "A player's alias and profile can only be updated by their authenticated Free Fire account session."
+)
+telegram_source = (Path(__file__).resolve().parents[1] / "src" / "telegram.ts").read_text(encoding="utf-8")
+assert "registration.credentialsPublished" in telegram_source and "CREDENCIALES PENDIENTES" in telegram_source, (
+    "The payment notification must clearly distinguish published credentials from pending credentials."
+)
+assert "credentialsPublished: Boolean(roomCredentials?.game_room_id && roomCredentials?.game_room_password)" in worker_source, (
+    "Payment confirmation must read the actual credential publication state at confirmation time."
+)
+earning_queue_source = worker_source.split("async function processEarningAnnouncementQueue(", 1)[1].split("async function queueEarningAnnouncements(", 1)[0]
+assert "await notifyEarningAnnouncement" in earning_queue_source and "setTimeout(resolve, 1100)" in earning_queue_source, (
+    "Telegram result messages must be paced and sent sequentially."
+)
+assert "status = 'sent'" in earning_queue_source and "status = 'failed'" in earning_queue_source, (
+    "The result outbox must record successful messages and terminal failures."
+)
+assert "prevent_room_close_with_pending_earning_announcements" in (migration_dir / "0009_earning_announcement_outbox.sql").read_text(encoding="utf-8"), (
+    "A room must not close while Telegram result messages are still queued."
 )
 client_source = (Path(__file__).resolve().parents[2] / "app.js").read_text(encoding="utf-8")
 assert "LIVE_SYNC_INTERVAL_MS=120000" in client_source, (
@@ -419,6 +506,15 @@ try:
 except sqlite3.IntegrityError:
     pass
 
+try:
+    connection.execute("DELETE FROM sa_active_room WHERE slot = 1")
+    raise AssertionError("A room with pending earnings announcements was closed.")
+except sqlite3.IntegrityError as error:
+    assert "EARNING_ANNOUNCEMENTS_PENDING" in str(error)
+connection.execute(
+    "UPDATE sa_earning_announcement_outbox SET status = 'sent', sent_at = '2026-12-21T00:00:00Z' "
+    "WHERE room_id = 'room-one'"
+)
 connection.execute("DELETE FROM sa_active_room WHERE slot = 1")
 remaining_registrations = connection.execute(
     "SELECT COUNT(*) FROM sa_room_registrations"
@@ -447,3 +543,7 @@ print("OK: player PIN columns exist and concurrent device sessions are preserved
 print("OK: an already registered player cannot reserve a second seat during a concurrent payment race.")
 print("OK: payment reservations open immediately when the room is published and stop at the scheduled start.")
 print("OK: WhatsApp, Telegram and YouTube links persist globally and require valid HTTPS platform URLs.")
+print("OK: Free Fire IDs are unique and an existing player's alias/PIN cannot be replaced by a second registration.")
+print("OK: new player keys accept 8-64 characters while legacy six-digit sign-in remains supported.")
+print("OK: credential-aware Telegram confirmations and sequential, retryable result announcements are guarded.")
+print("OK: earnings announcements reject duplicates and amounts below $1.000 ARS; room closure waits for pending sends.")
