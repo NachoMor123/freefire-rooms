@@ -666,3 +666,47 @@ body:before{
   .copy-credential{width:100%;min-height:42px}
 }
 @media(prefers-reduced-motion:reduce){.credentials-pending{animation:none}}
+
+/* Player key visibility and per-player earnings entry. */
+.password-input-wrap{position:relative;display:flex;align-items:center}
+.password-input-wrap input{padding-right:58px}
+.password-toggle{
+  position:absolute;right:8px;top:50%;transform:translateY(-50%);
+  min-width:42px;min-height:34px;padding:6px;border:1px solid #365d7c;border-radius:7px;
+  background:#102d47;color:#aeeafa;font-size:17px;line-height:1;
+}
+.password-toggle:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.earnings-tools{
+  display:grid;gap:10px;margin-top:18px;padding:15px;border:1px solid #3e956e;
+  border-radius:10px;background:linear-gradient(110deg,#102b35,#102e35 70%,#153b35);
+  box-shadow:inset 4px 0 0 #43c98a;
+}
+.earnings-tools[hidden]{display:none!important}
+.earnings-tools h3{margin:0;color:#8ce9b8;font-family:'Barlow Condensed',sans-serif;font-size:23px;letter-spacing:.06em}
+.earnings-tools>p{margin:0;color:#c0d8d0;font-size:9px;line-height:1.65}
+.earning-controls{
+  grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,.7fr);
+  align-items:end;gap:8px 12px;padding-top:10px;border-top:1px solid #526047;
+}
+.earning-select-label,.earning-amount-label{
+  display:flex;align-items:center;gap:8px;color:#d5e9df;font-size:8px;font-weight:900;letter-spacing:.08em;
+}
+.earning-select-label input{
+  flex:0 0 18px;width:18px;height:18px;min-height:18px;margin:0;accent-color:#50d994;
+}
+.earning-amount-label{display:grid;gap:5px}
+.earning-amount-label input{
+  width:100%;min-width:0;min-height:37px;padding:8px 10px;
+  border:1px solid #4b806c;border-radius:7px;background:#071d25;color:#f2fff8;
+  font-size:11px;outline:none;
+}
+.earning-amount-label input:focus{border-color:#6be4a5;box-shadow:0 0 0 3px #6be4a51c}
+.earning-amount-label input:disabled,.earning-select-label input:disabled{opacity:.6}
+.earning-state{grid-column:1/-1;color:#b8e5ce;font-size:8px;font-weight:900;letter-spacing:.08em}
+.earning-state-sent{color:#78e9aa}
+.earning-state-sending,.earning-state-pending{color:#f3d18c}
+.earning-state-failed{color:#ff9ea8}
+@media(max-width:640px){
+  .earning-controls{grid-template-columns:1fr}
+  .earning-amount-label{max-width:100%}
+}
