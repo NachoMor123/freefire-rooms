@@ -21,6 +21,15 @@ export const demoRepository={
   mode:"demo",
   async getProfile(){return read(KEYS.profile,null);},
   async getCommunityLinks(){return clone(read(KEYS.communityLinks,DEFAULT_COMMUNITY_LINKS));},
+  async getEarningAnnouncementStatus(){
+    return {roomId:null,total:0,pending:0,sending:0,sent:0,failed:0,items:[]};
+  },
+  async queueEarningAnnouncements(){
+    throw new Error("La publicación de resultados en Telegram requiere el modo conectado.");
+  },
+  async retryEarningAnnouncements(){
+    throw new Error("La publicación de resultados en Telegram requiere el modo conectado.");
+  },
   async saveCommunityLinks(links){
     const saved={
       whatsappUrl:String(links?.whatsappUrl||""),
