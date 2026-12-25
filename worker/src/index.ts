@@ -1,4 +1,4 @@
-import { notifyProfileSaved, notifyRegistration, notifyRoomScheduled, notifyRoomState } from "./telegram";
+import { notifyEarningAnnouncement, notifyProfileSaved, notifyRegistration, notifyRoomScheduled, notifyRoomState } from "./telegram";
 import {
   createMercadoPagoPreference,
   getMercadoPagoPreference,
@@ -79,6 +79,21 @@ interface PaymentIntentRow {
   mp_status: string | null;
   mp_status_detail: string | null;
   expires_at: string;
+}
+
+interface EarningAnnouncementRow {
+  id: string;
+  room_id: string;
+  free_fire_id: string;
+  nickname: string;
+  seat_number: number;
+  amount_ars: number;
+  status: "pending" | "sending" | "sent" | "failed";
+  attempts: number;
+  claimed_at: string | null;
+  next_attempt_at: string;
+  sent_at: string | null;
+  last_error: string | null;
 }
 
 interface RateLimitDecision {
@@ -243,6 +258,17 @@ function validFreeFireId(value: unknown): string | null {
   return id.length >= 1 && id.length <= 32 ? id : null;
 }
 
+function validNewPlayerSecret(value: string): boolean {
+  const length = Array.from(value).length;
+  return length >= 8 && length <= 64;
+}
+
+// Keep legacy six-digit accounts usable while requiring stronger secrets for new accounts.
+function validPlayerLoginSecret(value: string): boolean {
+  const length = Array.from(value).length;
+  return (length === 6 && /^\d{6}$/.test(value)) || (length >= 8 && length <= 64);
+}
+
 function roomPhase(room: RoomRow): "published" | "playing" | "processing_payments" {
   if (room.phase === "processing_payments") return room.phase;
   return new Date(room.starts_at).getTime() <= Date.now() ? "playing" : "published";
@@ -296,8 +322,8 @@ async function createPlayerSession(
   const freeFireId = validFreeFireId(body?.freeFireId);
   const pin = typeof body?.pin === "string" ? body.pin : "";
 
-  if (!freeFireId || !/^\d{6}$/.test(pin)) {
-    return fail("INVALID_PLAYER_CREDENTIALS", "Ingresá tu ID de Free Fire y tu clave personal de 6 dígitos.", 400, cors);
+  if (!freeFireId || !validPlayerLoginSecret(pin)) {
+    return fail("INVALID_PLAYER_CREDENTIALS", "Ingresá tu ID y una clave válida. Las claves nuevas tienen entre 8 y 64 caracteres.", 400, cors);
   }
   if (!env.PLAYER_AUTH_SECRET || env.PLAYER_AUTH_SECRET.length < 32) {
     return fail("PLAYER_AUTH_NOT_CONFIGURED", "El acceso de jugadores todavía no está configurado.", 503, cors);
@@ -364,7 +390,7 @@ async function registerPlayer(
   if (!/^\d{10}$/.test(whatsapp)) return fail("INVALID_WHATSAPP", "El WhatsApp debe contener exactamente 10 dígitos.", 400, cors);
   if (!mpAlias || mpAlias.length > 80) return fail("INVALID_MP_ALIAS", "Ingresá un alias de Mercado Pago válido.", 400, cors);
   if (!shareContact) return fail("CONTACT_CONSENT_REQUIRED", "Aceptá compartir tus datos con los demás inscriptos.", 400, cors);
-  if (!/^\d{6}$/.test(pin)) return fail("INVALID_PLAYER_PIN", "Creá una clave personal de 6 dígitos.", 400, cors);
+  if (!validNewPlayerSecret(pin)) return fail("INVALID_PLAYER_PIN", "Creá una clave personal de entre 8 y 64 caracteres.", 400, cors);
 
   const ipLimit = await consumeRateLimit(request, env, "player-register-ip", 10);
   const idLimit = await consumeRateLimit(request, env, "player-register-id:" + freeFireId, 3, true);
@@ -384,7 +410,7 @@ async function registerPlayer(
     "ON CONFLICT(free_fire_id) DO UPDATE SET nickname = excluded.nickname, whatsapp = excluded.whatsapp, " +
     "mp_alias = excluded.mp_alias, share_contact = 1, auth_pin_salt = excluded.auth_pin_salt, " +
     "auth_pin_hash = excluded.auth_pin_hash, updated_at = excluded.updated_at " +
-    "WHERE sa_players.nickname IS NULL"
+    "WHERE sa_players.nickname IS NULL AND sa_players.auth_pin_hash IS NULL"
   ).bind(freeFireId, nickname, whatsapp, mpAlias, salt, pinHash, now, now).run();
 
   if (Number(saved.meta.changes ?? 0) !== 1) {
@@ -493,8 +519,8 @@ async function saveMyProfile(
     if (!env.PLAYER_AUTH_SECRET || env.PLAYER_AUTH_SECRET.length < 32) {
       return fail("PLAYER_AUTH_NOT_CONFIGURED", "El acceso seguro de jugadores todavía no está configurado.", 503, cors);
     }
-    if (!/^\d{6}$/.test(pin)) {
-      return fail("PLAYER_PIN_SETUP_REQUIRED", "Creá tu clave personal de 6 dígitos para proteger tu cuenta.", 400, cors);
+    if (!validNewPlayerSecret(pin)) {
+      return fail("PLAYER_PIN_SETUP_REQUIRED", "Creá una clave personal de entre 8 y 64 caracteres para proteger tu cuenta.", 400, cors);
     }
     pinSalt = base64Url(crypto.getRandomValues(new Uint8Array(16)));
     pinHash = await playerPinHash(playerId, pin, pinSalt, env.PLAYER_AUTH_SECRET);
@@ -825,12 +851,17 @@ async function confirmApprovedPayment(
   const count = await env.DB.prepare(
     "SELECT COUNT(*) AS total FROM sa_room_registrations WHERE room_id = ?"
   ).bind(intent.room_id).first<{ total: number }>();
+  const roomCredentials = await env.DB.prepare(
+    "SELECT game_room_id, game_room_password FROM sa_active_room " +
+    "WHERE slot = 1 AND room_id = ? LIMIT 1"
+  ).bind(intent.room_id).first<{ game_room_id: string; game_room_password: string }>();
 
   ctx.waitUntil(notifyRegistration(env, {
     seatNumber: intent.seat_number,
     registeredCount: Number(count?.total ?? 0),
     freeFireId: intent.free_fire_id,
-    nickname: player?.nickname ?? intent.free_fire_id
+    nickname: player?.nickname ?? intent.free_fire_id,
+    credentialsPublished: Boolean(roomCredentials?.game_room_id && roomCredentials?.game_room_password)
   }).catch(error => console.error("No se pudo notificar el pago confirmado a Telegram:", error)));
 }
 
@@ -1639,6 +1670,215 @@ async function getAdminRoster(
   }, cors);
 }
 
+async function processEarningAnnouncementQueue(env: Env, limit = 8): Promise<void> {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_PUBLIC_CHAT_ID) return;
+
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const staleBefore = new Date(now.getTime() - 5 * 60 * 1000).toISOString();
+  const result = await env.DB.prepare(
+    "SELECT id, room_id, free_fire_id, nickname, seat_number, amount_ars, status, attempts, " +
+    "claimed_at, next_attempt_at, sent_at, last_error " +
+    "FROM sa_earning_announcement_outbox " +
+    "WHERE (status = 'pending' AND next_attempt_at <= ?) " +
+    "OR (status = 'sending' AND claimed_at IS NOT NULL AND claimed_at <= ?) " +
+    "ORDER BY created_at ASC LIMIT ?"
+  ).bind(nowIso, staleBefore, Math.max(1, Math.min(12, limit))).all<EarningAnnouncementRow>();
+
+  const queue = result.results ?? [];
+  for (let index = 0; index < queue.length; index += 1) {
+    const item = queue[index];
+    const claimedAt = new Date().toISOString();
+    const claim = await env.DB.prepare(
+      "UPDATE sa_earning_announcement_outbox SET status = 'sending', " +
+      "attempts = attempts + 1, claimed_at = ?, updated_at = ? " +
+      "WHERE id = ? AND ((status = 'pending' AND next_attempt_at <= ?) " +
+      "OR (status = 'sending' AND claimed_at IS NOT NULL AND claimed_at <= ?))"
+    ).bind(claimedAt, claimedAt, item.id, claimedAt, staleBefore).run();
+
+    if (Number(claim.meta.changes ?? 0) !== 1) continue;
+
+    const attemptNumber = Number(item.attempts ?? 0) + 1;
+    try {
+      await notifyEarningAnnouncement(env, {
+        freeFireId: item.free_fire_id,
+        nickname: item.nickname,
+        seatNumber: item.seat_number,
+        amountArs: item.amount_ars
+      });
+      const sentAt = new Date().toISOString();
+      await env.DB.prepare(
+        "UPDATE sa_earning_announcement_outbox SET status = 'sent', sent_at = ?, " +
+        "claimed_at = NULL, last_error = NULL, updated_at = ? WHERE id = ? AND status = 'sending'"
+      ).bind(sentAt, sentAt, item.id).run();
+    } catch (error) {
+      const message = String(error instanceof Error ? error.message : error).slice(0, 500);
+      const failed = attemptNumber >= 5;
+      const delaySeconds = Math.min(900, 30 * (2 ** Math.max(0, attemptNumber - 1)));
+      const nextAttemptAt = new Date(Date.now() + delaySeconds * 1000).toISOString();
+      const updatedAt = new Date().toISOString();
+      await env.DB.prepare(
+        "UPDATE sa_earning_announcement_outbox SET status = ?, next_attempt_at = ?, " +
+        "claimed_at = NULL, last_error = ?, updated_at = ? WHERE id = ? AND status = 'sending'"
+      ).bind(failed ? "failed" : "pending", nextAttemptAt, message, updatedAt, item.id).run();
+      console.error("No se pudo enviar un resultado a Telegram:", item.id, attemptNumber, message);
+    }
+
+    // Keep Telegram traffic deliberately sequential and paced.
+    if (index < queue.length - 1) {
+      await new Promise<void>(resolve => setTimeout(resolve, 1100));
+    }
+  }
+}
+
+async function queueEarningAnnouncements(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+  cors: Headers
+): Promise<Response> {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_PUBLIC_CHAT_ID) {
+    return fail("TELEGRAM_PUBLIC_CHAT_NOT_CONFIGURED", "Telegram público no está configurado. No se encoló ningún mensaje.", 503, cors);
+  }
+
+  const body = await readJson(request);
+  if (!Array.isArray(body?.items) || body.items.length < 1 || body.items.length > MAX_PLAYERS) {
+    return fail("INVALID_EARNING_ITEMS", "Seleccioná entre 1 y 48 jugadores para publicar sus resultados.", 400, cors);
+  }
+
+  const requested = new Map<string, number>();
+  for (const value of body.items) {
+    const playerId = validFreeFireId((value as Record<string, unknown>)?.freeFireId);
+    const amount = (value as Record<string, unknown>)?.amountArs;
+    if (!playerId || typeof amount !== "number" || !Number.isSafeInteger(amount) ||
+        amount < 1000 || amount > 100000000) {
+      return fail("INVALID_EARNING_AMOUNT", "Cada resultado debe ser un importe entero entre $1.000 y $100.000.000 ARS.", 400, cors);
+    }
+    if (requested.has(playerId)) {
+      return fail("DUPLICATE_EARNING_PLAYER", "Un jugador no puede aparecer dos veces en el mismo envío.", 400, cors);
+    }
+    requested.set(playerId, amount);
+  }
+
+  const room = await env.DB.prepare(
+    "SELECT room_id, phase FROM sa_active_room WHERE slot = 1 LIMIT 1"
+  ).first<{ room_id: string; phase: string }>();
+  if (!room) return fail("NO_ACTIVE_ROOM", "No hay una sala activa para liquidar.", 404, cors);
+  if (room.phase !== "processing_payments") {
+    return fail("ROOM_NOT_PROCESSING_PAYMENTS", "Los resultados se pueden publicar únicamente cuando la sala esté en procesamiento de pagos.", 409, cors);
+  }
+
+  const ids = [...requested.keys()];
+  const placeholders = ids.map(() => "?").join(", ");
+  const roster = await env.DB.prepare(
+    "SELECT r.free_fire_id, p.nickname, r.seat_number " +
+    "FROM sa_room_registrations r JOIN sa_players p ON p.free_fire_id = r.free_fire_id " +
+    "WHERE r.room_id = ? AND r.free_fire_id IN (" + placeholders + ")"
+  ).bind(room.room_id, ...ids).all<{ free_fire_id: string; nickname: string | null; seat_number: number }>();
+  const rosterById = new Map((roster.results ?? []).map(player => [player.free_fire_id, player]));
+  if (rosterById.size !== ids.length) {
+    return fail("PLAYER_NOT_IN_ACTIVE_ROOM", "Uno de los IDs seleccionados no pertenece a la sala activa. Actualizá el listado y volvé a intentar.", 409, cors);
+  }
+
+  const existing = await env.DB.prepare(
+    "SELECT free_fire_id, amount_ars FROM sa_earning_announcement_outbox " +
+    "WHERE room_id = ? AND free_fire_id IN (" + placeholders + ")"
+  ).bind(room.room_id, ...ids).all<{ free_fire_id: string; amount_ars: number }>();
+  for (const row of existing.results ?? []) {
+    if (Number(row.amount_ars) !== requested.get(row.free_fire_id)) {
+      return fail("EARNING_ALREADY_QUEUED", "Uno de los resultados ya fue encolado con otro importe. No se modificó ni se duplicó ningún mensaje.", 409, cors);
+    }
+  }
+
+  const now = new Date().toISOString();
+  const inserts = ids.map(playerId => {
+    const player = rosterById.get(playerId)!;
+    return env.DB.prepare(
+      "INSERT OR IGNORE INTO sa_earning_announcement_outbox " +
+      "(id, room_id, free_fire_id, nickname, seat_number, amount_ars, status, attempts, created_at, updated_at, next_attempt_at) " +
+      "VALUES (?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?, ?)"
+    ).bind(
+      crypto.randomUUID(), room.room_id, playerId, player.nickname ?? playerId,
+      player.seat_number, requested.get(playerId), now, now, now
+    );
+  });
+  const inserted = await env.DB.batch(inserts);
+  const queuedCount = inserted.reduce((total, item) => total + Number(item.meta.changes ?? 0), 0);
+  const alreadyQueuedCount = ids.length - queuedCount;
+
+  if (queuedCount > 0) {
+    ctx.waitUntil(processEarningAnnouncementQueue(env, 8).catch(error =>
+      console.error("No se pudo iniciar la cola de resultados de Telegram:", error)
+    ));
+  }
+
+  return ok({
+    roomId: room.room_id,
+    queuedCount,
+    alreadyQueuedCount,
+    totalSelected: ids.length
+  }, cors, 202);
+}
+
+async function getEarningAnnouncementStatus(env: Env, cors: Headers): Promise<Response> {
+  const room = await env.DB.prepare(
+    "SELECT room_id, phase FROM sa_active_room WHERE slot = 1 LIMIT 1"
+  ).first<{ room_id: string; phase: string }>();
+  if (!room) {
+    return ok({ roomId: null, total: 0, pending: 0, sending: 0, sent: 0, failed: 0, items: [] }, cors);
+  }
+
+  const result = await env.DB.prepare(
+    "SELECT free_fire_id, nickname, seat_number, amount_ars, status, attempts, last_error " +
+    "FROM sa_earning_announcement_outbox WHERE room_id = ? ORDER BY seat_number LIMIT 48"
+  ).bind(room.room_id).all<EarningAnnouncementRow>();
+  const items = (result.results ?? []).map(item => ({
+    playerId: item.free_fire_id,
+    nickname: item.nickname,
+    seatNumber: item.seat_number,
+    amountArs: item.amount_ars,
+    status: item.status,
+    attempts: item.attempts,
+    lastError: item.last_error
+  }));
+  const counts = {
+    total: items.length,
+    pending: items.filter(item => item.status === "pending").length,
+    sending: items.filter(item => item.status === "sending").length,
+    sent: items.filter(item => item.status === "sent").length,
+    failed: items.filter(item => item.status === "failed").length
+  };
+  return ok({ roomId: room.room_id, phase: room.phase, ...counts, items }, cors);
+}
+
+async function retryFailedEarningAnnouncements(
+  env: Env,
+  ctx: ExecutionContext,
+  cors: Headers
+): Promise<Response> {
+  const room = await env.DB.prepare(
+    "SELECT room_id, phase FROM sa_active_room WHERE slot = 1 LIMIT 1"
+  ).first<{ room_id: string; phase: string }>();
+  if (!room) return fail("NO_ACTIVE_ROOM", "No hay una sala activa.", 404, cors);
+  if (room.phase !== "processing_payments") {
+    return fail("ROOM_NOT_PROCESSING_PAYMENTS", "Los reintentos están disponibles durante el procesamiento de pagos.", 409, cors);
+  }
+
+  const now = new Date().toISOString();
+  const updated = await env.DB.prepare(
+    "UPDATE sa_earning_announcement_outbox SET status = 'pending', attempts = 0, " +
+    "next_attempt_at = ?, claimed_at = NULL, last_error = NULL, updated_at = ? " +
+    "WHERE room_id = ? AND status = 'failed'"
+  ).bind(now, now, room.room_id).run();
+  const retryCount = Number(updated.meta.changes ?? 0);
+  if (retryCount > 0) {
+    ctx.waitUntil(processEarningAnnouncementQueue(env, 8).catch(error =>
+      console.error("No se pudo iniciar el reintento de resultados de Telegram:", error)
+    ));
+  }
+  return ok({ retryCount }, cors);
+}
+
 async function finishActiveRoom(env: Env, ctx: ExecutionContext, cors: Headers): Promise<Response> {
   await reconcileExpiredPaymentIntents(env, ctx);
   const pendingPayments = await env.DB.prepare(
@@ -1672,11 +1912,18 @@ async function finishActiveRoom(env: Env, ctx: ExecutionContext, cors: Headers):
 }
 
 async function closeActiveRoom(env: Env, ctx: ExecutionContext, cors: Headers): Promise<Response> {
-  // La condición y el borrado se ejecutan en una sola sentencia.
-  // ON DELETE CASCADE elimina las inscripciones de esta jornada.
-  const deleted = await env.DB.prepare(
-    "DELETE FROM sa_active_room WHERE slot = 1 AND phase = 'processing_payments'"
-  ).run();
+  // A database trigger atomically prevents closing while announcements are pending.
+  let deleted;
+  try {
+    deleted = await env.DB.prepare(
+      "DELETE FROM sa_active_room WHERE slot = 1 AND phase = 'processing_payments'"
+    ).run();
+  } catch (error) {
+    if (String(error instanceof Error ? error.message : error).includes("EARNING_ANNOUNCEMENTS_PENDING")) {
+      return fail("EARNING_ANNOUNCEMENTS_PENDING", "Todavía se están enviando resultados a Telegram. Esperá a que termine la cola antes de cerrar la sala.", 409, cors);
+    }
+    throw error;
+  }
 
   if (Number(deleted.meta.changes ?? 0) === 0) {
     const room = await env.DB.prepare(
@@ -1781,6 +2028,15 @@ export default {
         if (request.method === "GET" && url.pathname === "/v1/admin/roster") {
           return await getAdminRoster(url, env, cors);
         }
+        if (request.method === "POST" && url.pathname === "/v1/admin/earnings/announcements") {
+          return await queueEarningAnnouncements(request, env, ctx, cors);
+        }
+        if (request.method === "GET" && url.pathname === "/v1/admin/earnings/announcements/status") {
+          return await getEarningAnnouncementStatus(env, cors);
+        }
+        if (request.method === "POST" && url.pathname === "/v1/admin/earnings/announcements/retry") {
+          return await retryFailedEarningAnnouncements(env, ctx, cors);
+        }
         if (request.method === "POST" && url.pathname === "/v1/admin/room/finish") {
           return await finishActiveRoom(env, ctx, cors);
         }
@@ -1803,7 +2059,8 @@ export default {
   ): Promise<void> {
     ctx.waitUntil(Promise.all([
       reconcileExpiredPaymentIntents(env, ctx),
-      pruneExpiredRateLimits(env)
+      pruneExpiredRateLimits(env),
+      processEarningAnnouncementQueue(env, 8)
     ]));
   }
 };
