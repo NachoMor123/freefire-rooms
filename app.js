@@ -10,6 +10,11 @@ const formatDate=value=>value?new Intl.DateTimeFormat("es-AR",{weekday:"short",d
 let activeRoom=null,currentProfile=null,toastTimer=null,timerInterval=null,liveSyncInterval=null,liveSyncBusy=false,roomSavePending=false,adminFormDirty=false,lastObservedPhase="none",roomIsRegistered=false;
 let communityLinks={whatsappUrl:"",telegramUrl:"",youtubeUrl:""};
 let communityLinksDirty=false;
+let earningDrafts=new Map();
+let earningAnnouncementItems=new Map();
+let earningAnnouncementStatus={total:0,pending:0,sending:0,sent:0,failed:0,items:[]};
+let earningsPollTimer=null;
+let earningsSubmitPending=false;
 let roomRosterState={roomId:null,items:[],total:0,nextCursor:null,loading:false,loadFailed:false};
 let roomRosterObserver=null;
 let adminRosterState={roomId:null,items:[],total:0,nextCursor:null,loading:false};
@@ -277,11 +282,11 @@ async function rosterPage(roomId,cursor){
   while(rosterCache.size>30)rosterCache.delete(rosterCache.keys().next().value);
   return page;
 }
-async function adminRosterPage(roomId,cursor){
+async function adminRosterPage(roomId,cursor,limit=PAGE_SIZE){
   const method=typeof repository.getAdminRoomRosterPage==="function"
     ?repository.getAdminRoomRosterPage.bind(repository)
     :repository.getRoomRosterPage.bind(repository);
-  const result=await method(roomId,{limit:PAGE_SIZE,cursor:cursor??null});
+  const result=await method(roomId,{limit,cursor:cursor??null});
   return {
     items:Array.isArray(result?.items)?result.items:[],
     total:Number.isFinite(Number(result?.total))?Number(result.total):0,
@@ -377,16 +382,37 @@ async function loadRoomRoster(reset){
 }
 function renderAdminRoster(){
   const state=adminRosterState;
+  const recordingEarnings=Boolean(activeRoom)&&roomPhase(activeRoom)==="processing_payments";
   $("admin-player-count").textContent=state.total+" / "+APP_CONFIG.maxPlayersPerRoom;
   $("admin-roster").innerHTML=state.items.length?state.items.map(p=>{
     const wa=playerWhatsapp(p.whatsapp);
+    const draft=earningDrafts.get(p.playerId)||{selected:false,amount:""};
+    const sent=earningAnnouncementItems.get(p.playerId)||null;
+    const earningDisabled=sent?"disabled":"";
+    const earningState=sent
+      ?"<span class=\"earning-state earning-state-"+esc(sent.status)+"\">"+(
+        sent.status==="sent"?"ENVIADO A TELEGRAM":
+        sent.status==="sending"?"ENVIANDO...":
+        sent.status==="pending"?"EN COLA":
+        "ERROR DE ENVÍO"
+      )+"</span>"
+      :"";
+    const earningControls=recordingEarnings
+      ?"<div class=\"earning-controls\">"+
+        "<label class=\"earning-select-label\"><input type=\"checkbox\" data-earning-select=\""+esc(p.playerId)+"\" "+(draft.selected?"checked ":"")+earningDisabled+"> INCLUIR RESULTADO</label>"+
+        "<label class=\"earning-amount-label\">IMPORTE ARS<input type=\"number\" min=\"1000\" max=\"100000000\" step=\"1\" inputmode=\"numeric\" placeholder=\"Mínimo $1.000\" data-earning-amount=\""+esc(p.playerId)+"\" value=\""+esc(draft.amount)+"\" "+earningDisabled+"></label>"+
+        earningState+
+      "</div>"
+      :"";
     return "<article class=\"admin-player\"><div class=\"admin-player-main\"><strong><span class=\"seat-number-inline\">"+String(p.seatNumber||0).padStart(2,"0")+"</span> "+esc(p.nickname)+"</strong><span>ID "+esc(p.playerId)+"</span></div>"+
       "<div class=\"admin-player-details\"><span>WhatsApp: "+(wa?"<a href=\""+wa+"\" target=\"_blank\" rel=\"noopener\">"+esc(p.whatsapp)+"</a>":"No cargado")+"</span><span>Alias: <b>"+esc(p.mpAlias||"No cargado")+"</b></span></div>"+
-      "<button class=\"copy-alias\" type=\"button\" data-copy-alias=\""+esc(p.mpAlias||"")+"\" "+(p.mpAlias?"":"disabled")+">COPIAR ALIAS</button></article>";
+      "<button class=\"copy-alias\" type=\"button\" data-copy-alias=\""+esc(p.mpAlias||"")+"\" "+(p.mpAlias?"":"disabled")+">COPIAR ALIAS</button>"+
+      earningControls+"</article>";
   }).join(""):"<p class=\"empty\">Todavía no hay jugadores en la sala activa.</p>";
   $("load-more-admin").hidden=!state.nextCursor;
   $("load-more-admin").disabled=state.loading;
   $("load-more-admin").textContent=state.loading?"CARGANDO...":"CARGAR MÁS ↓";
+  updateEarningTools();
 }
 async function loadAdminRoster(reset){
   if(!activeRoom){adminRosterState={roomId:null,items:[],total:0,nextCursor:null,loading:false};renderAdminRoster();return;}
@@ -499,6 +525,129 @@ async function refreshRoom(){
   };
   renderRoomRoster();
 }
+function updateEarningTools(){
+  const panel=$("earnings-tools");
+  if(!panel)return;
+  const visible=Boolean(activeRoom)&&roomPhase(activeRoom)==="processing_payments";
+  panel.hidden=!visible;
+  if(!visible)return;
+  const status=$("earnings-status");
+  const send=$("send-earnings");
+  const retry=$("retry-earnings");
+  const data=earningAnnouncementStatus;
+  if(send)send.disabled=earningsSubmitPending||data.pending>0||data.sending>0;
+  if(retry){
+    retry.hidden=data.failed===0;
+    retry.disabled=earningsSubmitPending;
+  }
+  if(status){
+    if(data.total===0){
+      status.textContent="Cargá un importe por jugador y marcá quiénes querés publicar. El mínimo por resultado es $1.000 ARS.";
+    }else{
+      status.textContent="Telegram: "+data.sent+" enviados · "+(data.pending+data.sending)+" pendientes · "+data.failed+" con error.";
+    }
+  }
+}
+async function refreshEarningAnnouncementStatus(scheduleNextPoll=false){
+  if(!activeRoom||roomPhase(activeRoom)!=="processing_payments"||
+     typeof repository.getEarningAnnouncementStatus!=="function")return;
+  try{
+    const data=await repository.getEarningAnnouncementStatus();
+    earningAnnouncementStatus={
+      total:Number(data?.total??0),
+      pending:Number(data?.pending??0),
+      sending:Number(data?.sending??0),
+      sent:Number(data?.sent??0),
+      failed:Number(data?.failed??0),
+      items:Array.isArray(data?.items)?data.items:[]
+    };
+    earningAnnouncementItems=new Map(earningAnnouncementStatus.items.map(item=>[item.playerId,item]));
+    renderAdminRoster();
+    updateEarningTools();
+    if(earningsPollTimer){clearTimeout(earningsPollTimer);earningsPollTimer=null;}
+    if(scheduleNextPoll&&(earningAnnouncementStatus.pending>0||earningAnnouncementStatus.sending>0)){
+      earningsPollTimer=setTimeout(()=>refreshEarningAnnouncementStatus(true),5000);
+    }
+  }catch(error){
+    console.error("No se pudo consultar el estado de Telegram:",error);
+    const status=$("earnings-status");
+    if(status)status.textContent="No se pudo consultar el estado de los envíos. No vuelvas a enviar todavía: actualizá el panel para verificar.";
+    if(scheduleNextPoll){
+      if(earningsPollTimer)clearTimeout(earningsPollTimer);
+      earningsPollTimer=setTimeout(()=>refreshEarningAnnouncementStatus(true),10000);
+    }
+  }
+}
+async function submitEarningAnnouncements(){
+  if(earningsSubmitPending||!activeRoom||roomPhase(activeRoom)!=="processing_payments")return;
+  const selected=adminRosterState.items.filter(player=>{
+    const draft=earningDrafts.get(player.playerId);
+    return draft?.selected===true;
+  });
+  if(!selected.length){
+    toast("Marcá al menos un jugador con resultado para publicar.");
+    return;
+  }
+  const items=[];
+  for(const player of selected){
+    const draft=earningDrafts.get(player.playerId);
+    const amount=Number(draft?.amount);
+    if(!Number.isSafeInteger(amount)||amount<1000||amount>100000000){
+      toast("Cada jugador seleccionado debe tener un importe entero de al menos $1.000 ARS.");
+      return;
+    }
+    items.push({freeFireId:player.playerId,amountArs:amount});
+  }
+  const button=$("send-earnings");
+  earningsSubmitPending=true;
+  updateEarningTools();
+  if(button)button.textContent="ENCOLANDO RESULTADOS...";
+  try{
+    const result=await repository.queueEarningAnnouncements(items);
+    earningDrafts.clear();
+    adminFormDirty=false;
+    const queued=Number(result?.queuedCount??0);
+    const already=Number(result?.alreadyQueuedCount??0);
+    toast(queued>0
+      ?queued+" resultado(s) encolados para Telegram. Se enviarán uno por uno."
+      :"Los jugadores seleccionados ya estaban en la cola; no se duplicaron mensajes.",6500);
+    await refreshEarningAnnouncementStatus(true);
+    if(already>0){
+      const status=$("earnings-status");
+      if(status)status.textContent+=" "+already+" ya estaban en cola o habían sido enviados.";
+    }
+  }catch(error){
+    console.error("No se pudieron encolar los resultados:",error);
+    toast(error.message||"No se pudieron enviar los resultados a Telegram.");
+  }finally{
+    earningsSubmitPending=false;
+    if(button)button.textContent="ENVIAR RESULTADOS A TELEGRAM";
+    updateEarningTools();
+    renderAdminRoster();
+  }
+}
+async function retryEarningAnnouncements(){
+  if(earningsSubmitPending)return;
+  const button=$("retry-earnings");
+  earningsSubmitPending=true;
+  updateEarningTools();
+  if(button)button.textContent="REINTENTANDO...";
+  try{
+    const result=await repository.retryEarningAnnouncements();
+    toast(Number(result?.retryCount??0)>0
+      ?"Se reintentará el envío de los resultados fallidos."
+      :"No hay mensajes fallidos para reintentar.",5000);
+    await refreshEarningAnnouncementStatus(true);
+  }catch(error){
+    console.error("No se pudieron reintentar los envíos:",error);
+    toast(error.message||"No se pudieron reintentar los envíos.");
+  }finally{
+    earningsSubmitPending=false;
+    if(button)button.textContent="REINTENTAR ENVÍOS FALLIDOS";
+    updateEarningTools();
+  }
+}
+
 async function refreshAdmin(){
   const snapshot=await repository.getAdminSnapshot();
   let configuredLinks={whatsappUrl:"",telegramUrl:"",youtubeUrl:""};
@@ -537,6 +686,11 @@ async function refreshAdmin(){
     $("admin-credentials-status").textContent="Primero programá la fecha y hora de la sala.";
   }
   const roster=snapshot?.roster??{items:[],total:0,nextCursor:null};
+  if(adminRosterState.roomId!==active?.id){
+    earningDrafts.clear();
+    earningAnnouncementItems.clear();
+    earningAnnouncementStatus={total:0,pending:0,sending:0,sent:0,failed:0,items:[]};
+  }
   adminRosterState={
     roomId:active?.id??null,
     items:Array.isArray(roster.items)?roster.items:[],
@@ -544,7 +698,25 @@ async function refreshAdmin(){
     nextCursor:roster.nextCursor??null,
     loading:false
   };
+  if(active&&phase==="processing_payments"&&adminRosterState.nextCursor){
+    try{
+      const page=await adminRosterPage(active.id,adminRosterState.nextCursor,48);
+      adminRosterState.items=adminRosterState.items.concat(page.items);
+      adminRosterState.nextCursor=page.nextCursor;
+    }catch(error){
+      console.error("No se pudo cargar el roster completo para liquidación:",error);
+      toast("No se pudo cargar toda la lista de jugadores. Reintentá actualizar administración.");
+    }
+  }
   renderAdminRoster();
+  if(active&&phase==="processing_payments"){
+    await refreshEarningAnnouncementStatus();
+  }else{
+    if(earningsPollTimer){clearTimeout(earningsPollTimer);earningsPollTimer=null;}
+    earningAnnouncementStatus={total:0,pending:0,sending:0,sent:0,failed:0,items:[]};
+    earningAnnouncementItems.clear();
+    updateEarningTools();
+  }
   if(active&&phase==="playing")$("admin-room-title").textContent="SALA EN JUEGO";
   if(active&&phase==="processing_payments")$("admin-room-title").textContent="SALA FINALIZADA";
 }
@@ -561,12 +733,24 @@ $("preview-open").addEventListener("click",()=>go("room"));
 $("load-more-room").addEventListener("click",()=>loadRoomRoster(false));
 $("load-more-admin").addEventListener("click",()=>loadAdminRoster(false));
 
+$("toggle-player-pin")?.addEventListener("click",()=>{
+  const field=$("player-pin");
+  const button=$("toggle-player-pin");
+  const show=field.type==="password";
+  field.type=show?"text":"password";
+  button.setAttribute("aria-pressed",String(show));
+  button.setAttribute("aria-label",show?"Ocultar clave personal":"Mostrar clave personal");
+  button.textContent=show?"🙈":"👁";
+});
+
 $("player-login")?.addEventListener("click",async()=>{
   const id=$("player-id").value.trim();
   const pin=$("player-pin").value.trim();
   const button=$("player-login");
-  if(!id||!/^\d{6}$/.test(pin)){
-    toast("Ingresá tu ID y tu clave personal de 6 dígitos.");
+  const pinLength=Array.from(pin).length;
+  const validPin=(pinLength===6&&/^\d{6}$/.test(pin))||(pinLength>=8&&pinLength<=64);
+  if(!id||!validPin){
+    toast("Ingresá tu ID y tu clave. Las claves nuevas tienen entre 8 y 64 caracteres.");
     return;
   }
   button.disabled=true;
@@ -823,6 +1007,22 @@ $("admin-roster").addEventListener("click",async event=>{
     toast("No se pudo copiar. Seleccioná el alias manualmente.");
   }
 });
+
+function updateEarningDraftFromInput(event){
+  const select=event.target.closest("[data-earning-select]");
+  const amount=event.target.closest("[data-earning-amount]");
+  if(!select&&!amount)return;
+  const playerId=(select||amount).dataset.earningSelect||(select||amount).dataset.earningAmount;
+  const draft=earningDrafts.get(playerId)||{selected:false,amount:""};
+  if(select)draft.selected=select.checked;
+  if(amount)draft.amount=amount.value;
+  earningDrafts.set(playerId,draft);
+  adminFormDirty=true;
+}
+$("admin-roster").addEventListener("change",updateEarningDraftFromInput);
+$("admin-roster").addEventListener("input",updateEarningDraftFromInput);
+$("send-earnings")?.addEventListener("click",submitEarningAnnouncements);
+$("retry-earnings")?.addEventListener("click",retryEarningAnnouncements);
 
 $("finish-room").addEventListener("click",async()=>{
   if(!activeRoom||roomPhase(activeRoom)!=="playing")return;
