@@ -186,7 +186,7 @@ earning_queue_source = worker_source.split("async function processEarningAnnounc
 assert "await notifyEarningAnnouncement" in earning_queue_source and "setTimeout(resolve, 1100)" in earning_queue_source, (
     "Telegram result messages must be paced and sent sequentially."
 )
-assert "status = 'sent'" in earning_queue_source and "status = 'failed'" in earning_queue_source, (
+assert "status = 'sent'" in earning_queue_source and 'failed ? "failed" : "pending"' in earning_queue_source, (
     "The result outbox must record successful messages and terminal failures."
 )
 assert "prevent_room_close_with_pending_earning_announcements" in (migration_dir / "0009_earning_announcement_outbox.sql").read_text(encoding="utf-8"), (
