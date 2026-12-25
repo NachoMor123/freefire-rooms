@@ -94,7 +94,9 @@ export const apiRepository={
     const id=String(freeFireId||"").trim();
     const secret=String(pin||"").trim();
     if(!id||id.length>32)throw new Error("Ingresá tu ID de Free Fire.");
-    if(!/^\d{6}$/.test(secret))throw new Error("Ingresá tu clave personal de 6 dígitos.");
+    const secretLength=Array.from(secret).length;
+    if(!((secretLength===6&&/^\d{6}$/.test(secret))||(secretLength>=8&&secretLength<=64)))
+      throw new Error("Ingresá tu clave personal. Las claves nuevas tienen entre 8 y 64 caracteres.");
     const result=await request("/v1/player/session",json("POST",{freeFireId:id,pin:secret}));
     if(!result?.token||!result?.profile)throw new Error("El servidor no devolvió una sesión válida.");
     savePlayerSession(id,result.token);
@@ -117,7 +119,8 @@ export const apiRepository={
     }
 
     const secret=String(pin||"").trim();
-    if(!/^\d{6}$/.test(secret))throw new Error("Para crear tu cuenta necesitás una clave personal de 6 dígitos.");
+    const secretLength=Array.from(secret).length;
+    if(secretLength<8||secretLength>64)throw new Error("Para crear tu cuenta usá una clave personal de entre 8 y 64 caracteres.");
     const result=await request("/v1/player/register",json("POST",{
       freeFireId:id,
       nickname:profile.nickname,
@@ -156,6 +159,18 @@ export const apiRepository={
 
   async getAdminSnapshot(){
     return adminRequest("/v1/admin/snapshot");
+  },
+
+  queueEarningAnnouncements(items){
+    return adminRequest("/v1/admin/earnings/announcements",json("POST",{items}));
+  },
+
+  getEarningAnnouncementStatus(){
+    return adminRequest("/v1/admin/earnings/announcements/status");
+  },
+
+  retryEarningAnnouncements(){
+    return adminRequest("/v1/admin/earnings/announcements/retry",json("POST",{}));
   },
 
   createRoom(input){
