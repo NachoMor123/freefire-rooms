@@ -18,6 +18,14 @@ export interface RegistrationNotification {
   registeredCount: number;
   freeFireId: string;
   nickname: string;
+  credentialsPublished: boolean;
+}
+
+export interface EarningAnnouncementNotification {
+  freeFireId: string;
+  nickname: string;
+  seatNumber: number;
+  amountArs: number;
 }
 
 export interface RoomScheduleNotification {
@@ -116,7 +124,10 @@ export async function notifyRegistration(
     `🎮 Jugador: ${registration.nickname}`,
     `🆔 ID: ${registration.freeFireId}`,
     "💰 Importe: $1.400 ARS",
-    "✅ Mercado Pago aprobó y acreditó el pago."
+    "✅ Mercado Pago aprobó y acreditó el pago.",
+    registration.credentialsPublished
+      ? "🔐 ID Y CONTRASEÑA: YA PUBLICADAS. El jugador puede verlas en la app."
+      : "🔒 CREDENCIALES PENDIENTES. Se mostrarán automáticamente en la app cuando administración las publique."
   ].join("\n");
 
   const publicMessage = full
@@ -124,13 +135,18 @@ export async function notifyRegistration(
         "🔴 SALA COMPLETA",
         `🪑 Último lugar: ${seat}/48`,
         `🎮 Jugador: ${registration.nickname}`,
-        "⛔ Inscripciones cerradas."
+        registration.credentialsPublished
+          ? "🔐 Credenciales disponibles para el jugador en la app."
+          : "🔒 Credenciales pendientes de publicación."
       ].join("\n")
     : [
         "🟢 NUEVO LUGAR CONFIRMADO",
         `🪑 Lugar: ${seat}/48`,
         `🎮 Jugador: ${registration.nickname}`,
-        `👥 Confirmados: ${registration.registeredCount}/48`
+        `👥 Confirmados: ${registration.registeredCount}/48`,
+        registration.credentialsPublished
+          ? "🔐 Credenciales disponibles para el jugador en la app."
+          : "🔒 Credenciales pendientes de publicación."
       ].join("\n");
 
   const tasks: Promise<void>[] = [];
@@ -168,4 +184,32 @@ export async function notifyRoomState(
     ? "🏁 SALA FINALIZADA\nLa jornada terminó."
     : "";
   if (message) await sendToConfiguredChats(env, message);
+}
+
+// One message per selected player is sent to the configured public Telegram group.
+// The amount is an admin-recorded result, not a claim that a bank transfer was made.
+export async function notifyEarningAnnouncement(
+  env: TelegramEnv,
+  earning: EarningAnnouncementNotification
+): Promise<void> {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_PUBLIC_CHAT_ID) {
+    throw new Error("TELEGRAM_PUBLIC_CHAT_NOT_CONFIGURED");
+  }
+
+  const amount = new Intl.NumberFormat("es-AR", {
+    maximumFractionDigits: 0
+  }).format(earning.amountArs);
+
+  const message = [
+    "🇦🇷 SALAS ARGENTINA",
+    "🏁 RESULTADO VALIDADO",
+    `🎮 Jugador: ${earning.nickname}`,
+    `🆔 ID Free Fire: ${earning.freeFireId}`,
+    `🪑 Lugar: ${seatLabel(earning.seatNumber)}/48`,
+    `💰 RESULTADO REGISTRADO: $${amount} ARS`,
+    "✅ Importe cargado y validado por administración.",
+    "🔥 ¡Gracias por dejar todo en la partida!"
+  ].join("\n");
+
+  await sendTelegramMessage(env, env.TELEGRAM_PUBLIC_CHAT_ID, message);
 }
