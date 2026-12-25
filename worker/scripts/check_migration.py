@@ -176,11 +176,14 @@ assert "requirePlayer(request, env, cors)" in profile_update_source and "WHERE f
     "A player's alias and profile can only be updated by their authenticated Free Fire account session."
 )
 telegram_source = (Path(__file__).resolve().parents[1] / "src" / "telegram.ts").read_text(encoding="utf-8")
-assert "registration.credentialsPublished" in telegram_source and "CREDENCIALES PENDIENTES" in telegram_source, (
-    "The payment notification must clearly distinguish published credentials from pending credentials."
+assert "registration.credentialsPublished" not in telegram_source and "CREDENCIALES PENDIENTES" not in telegram_source, (
+    "Registration notifications must not mention room credential publication state."
 )
-assert "credentialsPublished: Boolean(roomCredentials?.game_room_id && roomCredentials?.game_room_password)" in worker_source, (
-    "Payment confirmation must read the actual credential publication state at confirmation time."
+assert "NUEVA INSCRIPCIÓN CONFIRMADA" in telegram_source, (
+    "Public Telegram notifications must identify a new confirmed registration."
+)
+assert "credentialsPublished: Boolean(roomCredentials?.game_room_id && roomCredentials?.game_room_password)" not in worker_source, (
+    "Payment confirmation must not query room credentials for registration notifications."
 )
 earning_queue_source = worker_source.split("async function processEarningAnnouncementQueue(", 1)[1].split("async function queueEarningAnnouncements(", 1)[0]
 assert "await notifyEarningAnnouncement" in earning_queue_source and "setTimeout(resolve, 1100)" in earning_queue_source, (
@@ -287,8 +290,15 @@ assert "isInstagramBrowser" in pwa_source and "Instagram" in pwa_source, (
 assert "pwa-external-guide" in (Path(__file__).resolve().parents[2] / "index.html").read_text(encoding="utf-8"), (
     "The Instagram external-browser guide must be present in the entry page."
 )
-assert "credentials-pending" in client_source and "data-copy-credential" in (Path(__file__).resolve().parents[2] / "index.html").read_text(encoding="utf-8"), (
-    "Players need a clear pending-credentials state and copy controls."
+room_html_source = (Path(__file__).resolve().parents[2] / "index.html").read_text(encoding="utf-8")
+assert "credentials-pending" not in client_source and "credentials-policy-note" not in client_source, (
+    "The player room view must not show verbose credential availability explanations."
+)
+assert "data-copy-credential" in room_html_source and "credentials-pending-message" not in room_html_source, (
+    "Published credentials must remain copyable without the long explanatory message."
+)
+assert "MUY PRONTO SE VIENEN SALAS" in client_source and "SE VIENEN NUEVAS SALAS" in room_html_source, (
+    "The empty-room view must clearly announce upcoming rooms."
 )
 
 rate_limit_source = worker_source.split("async function consumeRateLimit(", 1)[1].split("function constantTimeEqual(", 1)[0]
@@ -545,5 +555,5 @@ print("OK: payment reservations open immediately when the room is published and 
 print("OK: WhatsApp, Telegram and YouTube links persist globally and require valid HTTPS platform URLs.")
 print("OK: Free Fire IDs are unique and an existing player's alias/PIN cannot be replaced by a second registration.")
 print("OK: new player keys accept 8-64 characters while legacy six-digit sign-in remains supported.")
-print("OK: credential-aware Telegram confirmations and sequential, retryable result announcements are guarded.")
+print("OK: simple Telegram registration confirmations and sequential, retryable result announcements are guarded.")
 print("OK: earnings announcements reject duplicates and amounts below $1.000 ARS; room closure waits for pending sends.")

@@ -89,16 +89,8 @@ function renderRegistrationAction(){
   if(!button.disabled)button.innerHTML=label+' <span>→</span>';
   const note=$("registration-status-note");
   if(note){
-    const credentialsPublished=roomIsRegistered&&activeRoom.credentialsPublished===true&&
-      Boolean(activeRoom.gameRoomId)&&Boolean(activeRoom.gameRoomPassword);
-    if(roomIsRegistered&&credentialsPublished){
-      note.textContent="Tu lugar está confirmado. Ya podés copiar el ID y la contraseña desde esta misma pantalla.";
-    }else if(roomIsRegistered&&phase==="processing_payments"){
-      note.textContent="Tu lugar quedó registrado. La jornada finalizó y las credenciales no están disponibles.";
-    }else if(roomIsRegistered&&phase==="playing"){
-      note.textContent="Tu lugar está confirmado. La sala ya comenzó; si todavía no ves las credenciales, contactá a administración.";
-    }else if(roomIsRegistered){
-      note.textContent="Tu lugar está confirmado. Administración publicará acá el ID y la contraseña cuando la sala esté creada dentro de Free Fire. Solo los jugadores inscriptos pueden verlos.";
+    if(roomIsRegistered){
+      note.textContent="Tu inscripción está confirmada.";
     }else if(phase==="playing")note.textContent="La sala ya comenzó.";
     else if(phase==="processing_payments")note.textContent="La jornada finalizó.";
      else if(full)note.textContent="La sala completó sus 48 lugares.";
@@ -116,10 +108,10 @@ function formatRoomTimer(startAt){
 }
 function renderRoomTimers(){
   const phase=roomPhase(activeRoom);
-  const value=!activeRoom?"MUY PRONTO: SALAS":phase==="processing_payments"?"PROCESANDO PAGOS":formatRoomTimer(activeRoom.startAt);
+  const value=!activeRoom?"MUY PRONTO SE VIENEN SALAS":phase==="processing_payments"?"PROCESANDO PAGOS":formatRoomTimer(activeRoom.startAt);
   if($("home-timer"))$("home-timer").textContent=value;
   if($("room-timer"))$("room-timer").textContent=value;
-  if($("home-status"))$("home-status").textContent=phase==="playing"?"JUGANDO":phase==="processing_payments"?"PROCESANDO PAGOS":activeRoom?(registrationIsOpen(activeRoom)?"INSCRIPCIONES ABIERTAS":"INSCRIPCIONES CERRADAS"):"MUY PRONTO: SALAS";
+  if($("home-status"))$("home-status").textContent=phase==="playing"?"JUGANDO":phase==="processing_payments"?"PROCESANDO PAGOS":activeRoom?(registrationIsOpen(activeRoom)?"INSCRIPCIONES ABIERTAS":"INSCRIPCIONES CERRADAS"):"MUY PRONTO SE VIENEN SALAS";
   renderRegistrationAction();
 }
 function startLocalTimer(){
@@ -317,8 +309,8 @@ async function refreshHome(){
   const total=activeRoom?Number(activeRoom.registeredCount??0):0;
   const phase=roomPhase(activeRoom);
   const noRoom=!activeRoom;
-  const buttonLabel=noRoom?"MUY PRONTO: SALAS":"VER SALAS Y JUGADORES";
-  $("home-status").textContent=noRoom?"MUY PRONTO: SALAS":phase==="playing"?"JUGANDO":phase==="processing_payments"?"PROCESANDO PAGOS":"SALA PUBLICADA";
+  const buttonLabel=noRoom?"PRÓXIMAS SALAS":"VER SALAS Y JUGADORES";
+  $("home-status").textContent=noRoom?"MUY PRONTO SE VIENEN SALAS":phase==="playing"?"JUGANDO":phase==="processing_payments"?"PROCESANDO PAGOS":"SALA PUBLICADA";
   $("home-date").textContent=activeRoom?formatDate(activeRoom.startAt):"Sin fecha programada";
   $("home-count").textContent=activeRoom?total+" / "+APP_CONFIG.maxPlayersPerRoom:"— / "+APP_CONFIG.maxPlayersPerRoom;
   $("open-room").innerHTML=buttonLabel+" <span>↗</span>";
@@ -445,19 +437,16 @@ async function refreshRoom(){
   activeRoom=snapshot?.room??null;
   currentProfile=snapshot?.profile??null;
   if(!activeRoom){
-    $("room-view-title").innerHTML="MUY PRONTO: <em>SALAS</em>";
-    $("room-subtitle").textContent="Estamos preparando las próximas salas.";
+    $("room-view-title").innerHTML="SE VIENEN <em>NUEVAS SALAS</em>";
+    $("room-subtitle").textContent="Muy pronto.";
     $("room-state").textContent="MUY PRONTO";
     $("room-layout").hidden=true;
     $("room-empty-state").hidden=false;
     roomIsRegistered=false;
     roomRosterState={roomId:null,items:[],total:0,nextCursor:null,loading:false,loadFailed:false};
     if(roomRosterObserver)roomRosterObserver.disconnect();
-    $("credentials-warning").hidden=true;
-    $("room-credentials").hidden=true;
-    $("credentials-pending").hidden=true;
-    $("credentials-policy-note").hidden=true;
-    renderRoomTimers();
+      $("room-credentials").hidden=true;
+        renderRoomTimers();
     return;
   }
   const phase=roomPhase(activeRoom);
@@ -486,16 +475,8 @@ async function refreshRoom(){
     Boolean(activeRoom.gameRoomId) &&
     Boolean(activeRoom.gameRoomPassword);
   $("room-credentials").hidden=!credentialsPublished;
-  $("credentials-pending").hidden=!isRegistered||credentialsPublished||phase==="processing_payments";
-  $("credentials-policy-note").hidden=isRegistered;
   $("game-room-id").textContent=credentialsPublished?activeRoom.gameRoomId:"—";
   $("game-room-password").textContent=credentialsPublished?activeRoom.gameRoomPassword:"—";
-  $("credentials-warning").hidden=!credentialsPublished;
-  if(isRegistered&&!credentialsPublished&&phase!=="processing_payments"){
-    $("credentials-pending-message").textContent=phase==="playing"
-      ?"Tu lugar sigue confirmado, pero la partida ya comenzó y las credenciales todavía no aparecen. Contactá a administración para resolverlo. No vuelvas a pagar."
-      :"Tu pago fue confirmado y tu lugar está reservado. La sala todavía tiene que crearse dentro de Free Fire. Cuando administración publique el ID y la contraseña, aparecerán automáticamente acá. No vuelvas a pagar. Solo los jugadores inscriptos pueden verlos.";
-  }
   renderRegistrationAction();
   const mergedBySeat=new Map();
   for(const player of (first.items||[])){
@@ -674,9 +655,9 @@ async function refreshAdmin(){
     $("admin-game-room-id").value=active.gameRoomId||"";
     $("admin-game-room-password").value=active.gameRoomPassword||"";
     $("admin-credentials-status").textContent=active.credentialsPublished
-      ?"Credenciales publicadas. Solo los jugadores con inscripción confirmada pueden verlas."
-      :"Inscripciones abiertas desde la publicación. Cuando crees la sala dentro de Free Fire, cargá acá el ID y la contraseña.";
-    $("publish-credentials").innerHTML=(active.credentialsPublished?"ACTUALIZAR CREDENCIALES":"PUBLICAR PARA LOS INSCRIPTOS")+" <span>→</span>";
+      ?"Credenciales publicadas."
+      :"Cargá el ID y la contraseña de la sala.";
+    $("publish-credentials").innerHTML=(active.credentialsPublished?"ACTUALIZAR CREDENCIALES":"PUBLICAR CREDENCIALES")+" <span>→</span>";
     $("youtube-live-url").value=active.youtubeVideoId
       ?"https://www.youtube.com/watch?v="+active.youtubeVideoId
       :"";
@@ -972,7 +953,7 @@ $("credentials-form").addEventListener("submit",async event=>{
     await repository.publishRoomCredentials(gameRoomId,gameRoomPassword);
     adminFormDirty=false;
     await refreshAdmin();
-    toast("Credenciales publicadas. Solo los jugadores inscriptos pueden verlas.");
+    toast("Credenciales publicadas.");
   }catch(error){
     console.error(error);
     toast(error.message||"No se pudieron publicar las credenciales.");

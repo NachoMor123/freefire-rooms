@@ -109,7 +109,7 @@
       </div>
 
       <article class="room-preview">
-        <div class="preview-top"><span class="status-light"></span><span id="home-status">SIN SALA ACTIVA</span></div>
+        <div class="preview-top"><span class="status-light"></span><span id="home-status">MUY PRONTO SE VIENEN SALAS</span></div>
         <div class="preview-map bermuda-art">
           <img src="https://gamecoach.gg/games/free-fire/bermuda/images/bermuda-callouts-v3.webp" alt="Mapa de Bermuda de Free Fire" loading="lazy" decoding="async">
           <div class="map-image-shade"></div>
@@ -118,7 +118,7 @@
           <small>48 LUGARES · MODO SOLO</small>
         </div>
         <div class="preview-info"><span id="home-date">Fecha a confirmar</span><strong id="home-count">0 / 48</strong></div>
-        <div class="local-timer" id="home-timer">SIN SALA ACTIVA</div>
+        <div class="local-timer" id="home-timer">MUY PRONTO SE VIENEN SALAS</div>
         <button class="preview-link" id="preview-open" type="button">VER SALA Y JUGADORES <span>↗</span></button>
       </article>
     </div>
@@ -188,8 +188,8 @@
     </div>
     <section class="surface room-empty-state" id="room-empty-state" hidden>
       <span class="empty-state-mark">—</span>
-      <h2>SIN SALA ACTIVA</h2>
-      <p>En este momento no hay ninguna sala publicada.</p>
+      <h2>SE VIENEN NUEVAS SALAS</h2>
+      <p>Muy pronto.</p>
       <span class="empty-state-foot">VOLVÉ A REVISAR MÁS TARDE</span>
     </section>
     <div class="room-layout" id="room-layout">
@@ -200,7 +200,7 @@
           <div class="map-banner-copy"><span>FREE FIRE · MAPA</span><strong>BERMUDA</strong></div>
         </div>
         <div class="room-date" id="room-date">Fecha a confirmar</div>
-        <div class="local-timer room-local-timer" id="room-timer">SIN SALA ACTIVA</div>
+        <div class="local-timer room-local-timer" id="room-timer">MUY PRONTO SE VIENEN SALAS</div>
         <div class="capacity"><strong id="room-count">0</strong><span>/ 48<br>LUGARES<br>RESERVADOS</span></div>
         <div class="credentials" id="room-credentials" hidden>
           <div class="credential-line">
@@ -212,15 +212,6 @@
             <button class="copy-credential" type="button" data-copy-credential="password">COPIAR CONTRASEÑA</button>
           </div>
         </div>
-        <section class="credentials-pending" id="credentials-pending" hidden>
-          <strong>¡TU LUGAR YA ESTÁ CONFIRMADO!</strong>
-          <p id="credentials-pending-message">Tu pago fue confirmado y tu lugar está reservado. La sala todavía tiene que crearse dentro de Free Fire. Cuando administración publique el ID y la contraseña, aparecerán automáticamente acá. No vuelvas a pagar. Solo los jugadores inscriptos pueden verlos.</p>
-        </section>
-        <p class="credentials-policy-note" id="credentials-policy-note">El ID y la contraseña se publicarán en esta pantalla cuando la sala esté creada dentro de Free Fire. Solo los jugadores con inscripción confirmada podrán verlos.</p>
-        <p class="credentials-warning" id="credentials-warning" hidden>
-          <strong>🔒 ESTAS CREDENCIALES SON PERSONALES.</strong>
-          No compartas el ID ni la contraseña. Están disponibles únicamente para jugadores con inscripción confirmada.
-        </p>
         <button class="primary-button wide" id="register-room" type="button" disabled>INSCRIPCIONES CERRADAS</button>
         <p class="help" id="registration-status-note">Las inscripciones están abiertas desde que se publica la sala.</p>
         <p class="registration-policy">Si Salas Argentina cancela la sala, te reintegramos el pago. Si decidís no participar, no hay reintegro, salvo los derechos legales aplicables.</p>
@@ -277,7 +268,7 @@
         </form>
         <section class="admin-credentials-panel" id="admin-credentials-panel" hidden>
           <h3>PUBLICAR ID Y CONTRASEÑA</h3>
-          <p>Cuando crees la sala dentro de Free Fire, cargá acá el ID y la contraseña. Al publicarlos, aparecerán automáticamente en la aplicación solo para los jugadores con inscripción confirmada. Si ya están publicados, podés actualizarlos desde acá.</p>
+          <p>Cargá los datos de la sala y publicalos cuando esté lista.</p>
           <p class="admin-credentials-status" id="admin-credentials-status" aria-live="polite"></p>
           <form id="credentials-form">
             <label for="admin-game-room-id">ID DE SALA DE FREE FIRE</label>
@@ -344,6 +335,6 @@
   </nav>
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="./pwa.js?v=salas-pwa-20261222-communitylinksfix1" defer></script>
+<script src="./pwa.js?v=salas-pwa-20261225-simplemessages1" defer></script>
 </body>
 </html>

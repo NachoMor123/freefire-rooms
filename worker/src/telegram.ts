@@ -18,7 +18,6 @@ export interface RegistrationNotification {
   registeredCount: number;
   freeFireId: string;
   nickname: string;
-  credentialsPublished: boolean;
 }
 
 export interface EarningAnnouncementNotification {
@@ -124,10 +123,7 @@ export async function notifyRegistration(
     `🎮 Jugador: ${registration.nickname}`,
     `🆔 ID: ${registration.freeFireId}`,
     "💰 Importe: $1.400 ARS",
-    "✅ Mercado Pago aprobó y acreditó el pago.",
-    registration.credentialsPublished
-      ? "🔐 ID Y CONTRASEÑA: YA PUBLICADAS. El jugador puede verlas en la app."
-      : "🔒 CREDENCIALES PENDIENTES. Se mostrarán automáticamente en la app cuando administración las publique."
+    "✅ Mercado Pago aprobó y acreditó el pago."
   ].join("\n");
 
   const publicMessage = full
@@ -135,18 +131,13 @@ export async function notifyRegistration(
         "🔴 SALA COMPLETA",
         `🪑 Último lugar: ${seat}/48`,
         `🎮 Jugador: ${registration.nickname}`,
-        registration.credentialsPublished
-          ? "🔐 Credenciales disponibles para el jugador en la app."
-          : "🔒 Credenciales pendientes de publicación."
+        `👥 Confirmados: ${registration.registeredCount}/48`
       ].join("\n")
     : [
-        "🟢 NUEVO LUGAR CONFIRMADO",
+        "🟢 NUEVA INSCRIPCIÓN CONFIRMADA",
         `🪑 Lugar: ${seat}/48`,
         `🎮 Jugador: ${registration.nickname}`,
-        `👥 Confirmados: ${registration.registeredCount}/48`,
-        registration.credentialsPublished
-          ? "🔐 Credenciales disponibles para el jugador en la app."
-          : "🔒 Credenciales pendientes de publicación."
+        `👥 Confirmados: ${registration.registeredCount}/48`
       ].join("\n");
 
   const tasks: Promise<void>[] = [];
@@ -170,7 +161,6 @@ export async function notifyRoomScheduled(
     "🪑 Capacidad: 48 jugadores.",
     `🕒 Inicio: ${argentinaDateTime(schedule.startAt)}`,
     "🔓 Podés reservar tu lugar desde ahora.",
-    "🔐 Cuando se cree la sala, el ID y la contraseña aparecerán dentro de la app. Solo podrán verlos los jugadores inscriptos con su lugar confirmado.",
     appUrl
   ].join("\n");
   await sendToConfiguredChats(env, message);

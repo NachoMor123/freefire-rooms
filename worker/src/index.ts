@@ -851,17 +851,11 @@ async function confirmApprovedPayment(
   const count = await env.DB.prepare(
     "SELECT COUNT(*) AS total FROM sa_room_registrations WHERE room_id = ?"
   ).bind(intent.room_id).first<{ total: number }>();
-  const roomCredentials = await env.DB.prepare(
-    "SELECT game_room_id, game_room_password FROM sa_active_room " +
-    "WHERE slot = 1 AND room_id = ? LIMIT 1"
-  ).bind(intent.room_id).first<{ game_room_id: string; game_room_password: string }>();
-
   ctx.waitUntil(notifyRegistration(env, {
     seatNumber: intent.seat_number,
     registeredCount: Number(count?.total ?? 0),
     freeFireId: intent.free_fire_id,
-    nickname: player?.nickname ?? intent.free_fire_id,
-    credentialsPublished: Boolean(roomCredentials?.game_room_id && roomCredentials?.game_room_password)
+    nickname: player?.nickname ?? intent.free_fire_id
   }).catch(error => console.error("No se pudo notificar el pago confirmado a Telegram:", error)));
 }
 
