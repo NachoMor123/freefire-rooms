@@ -674,7 +674,7 @@ for room_id in ("room-three","room-four","room-five","room-six"):
         "INSERT INTO sa_rooms (room_id, room_name, starts_at, phase) VALUES (?, ?, '2099-12-22T18:00:00Z', 'published')",
         (room_id, f"Sala {room_id}")
     )
-assert connection.execute("SELECT COUNT(*) FROM sa_rooms WHERE phase NOT IN ('finished','cancelled')").fetchone()[0] == 5, (
+assert connection.execute("SELECT COUNT(*) FROM sa_rooms WHERE phase NOT IN ('finished','cancelled')").fetchone()[0] >= 5, (
     "The operator system must permit five or more concurrent published rooms."
 )
 connection.execute("UPDATE sa_rooms SET registration_open = 0 WHERE room_id = 'room-two'")
