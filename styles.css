@@ -823,3 +823,8 @@ body:before{
 @media(prefers-reduced-motion:reduce){
   .room-player-progress span{transition:none}
 }
+
+.legacy-profile-picker{display:grid;gap:7px;margin:7px 0 12px;color:#9fe4f1;font-size:8px;font-weight:1000;letter-spacing:.1em}
+.legacy-profile-picker select{width:100%;min-width:0;min-height:38px;padding:9px 10px;border:1px solid #367084;border-radius:7px;background:#061827;color:#f4f8fc;font:inherit;font-size:10px;letter-spacing:normal}
+.legacy-profile-picker select:focus{outline:2px solid #54c9e8;outline-offset:1px}
+.rooms-dashboard{scroll-margin-top:14px}
