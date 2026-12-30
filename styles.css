@@ -13,7 +13,7 @@
   --blue:#207fda;
   --gold:#f2bd69;
   --danger:#f27b86;
-  --bermuda-map:url("https://gamecoach.gg/games/free-fire/bermuda/images/bermuda-callouts-v3.webp");
+  --bermuda-map:url("./bermuda-bg.svg");
   font-family:Manrope,system-ui,sans-serif;
 }
 *{box-sizing:border-box}
@@ -1007,3 +1007,66 @@ button:disabled{cursor:not-allowed;opacity:.55}
  .admin-player-list{max-height:390px}
 }
 @media(prefers-reduced-motion:reduce){.app-splash-bar:after{animation:none}}
+
+/* Mobile ranking correction and an explicit, dismissible PWA install invitation. */
+.sa-install-prompt{
+  position:fixed;z-index:2500;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));
+  width:min(560px,calc(100% - 24px));margin:0 auto;padding:13px 12px;
+  display:grid;grid-template-columns:minmax(0,1fr) auto 32px;align-items:center;gap:10px;
+  border:1px solid #3986ad;border-radius:13px;
+  background:linear-gradient(135deg,#102e49f5,#061a2df7 78%);
+  box-shadow:0 16px 46px #000b,inset 0 1px #ffffff14;
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+}
+.sa-install-prompt[hidden],.sa-install-help[hidden]{display:none!important}
+.sa-install-copy{display:grid;gap:4px;min-width:0}
+.sa-install-copy strong{color:#f4fbff;font-size:11px;font-weight:1000;letter-spacing:.02em}
+.sa-install-copy span{color:#b6d0df;font-size:9px;line-height:1.45}
+.sa-install-button{min-height:38px;padding:9px 12px;border:1px solid #77dcf5;border-radius:8px;background:linear-gradient(110deg,#087ebc,#43c4eb);color:#041827;font-size:8px;font-weight:1000;letter-spacing:.1em;white-space:nowrap}
+.sa-install-close{width:32px;height:32px;border:1px solid #426a83;border-radius:8px;background:#071a2c;color:#c8e5f2;font-size:20px;line-height:1}
+.sa-install-help{grid-column:1/-1;margin:0;padding:10px 11px;border-top:1px solid #315979;color:#d5e8f2;font-size:10px;line-height:1.6}
+@media(max-width:640px){
+  .public-player-podium .public-player{
+    display:grid;grid-template-columns:38px minmax(0,1fr);
+    grid-template-areas:"rank main" ". contacts";
+    align-items:center;column-gap:10px;row-gap:9px;
+    min-height:0;padding:12px 11px;
+  }
+  .public-player-podium .public-rank{grid-area:rank;width:38px;flex:none}
+  .public-player-podium .public-rank strong{font-size:30px}
+  .public-player-podium .public-player-main{grid-area:main;min-width:0;width:100%;flex:none;gap:7px}
+  .public-player-podium .public-player-name{display:block;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+  .public-player-podium .public-player-stats{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+    width:100%;min-width:0;gap:8px;flex-wrap:nowrap;
+  }
+  .public-player-podium .public-player-stats>span{min-width:0;white-space:nowrap;letter-spacing:.04em}
+  .public-player-podium .public-player-stats>b{margin:0;text-align:right;white-space:nowrap;font-size:12px}
+  .public-player-podium .player-contact-actions{
+    grid-area:contacts;grid-column:2;width:100%;min-width:0;flex:none;
+    display:flex;justify-content:flex-end;align-items:center;gap:6px;flex-wrap:wrap;
+  }
+  .public-player-scroll{max-height:270px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  .public-player-scroll .public-player{
+    display:grid;grid-template-columns:32px minmax(0,1fr);
+    grid-template-areas:"rank main" ". contacts";
+    align-items:center;column-gap:9px;row-gap:7px;min-height:0;padding:10px;
+  }
+  .public-player-scroll .public-rank{grid-area:rank;width:32px;flex:none}
+  .public-player-scroll .public-rank strong{font-size:24px}
+  .public-player-scroll .public-player-main{grid-area:main;min-width:0;width:100%;flex:none;gap:5px}
+  .public-player-scroll .public-player-name{max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .public-player-scroll .public-player-stats{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;min-width:0;width:100%}
+  .public-player-scroll .public-player-stats>span{white-space:nowrap}
+  .public-player-scroll .public-player-stats>b{margin:0;text-align:right;white-space:nowrap}
+  .public-player-scroll .player-contact-actions{
+    grid-area:contacts;grid-column:2;width:100%;min-width:0;flex:none;
+    justify-content:flex-end;gap:5px;flex-wrap:wrap;
+  }
+  .player-whatsapp-link,.player-instagram-link{min-height:32px;padding:7px 9px;font-size:7px}
+  .welcome-brand-art,.app-splash{display:none!important}
+  .sa-install-prompt{left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));width:auto;grid-template-columns:minmax(0,1fr) auto 30px;gap:8px;padding:11px 10px}
+  .sa-install-copy strong{font-size:10px}
+  .sa-install-copy span{font-size:8px}
+  .sa-install-button{padding:8px 9px;font-size:7px}
+}
