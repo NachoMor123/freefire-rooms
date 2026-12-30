@@ -160,6 +160,22 @@ async function refreshRooms(){
 }
 function updateTimers(){
   greeting();
+  const now=Date.now();
+  let homeChanged=false,adminChanged=false;
+  for(const room of rooms){
+    if(room.phase==="published"&&new Date(room.startAt).getTime()<=now){
+      room.phase="playing";
+      homeChanged=true;
+    }
+  }
+  for(const room of adminRooms){
+    if(room.phase==="published"&&new Date(room.startAt).getTime()<=now){
+      room.phase="playing";
+      adminChanged=true;
+    }
+  }
+  if(homeChanged&&$("view-home").classList.contains("active"))renderHome();
+  if(adminChanged&&$("view-admin").classList.contains("active"))renderAdmin();
   const allRooms=[...rooms,...adminRooms];
   document.querySelectorAll("[data-room-timer]").forEach(node=>{
     const room=allRooms.find(item=>item.id===node.dataset.roomTimer);
