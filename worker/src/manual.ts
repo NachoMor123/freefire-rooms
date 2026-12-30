@@ -140,8 +140,10 @@ async function getPublicRooms(env: ManualEnv, cors: Headers): Promise<Response> 
     "(SELECT COALESCE(SUM(kills), 0) FROM sa_room_entries e WHERE e.room_id = r.room_id) AS total_kills, " +
     "(SELECT COALESCE(SUM(amount_ars), 0) FROM sa_room_entries e WHERE e.room_id = r.room_id) AS total_payout_ars " +
     "FROM sa_rooms r WHERE r.phase <> 'cancelled' " +
-    "AND (r.phase <> 'finished' OR NOT EXISTS (" +
-    "SELECT 1 FROM sa_rooms active WHERE active.phase NOT IN ('finished', 'cancelled'))) " +
+    "AND (r.phase <> 'finished' OR (" +
+    "NOT EXISTS (SELECT 1 FROM sa_rooms active WHERE active.phase NOT IN ('finished', 'cancelled')) " +
+    "AND r.room_id = (SELECT room_id FROM sa_rooms WHERE phase = 'finished' " +
+    "ORDER BY finished_at DESC, starts_at DESC LIMIT 1))) " +
     "ORDER BY CASE " +
     "WHEN r.phase = 'published' AND r.starts_at > ? THEN 0 " +
     "WHEN r.phase = 'published' THEN 1 " +
@@ -372,12 +374,12 @@ async function changeManualRoomPhase(
     : room.phase;
   const now = new Date().toISOString();
   if (next === "playing") {
-    if (current !== "published" || new Date(room.starts_at).getTime() > Date.now()) {
+    if (new Date(room.starts_at).getTime() > Date.now() || !["published", "playing"].includes(room.phase)) {
       return manualFail("ROOM_NOT_READY", "La sala pasa a EN JUEGO al llegar la hora programada.", 409, cors);
     }
     await env.DB.prepare(
-      "UPDATE sa_rooms SET phase = 'playing', updated_at = ? WHERE room_id = ? AND phase = 'published'"
-    ).bind(now, roomId).run();
+      "UPDATE sa_rooms SET phase = 'playing', updated_at = ? WHERE room_id = ? AND phase = 'published' AND starts_at <= ?"
+    ).bind(now, roomId, now).run();
   } else if (next === "processing_payments") {
     if (current !== "playing") return manualFail("ROOM_NOT_PLAYING", "La sala debe estar en juego antes de procesar pagos.", 409, cors);
     await env.DB.prepare(
@@ -414,8 +416,8 @@ async function updateManualRoom(
     "FROM sa_rooms r WHERE room_id = ?"
   ).bind(roomId).first<{ phase: string; starts_at: string; total: number }>();
   if (!existing) return manualFail("ROOM_NOT_FOUND", "No encontramos esa sala.", 404, cors);
-  if (existing.phase !== "published" || Number(existing.total) > 0) {
-    return manualFail("ROOM_LOCKED", "La sala solo se puede editar antes de cargar jugadores.", 409, cors);
+  if (existing.phase !== "published" || new Date(existing.starts_at).getTime() <= Date.now() || Number(existing.total) > 0) {
+    return manualFail("ROOM_LOCKED", "La sala solo se puede editar antes de su horario de inicio y antes de cargar jugadores.", 409, cors);
   }
   await env.DB.prepare(
     "UPDATE sa_rooms SET room_name = ?, starts_at = ?, youtube_video_id = ?, updated_at = ? " +
