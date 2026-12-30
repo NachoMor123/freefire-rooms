@@ -10,6 +10,9 @@ let adminProfiles=[];
 let toastTimer=null;
 let syncTimer=null;
 let adminBusy=false;
+let adminHistoryOffset=0;
+let adminHistoryHasMore=false;
+let adminHistoryLoading=false;
 
 function esc(value){
   return String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
@@ -262,14 +265,29 @@ function renderAdmin(){
   }
   root.innerHTML=adminRooms.map(renderAdminRoom).join("");
 }
-async function refreshAdmin(){
+async function refreshAdmin(resetHistory=true){
   if(adminBusy||!sessionStorage.getItem("sa.admin.token.v2"))return;
   adminBusy=true;
+  if(resetHistory){
+    adminHistoryOffset=0;
+    adminHistoryHasMore=false;
+    adminRooms=[];
+    adminProfiles=[];
+  }
   try{
-    const result=await repository.getAdminRooms();
-    adminRooms=Array.isArray(result?.rooms)?result.rooms:[];
-    adminProfiles=Array.isArray(result?.profiles)?result.profiles:[];
+    const result=await repository.getAdminRooms({offset:0});
+    const freshRooms=Array.isArray(result?.rooms)?result.rooms:[];
+    if(resetHistory){
+      adminRooms=freshRooms;
+    }else{
+      const freshIds=new Set(freshRooms.map(room=>room.id));
+      adminRooms=[...freshRooms,...adminRooms.filter(room=>!freshIds.has(room.id))];
+    }
+    if(Array.isArray(result?.profiles)&&result.profiles.length)adminProfiles=result.profiles;
+    adminHistoryOffset=Math.max(adminHistoryOffset,Number(result?.page?.nextOffset??freshRooms.length));
+    adminHistoryHasMore=Boolean(result?.page?.hasMore);
     renderAdmin();
+    $("load-more-history").hidden=!adminHistoryHasMore;
     $("admin-status").textContent="";
   }catch(error){
     console.error("No se pudieron cargar las salas de administración:",error);
@@ -277,6 +295,32 @@ async function refreshAdmin(){
     if(error?.status===401){repository.logoutAdmin();setView("login");}
   }finally{
     adminBusy=false;
+  }
+}
+async function loadMoreHistory(){
+  const button=$("load-more-history");
+  if(adminHistoryLoading||!adminHistoryHasMore||!sessionStorage.getItem("sa.admin.token.v2"))return;
+  adminHistoryLoading=true;
+  button.disabled=true;
+  const original=button.textContent;
+  button.textContent="CARGANDO HISTORIAL...";
+  try{
+    const result=await repository.getAdminRooms({offset:adminHistoryOffset});
+    const pageRooms=Array.isArray(result?.rooms)?result.rooms:[];
+    const knownIds=new Set(adminRooms.map(room=>room.id));
+    adminRooms=[...adminRooms,...pageRooms.filter(room=>!knownIds.has(room.id))];
+    adminHistoryOffset=Number(result?.page?.nextOffset??(adminHistoryOffset+pageRooms.length));
+    adminHistoryHasMore=Boolean(result?.page?.hasMore);
+    renderAdmin();
+    button.hidden=!adminHistoryHasMore;
+    $("admin-status").textContent="";
+  }catch(error){
+    console.error("No se pudo cargar más historial:",error);
+    $("admin-status").textContent=error.message||"No se pudo cargar más historial.";
+  }finally{
+    adminHistoryLoading=false;
+    button.disabled=false;
+    button.textContent=original;
   }
 }
 async function createRoom(event){
@@ -400,7 +444,7 @@ function startPeriodicSync(){
   syncTimer=setInterval(()=>{
     if(document.visibilityState!=="visible"||!navigator.onLine)return;
     if($("view-home").classList.contains("active"))refreshRooms();
-    if($("view-admin").classList.contains("active"))refreshAdmin();
+    if($("view-admin").classList.contains("active"))refreshAdmin(false);
   },LIVE_SYNC_INTERVAL_MS);
 }
 function bindUi(){
@@ -443,7 +487,8 @@ function bindUi(){
     setView("home");
     showToast("Sesión de administración cerrada.");
   });
-  $("refresh-admin").addEventListener("click",refreshAdmin);
+  $("refresh-admin").addEventListener("click",()=>refreshAdmin(true));
+  $("load-more-history").addEventListener("click",loadMoreHistory);
   $("public-rooms").addEventListener("click",event=>{
     if(event.target.closest("#retry-rooms"))refreshRooms();
   });
