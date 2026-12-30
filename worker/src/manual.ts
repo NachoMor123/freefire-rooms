@@ -87,7 +87,6 @@ function manualRoomDto(room: ManualRoomRow, entries: ManualEntryRow[], admin: bo
       }
     : {
         nickname: entry.nickname,
-        freeFireId: entry.free_fire_id,
         seatNumber: entry.seat_number
       });
   return {
@@ -491,12 +490,11 @@ export async function handleManualPublicWithRoster(
   ).bind(roomId).first<{ room_id: string }>();
   if (!exists) return manualFail("ROOM_NOT_FOUND", "No encontramos esa sala.", 404, cors);
   const result = await env.DB.prepare(
-    "SELECT nickname, free_fire_id, seat_number FROM sa_room_entries WHERE room_id = ? ORDER BY seat_number LIMIT 48"
-  ).bind(roomId).all<{ nickname: string; free_fire_id: string; seat_number: number }>();
+    "SELECT nickname, seat_number FROM sa_room_entries WHERE room_id = ? ORDER BY seat_number LIMIT 48"
+  ).bind(roomId).all<{ nickname: string; seat_number: number }>();
   return manualJson({
     players: (result.results ?? []).map(entry => ({
       nickname: entry.nickname,
-      freeFireId: entry.free_fire_id,
       seatNumber: entry.seat_number
     }))
   }, 200, cors, "public, max-age=10, s-maxage=20, stale-while-revalidate=45");
