@@ -1,4 +1,4 @@
-const CACHE_NAME = "sa-shell-manual-20261230-v2";
+const CACHE_NAME = "sa-shell-manual-20261230-v3";
 const SHELL_FILES = [
   "./",
   "./index.html",
