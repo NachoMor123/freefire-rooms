@@ -139,11 +139,16 @@ async function getPublicRooms(env: ManualEnv, cors: Headers): Promise<Response> 
     "(SELECT COUNT(*) FROM sa_room_entries e WHERE e.room_id = r.room_id) AS registered_count, " +
     "(SELECT COALESCE(SUM(kills), 0) FROM sa_room_entries e WHERE e.room_id = r.room_id) AS total_kills, " +
     "(SELECT COALESCE(SUM(amount_ars), 0) FROM sa_room_entries e WHERE e.room_id = r.room_id) AS total_payout_ars " +
-    "FROM sa_rooms r WHERE r.phase NOT IN ('finished', 'cancelled') " +
+    "FROM sa_rooms r WHERE r.phase <> 'cancelled' " +
+    "AND (r.phase <> 'finished' OR NOT EXISTS (" +
+    "SELECT 1 FROM sa_rooms active WHERE active.phase NOT IN ('finished', 'cancelled'))) " +
     "ORDER BY CASE " +
     "WHEN r.phase = 'published' AND r.starts_at > ? THEN 0 " +
     "WHEN r.phase = 'published' THEN 1 " +
-    "WHEN r.phase = 'playing' THEN 2 ELSE 3 END, r.starts_at ASC LIMIT 2"
+    "WHEN r.phase = 'playing' THEN 2 " +
+    "WHEN r.phase = 'processing_payments' THEN 3 ELSE 4 END, " +
+    "CASE WHEN r.phase = 'finished' THEN r.starts_at END DESC, " +
+    "CASE WHEN r.phase <> 'finished' THEN r.starts_at END ASC LIMIT 2"
   ).bind(now).all<ManualRoomRow>();
   const rooms = result.results ?? [];
   const entries = await loadEntries(env, rooms.map(room => room.room_id), false);
