@@ -16,9 +16,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=Manrope:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles.css?v=salas-ui-sa-hotfix-20261230-v1">
+<link rel="stylesheet" href="./styles.css?v=sa-ux-instagram-scroll-brand-20261230-v1">
 </head>
 <body>
+<div class="app-splash" id="app-splash" role="status" aria-label="Cargando Salas Argentina"><img src="./icons/salas-brand.jpg" alt="Salas Argentina"><p>PREPARANDO LAS SALAS...</p><span class="app-splash-bar"></span></div>
 <header class="topbar">
   <a class="brand" href="#" data-home aria-label="Salas Argentina, inicio">
     <img class="brand-logo" src="./icons/salas-brand.jpg" alt="" aria-hidden="true">
@@ -44,6 +45,7 @@
           <span id="today-time">ARGENTINA · UTC−3</span>
         </div>
       </div>
+      <div class="welcome-brand-art" aria-hidden="true"><img src="./icons/salas-brand.jpg" alt=""></div>
     </section>
 
     <section class="rooms-dashboard" aria-labelledby="rooms-title">
@@ -59,7 +61,7 @@
 
     <section class="surface optional-profile" id="profile-panel" hidden>
       <div class="section-heading"><div><p class="eyebrow">MÁS RÁPIDO POR WHATSAPP</p><h2>MIS DATOS <em>DE JUGADOR</em></h2></div><button class="close-panel" type="button" id="close-profile" aria-label="Cerrar">✕</button></div>
-      <p class="help public-contact-notice">Tu nickname y el acceso a WhatsApp se muestran en las salas públicas para que otros jugadores puedan contactarte. Tu ID de Free Fire y tu alias de Mercado Pago quedan privados.</p>
+      <p class="help public-contact-notice">Tu nickname, WhatsApp e Instagram (si lo cargás) se muestran en las salas públicas para que otros jugadores puedan contactarte. Tu ID de Free Fire y tu alias de Mercado Pago quedan privados.</p>
       <form id="local-profile-form" class="form">
         <label for="local-nickname">NICKNAME DE FREE FIRE</label>
         <input id="local-nickname" required maxlength="80" autocomplete="nickname" placeholder="Tu nickname">
@@ -67,6 +69,8 @@
         <input id="local-player-id" required maxlength="32" inputmode="numeric" autocomplete="off" placeholder="Tu ID">
         <label for="local-whatsapp">TU WHATSAPP</label>
         <input id="local-whatsapp" required maxlength="10" inputmode="numeric" autocomplete="tel-national" placeholder="2611234567">
+        <label for="local-instagram">INSTAGRAM (OPCIONAL)</label>
+        <input id="local-instagram" maxlength="31" autocomplete="off" placeholder="@tu.usuario">
         <label for="local-mp-alias">ALIAS DE MERCADO PAGO</label>
         <input id="local-mp-alias" required maxlength="80" autocomplete="off" placeholder="tu.alias.mp">
         <div class="profile-actions"><button class="primary-button" type="submit" id="save-profile">GUARDAR DATOS <span>✓</span></button><button class="load-more" type="button" id="clear-profile">BORRAR MIS DATOS</button></div>
@@ -138,6 +142,6 @@
   <span>SALAS ARGENTINA · MODO SOLO</span>
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="./pwa.js?v=salas-pwa-sa-hotfix-20261230-v1" defer></script>
+<script src="./pwa.js?v=sa-pwa-ux-instagram-scroll-brand-20261230-v1" defer></script>
 </body>
 </html>

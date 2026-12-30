@@ -1,6 +1,6 @@
 // Repositorio de la versión manual: los jugadores no crean cuentas ni sesiones.
 // Solo administración utiliza una sesión protegida en sessionStorage.
-import {APP_CONFIG} from "./config.js?v=sa-hotfix-20261230-v1";
+import {APP_CONFIG} from "./config.js?v=sa-ux-instagram-scroll-brand-20261230-v1";
 
 const ADMIN_TOKEN_KEY="sa.admin.token.v2";
 
