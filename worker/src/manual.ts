@@ -73,7 +73,7 @@ function manualRoomDto(room:ManualRoomRow,entries:ManualEntryRow[],admin:boolean
   registeredAt:entry.registered_at,updatedAt:entry.updated_at
  }:{
   rank:index+1,nickname:entry.nickname,
-  whatsappUrl:/^\\d{10}$/.test(entry.whatsapp??"")?"https://wa.me/549"+entry.whatsapp:null,
+  whatsappUrl:/^\d{10}$/.test(entry.whatsapp??"")?"https://wa.me/549"+entry.whatsapp:null,
   kills:Number(entry.kills),amountArs:Number(entry.amount_ars)
  });
  return {
@@ -102,7 +102,6 @@ async function loadEntries(
   for (const entry of result.results ?? []) {
     const safeEntry = admin ? entry : {
       ...entry,
-      whatsapp: null,
       mp_alias: null
     };
     const current = grouped.get(entry.room_id) ?? [];
@@ -383,18 +382,18 @@ async function getAdminRooms(
 }
 
 async function searchAdminPlayers(url:URL,env:ManualEnv,cors:Headers):Promise<Response>{
- let q=(url.searchParams.get("q")??"").replace(/\\D/g,"");if(q.startsWith("549")&&q.length>10)q=q.slice(3);
+ let q=(url.searchParams.get("q")??"").replace(/\D/g,"");if(q.startsWith("549")&&q.length>10)q=q.slice(3);
  if(q.length<3||q.length>32)return manualFail("INVALID_SEARCH","Ingresá al menos 3 números de ID o WhatsApp.",400,cors);
  const r=await env.DB.prepare("SELECT free_fire_id,nickname,whatsapp,mp_alias FROM sa_players WHERE free_fire_id LIKE ? OR whatsapp LIKE ? ORDER BY updated_at DESC LIMIT 20").bind(q+"%",q+"%").all<{free_fire_id:string;nickname:string|null;whatsapp:string|null;mp_alias:string|null}>();
- return manualJson({players:(r.results??[]).map(p=>({freeFireId:p.free_fire_id,nickname:p.nickname??"",whatsapp:p.whatsapp??"",mpAlias:p.mp_alias??""))},200,cors);
+ return manualJson({players:(r.results??[]).map(p=>({freeFireId:p.free_fire_id,nickname:p.nickname??"",whatsapp:p.whatsapp??"",mpAlias:p.mp_alias??""}))},200,cors);
 }
 async function readAdminSettings(env:ManualEnv,cors:Headers):Promise<Response>{
  const r=await env.DB.prepare("SELECT setting_value FROM sa_app_settings WHERE setting_key='registration_whatsapp'").first<{setting_value:string}>();
  return manualJson({registrationWhatsapp:r?.setting_value??"5492617177417"},200,cors);
 }
 async function writeAdminSettings(request:Request,env:ManualEnv,cors:Headers):Promise<Response>{
- const body=await manualBody(request),number=typeof body?.registrationWhatsapp==="string"?body.registrationWhatsapp.replace(/\\D/g,""):"";
- if(!/^549\\d{10}$/.test(number))return manualFail("INVALID_WHATSAPP_DESTINATION","Ingresá el WhatsApp con código de país. Ejemplo: 5492617177417.",400,cors);
+ const body=await manualBody(request),number=typeof body?.registrationWhatsapp==="string"?body.registrationWhatsapp.replace(/\D/g,""):"";
+ if(!/^549\d{10}$/.test(number))return manualFail("INVALID_WHATSAPP_DESTINATION","Ingresá el WhatsApp con código de país. Ejemplo: 5492617177417.",400,cors);
  const now=new Date().toISOString();
  await env.DB.prepare("INSERT INTO sa_app_settings(setting_key,setting_value,updated_at) VALUES('registration_whatsapp',?,?) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value,updated_at=excluded.updated_at").bind(number,now).run();
  return manualJson({registrationWhatsapp:number},200,cors);
@@ -402,10 +401,10 @@ async function writeAdminSettings(request:Request,env:ManualEnv,cors:Headers):Pr
 async function savePublicProfile(request:Request,env:ManualEnv,cors:Headers):Promise<Response>{
  const body=await manualBody(request);if(!body)return manualFail("INVALID_BODY","Revisá los datos e intentá otra vez.",400,cors);
  const nickname=typeof body.nickname==="string"?body.nickname.trim():"",id=typeof body.freeFireId==="string"?body.freeFireId.trim():"";
- const whatsapp=typeof body.whatsapp==="string"?body.whatsapp.replace(/\\D/g,""):"",alias=typeof body.mpAlias==="string"?body.mpAlias.trim():"";
+ const whatsapp=typeof body.whatsapp==="string"?body.whatsapp.replace(/\D/g,""):"",alias=typeof body.mpAlias==="string"?body.mpAlias.trim():"";
  if(!nickname||nickname.length>80)return manualFail("INVALID_NICKNAME","Ingresá un nickname válido.",400,cors);
- if(!/^\\d{1,32}$/.test(id))return manualFail("INVALID_FREE_FIRE_ID","La ID debe contener entre 1 y 32 números.",400,cors);
- if(!/^\\d{10}$/.test(whatsapp))return manualFail("INVALID_WHATSAPP","El WhatsApp debe tener exactamente 10 dígitos, sin prefijo.",400,cors);
+ if(!/^\d{1,32}$/.test(id))return manualFail("INVALID_FREE_FIRE_ID","La ID debe contener entre 1 y 32 números.",400,cors);
+ if(!/^\d{10}$/.test(whatsapp))return manualFail("INVALID_WHATSAPP","El WhatsApp debe tener exactamente 10 dígitos, sin prefijo.",400,cors);
  if(!alias||alias.length>80)return manualFail("INVALID_MP_ALIAS","Ingresá un alias de Mercado Pago válido.",400,cors);
  const ip=request.headers.get("CF-Connecting-IP")??"unknown",digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("sa-profile:"+ip));
  const key=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join(""),window=Math.floor(Date.now()/3600000);
@@ -466,16 +465,16 @@ export async function handleManualAdmin(request:Request,url:URL,env:ManualEnv,co
  if(url.pathname==="/v2/admin/players/search"&&request.method==="GET")return searchAdminPlayers(url,env,cors);
  if(url.pathname==="/v2/admin/settings"&&request.method==="GET")return readAdminSettings(env,cors);
  if(url.pathname==="/v2/admin/settings"&&request.method==="PUT")return writeAdminSettings(request,env,cors);
- const playerDelete=url.pathname.match(/^\\/v2\\/admin\\/rooms\\/([0-9a-f-]{36})\\/entries\\/([0-9a-f-]{36})$/i);
+ const playerDelete=url.pathname.match(/^\/v2\/admin\/rooms\/([0-9a-f-]{36})\/entries\/([0-9a-f-]{36})$/i);
  if(playerDelete&&request.method==="DELETE")return removeRoomPlayer(playerDelete[1],playerDelete[2],env,cors);
- const room=url.pathname.match(/^\\/v2\\/admin\\/rooms\\/([0-9a-f-]{36})$/i);
+ const room=url.pathname.match(/^\/v2\/admin\/rooms\/([0-9a-f-]{36})$/i);
  if(room&&request.method==="DELETE")return cancelRoom(room[1],env,cors);
  if(room&&request.method==="PUT")return updateManualRoom(request,url,env,cors);
- const entries=url.pathname.match(/^\\/v2\\/admin\\/rooms\\/([0-9a-f-]{36})\\/entries$/i);
+ const entries=url.pathname.match(/^\/v2\/admin\/rooms\/([0-9a-f-]{36})\/entries$/i);
  if(entries&&request.method==="POST")return addManualEntry(request,url,env,cors,ctx);
- const kills=url.pathname.match(/^\\/v2\\/admin\\/rooms\\/([0-9a-f-]{36})\\/entries\\/([0-9a-f-]{36})\\/kills$/i);
+ const kills=url.pathname.match(/^\/v2\/admin\/rooms\/([0-9a-f-]{36})\/entries\/([0-9a-f-]{36})\/kills$/i);
  if(kills&&request.method==="PUT")return updateManualKills(request,url,env,cors);
- const phase=url.pathname.match(/^\\/v2\\/admin\\/rooms\\/([0-9a-f-]{36})\\/phase$/i);
+ const phase=url.pathname.match(/^\/v2\/admin\/rooms\/([0-9a-f-]{36})\/phase$/i);
  if(phase&&request.method==="POST")return changeManualRoomPhase(request,url,env,cors);
  return null;
 }
