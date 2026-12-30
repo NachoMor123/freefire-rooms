@@ -1,5 +1,5 @@
-import {APP_CONFIG} from "./config.js?v=sa-hotfix-20261230-v1";
-import {repository} from "./repository.js?v=sa-hotfix-20261230-v1";
+import {APP_CONFIG} from "./config.js?v=sa-mobile-ranking-install-20261230-v1";
+import {repository} from "./repository.js?v=sa-mobile-ranking-install-20261230-v1";
 
 const $=id=>document.getElementById(id);
 const PROFILE_KEY="sa.local.profile.v1";
@@ -127,7 +127,7 @@ function roomCard(room,index){
  const progress=Math.min(100,Math.max(0,count/48*100));
  return '<article class="room-card '+(index===0?"room-card-primary":"")+'" data-room-id="'+esc(room.id)+'">'+
   '<div class="room-card-top"><span class="room-phase room-phase-'+esc(room.phase)+'" data-room-status>'+esc(roomStatus(room))+'</span><span class="room-card-code">SA · '+esc(String(room.id).slice(0,8).toUpperCase())+'</span></div>'+
-  '<div class="room-card-main"><div class="room-card-map"><img src="https://gamecoach.gg/games/free-fire/bermuda/images/bermuda-callouts-v3.webp" alt="Mapa Bermuda" loading="lazy" decoding="async"><span>FREE FIRE · BERMUDA</span></div>'+
+  '<div class="room-card-main"><div class="room-card-map"><img src="./bermuda-bg.svg" alt="Mapa Bermuda" loading="lazy" decoding="async"><span>FREE FIRE · BERMUDA</span></div>'+
   '<div class="room-card-info"><p class="eyebrow">MODO SOLO · 48 JUGADORES</p><h3 data-room-name>'+esc(room.name)+'</h3><p class="room-date-label" data-room-date>'+esc(localDate(room.startAt))+'</p>'+
   '<div class="room-countdown" data-room-timer="'+esc(room.id)+'">'+esc(countdown(room))+'</div>'+
   '<div class="room-stats"><span><strong data-room-count>'+count+'</strong> / 48 INSCRIPTOS</span><span>ENTRADA <strong data-room-entry-fee>$'+money(room.entryFeeArs)+'</strong></span><span>POR KILL <strong data-room-reward>$'+money(room.rewardPerKillArs)+'</strong></span></div>'+
