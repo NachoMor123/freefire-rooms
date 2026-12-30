@@ -1975,9 +1975,10 @@ export default {
         url.pathname === "/v1/player/register" ||
         url.pathname === "/v1/player/session" ||
         url.pathname === "/v1/me" ||
-        url.pathname === "/v1/rooms/active/payments" ||
-        url.pathname.startsWith("/v1/rooms/active/payments/") ||
-        url.pathname === "/v1/payments/mercadopago/webhook"
+        url.pathname.startsWith("/v1/me/") ||
+        url.pathname === "/v1/rooms/active" ||
+        url.pathname.startsWith("/v1/rooms/active/") ||
+        url.pathname.startsWith("/v1/payments/")
       ) {
         return fail("FEATURE_RETIRED", "Las inscripciones y los pagos se gestionan manualmente por WhatsApp.", 410, cors);
       }
