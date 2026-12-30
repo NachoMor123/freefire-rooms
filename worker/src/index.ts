@@ -108,7 +108,7 @@ const DEFAULT_PAGE_SIZE = 10;
 
 function corsHeaders(origin: string | null, env: Env): Headers {
   const headers = new Headers({
-    "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Authorization, Content-Type",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin"
@@ -1956,8 +1956,9 @@ export default {
       }
 
       // Manual v2 is the only player-facing room flow. It never requires a player account.
-      if (request.method === "GET" && url.pathname === "/v2/rooms") {
-        return await handleManualPublic(url, env, cors) ?? fail("NOT_FOUND", "La ruta solicitada no existe.", 404, cors);
+      if ((request.method === "GET" && url.pathname === "/v2/rooms") ||
+          (request.method === "POST" && url.pathname === "/v2/player/profile")) {
+        return await handleManualPublic(request,url,env,cors) ?? fail("NOT_FOUND", "La ruta solicitada no existe.", 404, cors);
       }
       if (request.method === "GET" && /^\/v2\/rooms\/[0-9a-f-]{36}\/roster$/i.test(url.pathname)) {
         return await handleManualPublicWithRoster(url, env, cors) ?? fail("NOT_FOUND", "La ruta solicitada no existe.", 404, cors);
@@ -2080,15 +2081,7 @@ export default {
     env: Env,
     ctx: ExecutionContext
   ): Promise<void> {
-    // Manual v2 has no checkout reconciliation or player-facing Telegram queue.
-    // A single bounded update advances every published room whose start time has arrived.
-    const now = new Date().toISOString();
-    ctx.waitUntil(Promise.all([
-      pruneExpiredRateLimits(env),
-      env.DB.prepare(
-        "UPDATE sa_rooms SET phase = 'playing', updated_at = ? " +
-        "WHERE phase = 'published' AND starts_at <= ?"
-      ).bind(now, now).run()
-    ]));
+    // All phases and inscription availability are controlled manually by the administrator.
+    ctx.waitUntil(pruneExpiredRateLimits(env));
   }
 };

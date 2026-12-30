@@ -59,7 +59,25 @@ async function adminRequest(path,options={}){
 export const apiRepository={
   mode:"api",
   async getRooms(){
-    return request("/v2/rooms",{method:"GET",cache:"default"});
+    return request("/v2/rooms",{method:"GET",cache:"no-store"});
+  },
+  savePublicProfile(profile){
+    return request("/v2/player/profile",json("POST",profile));
+  },
+  searchPlayers(query){
+    return adminRequest("/v2/admin/players/search?q="+encodeURIComponent(query),{method:"GET",cache:"no-store"});
+  },
+  getAdminSettings(){
+    return adminRequest("/v2/admin/settings",{method:"GET",cache:"no-store"});
+  },
+  saveAdminSettings(registrationWhatsapp){
+    return adminRequest("/v2/admin/settings",json("PUT",{registrationWhatsapp}));
+  },
+  deleteRoom(roomId){
+    return adminRequest("/v2/admin/rooms/"+encodeURIComponent(roomId),{method:"DELETE"});
+  },
+  deletePlayer(roomId,entryId){
+    return adminRequest("/v2/admin/rooms/"+encodeURIComponent(roomId)+"/entries/"+encodeURIComponent(entryId),{method:"DELETE"});
   },
   async loginAdmin(pin){
     const result=await request("/v1/admin/session",json("POST",{pin}));

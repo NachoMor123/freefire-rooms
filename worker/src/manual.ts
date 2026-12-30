@@ -10,6 +10,7 @@ interface ManualRoomRow {
   starts_at: string;
   youtube_video_id: string | null;
   phase: "published" | "playing" | "processing_payments" | "finished" | "cancelled";
+  registration_open?: number;
   entry_fee_ars: number;
   reward_per_kill_ars: number;
   created_at: string;
@@ -62,49 +63,27 @@ async function manualBody(request: Request): Promise<Record<string, unknown> | n
   }
 }
 
-function manualRoomPhase(room: ManualRoomRow, now = Date.now()): string {
-  if (room.phase !== "published") return room.phase;
-  const start = new Date(room.starts_at).getTime();
-  return Number.isFinite(start) && start <= now ? "playing" : "published";
-}
+function manualRoomPhase(room: ManualRoomRow): string { return room.phase; }
 
-function manualRoomDto(room: ManualRoomRow, entries: ManualEntryRow[], admin: boolean) {
-  const phase = manualRoomPhase(room);
-  // Public roster is an explicit allowlist: WhatsApp and Mercado Pago aliases never leave admin routes.
-  const players = entries.map(entry => admin
-    ? {
-        entryId: entry.entry_id,
-        nickname: entry.nickname,
-        freeFireId: entry.free_fire_id,
-        whatsapp: entry.whatsapp ?? "",
-        mpAlias: entry.mp_alias ?? "",
-        seatNumber: entry.seat_number,
-        entryFeeArs: entry.entry_fee_ars,
-        kills: entry.kills,
-        amountArs: entry.amount_ars,
-        registeredAt: entry.registered_at,
-        updatedAt: entry.updated_at
-      }
-    : {
-        nickname: entry.nickname,
-        seatNumber: entry.seat_number
-      });
-  return {
-    id: room.room_id,
-    name: room.room_name,
-    startAt: room.starts_at,
-    youtubeVideoId: room.youtube_video_id,
-    phase,
-    entryFeeArs: room.entry_fee_ars,
-    rewardPerKillArs: room.reward_per_kill_ars,
-    registeredCount: Number(room.registered_count ?? entries.length),
-    ...(admin ? {
-      totalKills: Number(room.total_kills ?? entries.reduce((sum, entry) => sum + Number(entry.kills), 0)),
-      totalPayoutArs: Number(room.total_payout_ars ?? entries.reduce((sum, entry) => sum + Number(entry.amount_ars), 0))
-    } : {}),
-    finishedAt: room.finished_at,
-    players
-  };
+function manualRoomDto(room:ManualRoomRow,entries:ManualEntryRow[],admin:boolean){
+ const ordered=admin?entries:[...entries].sort((x,y)=>Number(y.amount_ars)-Number(x.amount_ars)||Number(y.kills)-Number(x.kills)||x.nickname.localeCompare(y.nickname,"es"));
+ const players=ordered.map((entry,index)=>admin?{
+  entryId:entry.entry_id,nickname:entry.nickname,freeFireId:entry.free_fire_id,
+  whatsapp:entry.whatsapp??"",mpAlias:entry.mp_alias??"",kills:Number(entry.kills),amountArs:Number(entry.amount_ars),
+  registeredAt:entry.registered_at,updatedAt:entry.updated_at
+ }:{
+  rank:index+1,nickname:entry.nickname,
+  whatsappUrl:/^\d{10}$/.test(entry.whatsapp??"")?"https://wa.me/549"+entry.whatsapp:null,
+  kills:Number(entry.kills),amountArs:Number(entry.amount_ars)
+ });
+ return {
+  id:room.room_id,name:room.room_name,startAt:room.starts_at,youtubeVideoId:room.youtube_video_id,
+  phase:manualRoomPhase(room),registrationOpen:Number(room.registration_open??1)===1,
+  entryFeeArs:room.entry_fee_ars,rewardPerKillArs:room.reward_per_kill_ars,
+  registeredCount:Number(room.registered_count??entries.length),
+  ...(admin?{totalKills:Number(room.total_kills??entries.reduce((n,x)=>n+Number(x.kills),0)),totalPayoutArs:Number(room.total_payout_ars??entries.reduce((n,x)=>n+Number(x.amount_ars),0))}:{}),
+  finishedAt:room.finished_at,players
+ };
 }
 
 async function loadEntries(
@@ -123,7 +102,6 @@ async function loadEntries(
   for (const entry of result.results ?? []) {
     const safeEntry = admin ? entry : {
       ...entry,
-      whatsapp: null,
       mp_alias: null
     };
     const current = grouped.get(entry.room_id) ?? [];
@@ -133,31 +111,19 @@ async function loadEntries(
   return grouped;
 }
 
-async function getPublicRooms(env: ManualEnv, cors: Headers): Promise<Response> {
-  const now = new Date().toISOString();
-  const result = await env.DB.prepare(
-    "SELECT r.room_id, r.room_name, r.starts_at, r.youtube_video_id, r.phase, " +
-    "r.entry_fee_ars, r.reward_per_kill_ars, r.created_at, r.updated_at, r.finished_at, " +
-    "(SELECT COUNT(*) FROM sa_room_entries e WHERE e.room_id = r.room_id) AS registered_count, " +
-    "(SELECT COALESCE(SUM(kills), 0) FROM sa_room_entries e WHERE e.room_id = r.room_id) AS total_kills, " +
-    "(SELECT COALESCE(SUM(amount_ars), 0) FROM sa_room_entries e WHERE e.room_id = r.room_id) AS total_payout_ars " +
-    "FROM sa_rooms r WHERE r.phase <> 'cancelled' " +
-    "AND (r.phase <> 'finished' OR (" +
-    "NOT EXISTS (SELECT 1 FROM sa_rooms active WHERE active.phase NOT IN ('finished', 'cancelled')) " +
-    "AND r.room_id = (SELECT room_id FROM sa_rooms WHERE phase = 'finished' " +
-    "ORDER BY finished_at DESC, starts_at DESC LIMIT 1))) " +
-    "ORDER BY CASE " +
-    "WHEN r.phase = 'published' AND r.starts_at > ? THEN 0 " +
-    "WHEN r.phase = 'published' THEN 1 " +
-    "WHEN r.phase = 'playing' THEN 2 " +
-    "WHEN r.phase = 'processing_payments' THEN 3 ELSE 4 END, " +
-    "CASE WHEN r.phase = 'finished' THEN r.starts_at END DESC, " +
-    "CASE WHEN r.phase <> 'finished' THEN r.starts_at END ASC LIMIT 2"
-  ).bind(now).all<ManualRoomRow>();
-  const rooms = result.results ?? [];
-  const entries = await loadEntries(env, rooms.map(room => room.room_id), false);
-  const data = rooms.map(room => manualRoomDto(room, entries.get(room.room_id) ?? [], false));
-  return manualJson({ rooms: data, serverTime: now }, 200, cors, "public, max-age=10, s-maxage=20, stale-while-revalidate=45");
+async function getPublicRooms(env:ManualEnv,cors:Headers):Promise<Response>{
+ const now=new Date().toISOString();
+ const result=await env.DB.prepare(
+  "SELECT r.room_id,r.room_name,r.starts_at,r.youtube_video_id,r.phase,r.registration_open,r.entry_fee_ars,r.reward_per_kill_ars,r.created_at,r.updated_at,r.finished_at,"+
+  "(SELECT COUNT(*) FROM sa_room_entries e WHERE e.room_id=r.room_id) AS registered_count,"+
+  "(SELECT COALESCE(SUM(kills),0) FROM sa_room_entries e WHERE e.room_id=r.room_id) AS total_kills,"+
+  "(SELECT COALESCE(SUM(amount_ars),0) FROM sa_room_entries e WHERE e.room_id=r.room_id) AS total_payout_ars "+
+  "FROM sa_rooms r WHERE r.phase<>'cancelled' AND (r.phase<>'finished' OR r.room_id IN (SELECT room_id FROM sa_rooms WHERE phase='finished' ORDER BY finished_at DESC,starts_at DESC LIMIT 10)) "+
+  "ORDER BY r.created_at DESC LIMIT 100"
+ ).all<ManualRoomRow>();
+ const rooms=result.results??[],entries=await loadEntries(env,rooms.map(x=>x.room_id),false);
+ const setting=await env.DB.prepare("SELECT setting_value FROM sa_app_settings WHERE setting_key='registration_whatsapp'").first<{setting_value:string}>();
+ return manualJson({rooms:rooms.map(r=>manualRoomDto(r,entries.get(r.room_id)??[],false)),serverTime:now,registrationWhatsapp:setting?.setting_value??"5492617177417"},200,cors,"public, max-age=8, s-maxage=12, stale-while-revalidate=20");
 }
 
 function parseManualYoutubeId(value: unknown): string | null | false {
@@ -203,51 +169,19 @@ async function sendManualAdminTelegram(
   }
 }
 
-async function createManualRoom(
-  request: Request,
-  env: ManualEnv,
-  cors: Headers
-): Promise<Response> {
-  const body = await manualBody(request);
-  if (!body) return manualFail("INVALID_BODY", "Revisá los datos de la sala.", 400, cors);
-  const name = typeof body.name === "string" ? body.name.trim() : "";
-  const startAt = typeof body.startAt === "string" ? body.startAt : "";
-  const start = new Date(startAt);
-  if (!name || name.length > 80) return manualFail("INVALID_ROOM_NAME", "Ingresá un nombre de sala (máximo 80 caracteres).", 400, cors);
-  if (!startAt || !Number.isFinite(start.getTime()) || start.getTime() <= Date.now()) {
-    return manualFail("INVALID_ROOM_DATE", "Elegí una fecha y hora futuras.", 400, cors);
-  }
-  const youtubeVideoId = parseManualYoutubeId(body.youtubeUrl);
-  if (youtubeVideoId === false) return manualFail("INVALID_YOUTUBE_URL", "Pegá un enlace válido de YouTube o dejalo vacío.", 400, cors);
-  const entryFee = Number(body.entryFeeArs ?? 1300);
-  const reward = Number(body.rewardPerKillArs ?? 1000);
-  if (!Number.isSafeInteger(entryFee) || entryFee < 0 || entryFee > 100000000) {
-    return manualFail("INVALID_ENTRY_FEE", "El valor de inscripción no es válido.", 400, cors);
-  }
-  if (!Number.isSafeInteger(reward) || reward < 0 || reward > 100000000) {
-    return manualFail("INVALID_KILL_REWARD", "El valor por kill no es válido.", 400, cors);
-  }
-  const now = new Date().toISOString();
-  const roomId = crypto.randomUUID();
-  try {
-    await env.DB.prepare(
-      "INSERT INTO sa_rooms (room_id, room_name, starts_at, youtube_video_id, phase, " +
-      "entry_fee_ars, reward_per_kill_ars, created_at, updated_at) " +
-      "VALUES (?, ?, ?, ?, 'published', ?, ?, ?, ?)"
-    ).bind(roomId, name, start.toISOString(), youtubeVideoId, entryFee, reward, now, now).run();
-  } catch (error) {
-    const detail = String(error instanceof Error ? error.message : error);
-    if (detail.includes("ROOM_LIMIT_REACHED")) {
-      return manualFail("ROOM_LIMIT_REACHED", "Ya hay dos salas abiertas. Finalizá una antes de publicar otra.", 409, cors);
-    }
-    throw error;
-  }
-  const room = await env.DB.prepare(
-    "SELECT room_id, room_name, starts_at, youtube_video_id, phase, entry_fee_ars, reward_per_kill_ars, " +
-    "created_at, updated_at, finished_at, 0 AS registered_count, 0 AS total_kills, 0 AS total_payout_ars " +
-    "FROM sa_rooms WHERE room_id = ?"
-  ).bind(roomId).first<ManualRoomRow>();
-  return manualJson(room ? manualRoomDto(room, [], true) : null, 201, cors);
+async function createManualRoom(request:Request,env:ManualEnv,cors:Headers):Promise<Response>{
+ const body=await manualBody(request);if(!body)return manualFail("INVALID_BODY","Revisá los datos de la sala.",400,cors);
+ const name=typeof body.name==="string"?body.name.trim():"",startAt=typeof body.startAt==="string"?body.startAt:"",start=new Date(startAt);
+ if(!name||name.length>80)return manualFail("INVALID_ROOM_NAME","Ingresá un nombre de sala (máximo 80 caracteres).",400,cors);
+ if(!startAt||!Number.isFinite(start.getTime()))return manualFail("INVALID_ROOM_DATE","Ingresá una fecha y hora válidas.",400,cors);
+ const youtube=parseManualYoutubeId(body.youtubeUrl);if(youtube===false)return manualFail("INVALID_YOUTUBE_URL","Pegá un enlace válido de YouTube o dejalo vacío.",400,cors);
+ const fee=Number(body.entryFeeArs??1300),reward=Number(body.rewardPerKillArs??1000);
+ if(!Number.isSafeInteger(fee)||fee<0||fee>100000000)return manualFail("INVALID_ENTRY_FEE","El valor de inscripción no es válido.",400,cors);
+ if(!Number.isSafeInteger(reward)||reward<0||reward>100000000)return manualFail("INVALID_KILL_REWARD","El valor por kill no es válido.",400,cors);
+ const now=new Date().toISOString(),id=crypto.randomUUID();
+ await env.DB.prepare("INSERT INTO sa_rooms(room_id,room_name,starts_at,youtube_video_id,phase,registration_open,entry_fee_ars,reward_per_kill_ars,created_at,updated_at) VALUES(?,?,?,?, 'published',0,?,?,?,?)").bind(id,name,start.toISOString(),youtube,fee,reward,now,now).run();
+ const room=await env.DB.prepare("SELECT room_id,room_name,starts_at,youtube_video_id,phase,registration_open,entry_fee_ars,reward_per_kill_ars,created_at,updated_at,finished_at,0 AS registered_count,0 AS total_kills,0 AS total_payout_ars FROM sa_rooms WHERE room_id=?").bind(id).first<ManualRoomRow>();
+ return manualJson(room?manualRoomDto(room,[],true):null,201,cors);
 }
 
 async function addManualEntry(
@@ -274,16 +208,18 @@ async function addManualEntry(
   let inserted: { seat_number: number } | null;
   try {
     inserted = await env.DB.prepare(
-      "INSERT INTO sa_room_entries (entry_id, room_id, free_fire_id, nickname, whatsapp, mp_alias, " +
+      "WITH RECURSIVE seat_candidates(seat_number) AS (" +
+      "SELECT 1 UNION ALL SELECT seat_number + 1 FROM seat_candidates WHERE seat_number < 48" +
+      ") INSERT INTO sa_room_entries (entry_id, room_id, free_fire_id, nickname, whatsapp, mp_alias, " +
       "seat_number, entry_fee_ars, kills, amount_ars, registered_at, updated_at) " +
-      "SELECT ?, r.room_id, ?, ?, ?, ?, " +
-      "COALESCE((SELECT MAX(seat_number) + 1 FROM sa_room_entries WHERE room_id = r.room_id), 1), " +
-      "r.entry_fee_ars, 0, 0, ?, ? FROM sa_rooms r " +
-      "WHERE r.room_id = ? AND r.phase = 'published' AND r.starts_at > ? " +
+      "SELECT ?, r.room_id, ?, ?, ?, ?, s.seat_number, r.entry_fee_ars, 0, 0, ?, ? " +
+      "FROM sa_rooms r CROSS JOIN seat_candidates s " +
+      "WHERE r.room_id = ? AND r.phase NOT IN ('finished','cancelled') " +
       "AND (SELECT COUNT(*) FROM sa_room_entries WHERE room_id = r.room_id) < 48 " +
+      "AND NOT EXISTS (SELECT 1 FROM sa_room_entries WHERE room_id = r.room_id AND seat_number = s.seat_number) " +
       "AND NOT EXISTS (SELECT 1 FROM sa_room_entries WHERE room_id = r.room_id AND free_fire_id = ?) " +
-      "RETURNING seat_number"
-    ).bind(entryId, freeFireId, nickname, whatsapp, mpAlias, now, now, roomId, now, freeFireId)
+      "ORDER BY s.seat_number LIMIT 1 RETURNING seat_number"
+    ).bind(entryId, freeFireId, nickname, whatsapp, mpAlias, now, now, roomId, freeFireId)
       .first<{ seat_number: number }>();
   } catch (error) {
     const detail = String(error instanceof Error ? error.message : error);
@@ -300,7 +236,8 @@ async function addManualEntry(
     ).bind(roomId).first<{ phase: string; starts_at: string; total: number }>();
     if (!room) return manualFail("ROOM_NOT_FOUND", "No encontramos esa sala.", 404, cors);
     if (Number(room.total) >= 48) return manualFail("ROOM_FULL", "La sala ya completó sus 48 lugares.", 409, cors);
-    return manualFail("REGISTRATION_CLOSED", "Las inscripciones de esta sala ya están cerradas.", 409, cors);
+    if (room.phase === "finished" || room.phase === "cancelled") return manualFail("ROOM_LOCKED", "Esta sala ya no admite jugadores.", 409, cors);
+    return manualFail("REGISTRATION_CLOSED", "No se pudo cargar el jugador. Revisá la sala e intentá otra vez.", 409, cors);
   }
   const entry = await env.DB.prepare(
     "SELECT entry_id, room_id, free_fire_id, nickname, whatsapp, mp_alias, seat_number, entry_fee_ars, " +
@@ -348,9 +285,7 @@ async function updateManualKills(
     "SELECT reward_per_kill_ars, phase FROM sa_rooms WHERE room_id = ?"
   ).bind(roomId).first<{ reward_per_kill_ars: number; phase: string }>();
   if (!room) return manualFail("ROOM_NOT_FOUND", "No encontramos esa sala.", 404, cors);
-  if (room.phase !== "processing_payments") {
-    return manualFail("ROOM_NOT_PROCESSING", "Las kills se cargan cuando la sala está en procesamiento de pagos.", 409, cors);
-  }
+  if (room.phase === "cancelled") return manualFail("ROOM_CANCELLED", "No se pueden editar resultados de una sala dada de baja.", 409, cors);
   const amount = kills * Number(room.reward_per_kill_ars);
   if (!Number.isSafeInteger(amount) || amount > 100000000) {
     return manualFail("PAYOUT_LIMIT_EXCEEDED", "El importe calculado supera el límite permitido.", 400, cors);
@@ -367,112 +302,57 @@ async function updateManualKills(
   return manualJson(entry, 200, cors);
 }
 
-async function changeManualRoomPhase(
-  request: Request,
-  url: URL,
-  env: ManualEnv,
-  cors: Headers
-): Promise<Response> {
-  const roomId = url.pathname.split("/")[4] ?? "";
-  const body = await manualBody(request);
-  const next = typeof body?.phase === "string" ? body.phase : "";
-  if (next !== "playing" && next !== "processing_payments" && next !== "finished") {
-    return manualFail("INVALID_ROOM_PHASE", "El estado solicitado no es válido.", 400, cors);
-  }
-  const room = await env.DB.prepare(
-    "SELECT room_id, phase, starts_at FROM sa_rooms WHERE room_id = ?"
-  ).bind(roomId).first<{ room_id: string; phase: string; starts_at: string }>();
-  if (!room) return manualFail("ROOM_NOT_FOUND", "No encontramos esa sala.", 404, cors);
-  const current = room.phase === "published" && new Date(room.starts_at).getTime() <= Date.now()
-    ? "playing"
-    : room.phase;
-  const now = new Date().toISOString();
-  if (next === "playing") {
-    if (new Date(room.starts_at).getTime() > Date.now() || !["published", "playing"].includes(room.phase)) {
-      return manualFail("ROOM_NOT_READY", "La sala pasa a EN JUEGO al llegar la hora programada.", 409, cors);
-    }
-    await env.DB.prepare(
-      "UPDATE sa_rooms SET phase = 'playing', updated_at = ? WHERE room_id = ? AND phase = 'published' AND starts_at <= ?"
-    ).bind(now, roomId, now).run();
-  } else if (next === "processing_payments") {
-    if (current !== "playing") return manualFail("ROOM_NOT_PLAYING", "La sala debe estar en juego antes de procesar pagos.", 409, cors);
-    await env.DB.prepare(
-      "UPDATE sa_rooms SET phase = 'processing_payments', updated_at = ? WHERE room_id = ? AND phase IN ('published','playing')"
-    ).bind(now, roomId).run();
-  } else {
-    if (current !== "processing_payments") return manualFail("ROOM_NOT_PROCESSING", "Primero pasá la sala a PROCESANDO PAGOS.", 409, cors);
-    await env.DB.prepare(
-      "UPDATE sa_rooms SET phase = 'finished', finished_at = ?, updated_at = ? WHERE room_id = ? AND phase = 'processing_payments'"
-    ).bind(now, now, roomId).run();
-  }
-  return getAdminRooms(env, cors);
+async function changeManualRoomPhase(request:Request,url:URL,env:ManualEnv,cors:Headers):Promise<Response>{
+ const id=url.pathname.split("/")[4]??"",body=await manualBody(request),phase=typeof body?.phase==="string"?body.phase:"";
+ if(!["published","playing","processing_payments","finished","cancelled"].includes(phase))return manualFail("INVALID_ROOM_PHASE","El estado solicitado no es válido.",400,cors);
+ const exists=await env.DB.prepare("SELECT room_id FROM sa_rooms WHERE room_id=?").bind(id).first();
+ if(!exists)return manualFail("ROOM_NOT_FOUND","No encontramos esa sala.",404,cors);
+ const now=new Date().toISOString();
+ await env.DB.prepare("UPDATE sa_rooms SET phase=?,registration_open=CASE WHEN ? IN ('finished','cancelled') THEN 0 ELSE registration_open END,finished_at=CASE WHEN ?='finished' THEN COALESCE(finished_at,?) ELSE NULL END,updated_at=? WHERE room_id=?").bind(phase,phase,phase,now,now,id).run();
+ return getAdminRooms(env,cors);
 }
 
-async function updateManualRoom(
-  request: Request,
-  url: URL,
-  env: ManualEnv,
-  cors: Headers
-): Promise<Response> {
-  const roomId = url.pathname.split("/")[4] ?? "";
-  const body = await manualBody(request);
-  if (!body) return manualFail("INVALID_BODY", "Revisá los datos de la sala.", 400, cors);
-
-  const hasScheduleChange = Object.prototype.hasOwnProperty.call(body, "name") ||
-    Object.prototype.hasOwnProperty.call(body, "startAt");
-  const youtubeVideoId = Object.prototype.hasOwnProperty.call(body, "youtubeUrl")
-    ? parseManualYoutubeId(body.youtubeUrl)
-    : undefined;
-  if (youtubeVideoId === false) {
-    return manualFail("INVALID_YOUTUBE_URL", "Pegá un enlace válido de YouTube o dejalo vacío.", 400, cors);
-  }
-  if (!hasScheduleChange && youtubeVideoId === undefined) {
-    return manualFail("INVALID_ROOM_UPDATE", "No hay cambios para guardar.", 400, cors);
-  }
-
-  const existing = await env.DB.prepare(
-    "SELECT phase, starts_at, youtube_video_id, " +
-    "(SELECT COUNT(*) FROM sa_room_entries e WHERE e.room_id = r.room_id) AS total " +
-    "FROM sa_rooms r WHERE room_id = ?"
-  ).bind(roomId).first<{
-    phase: string;
-    starts_at: string;
-    youtube_video_id: string | null;
-    total: number;
-  }>();
-  if (!existing) return manualFail("ROOM_NOT_FOUND", "No encontramos esa sala.", 404, cors);
-  if (existing.phase === "finished" || existing.phase === "cancelled") {
-    return manualFail("ROOM_LOCKED", "Una sala finalizada no se puede modificar.", 409, cors);
-  }
-
-  const now = new Date().toISOString();
-  if (hasScheduleChange) {
-    const name = typeof body.name === "string" ? body.name.trim() : "";
-    const startAt = typeof body.startAt === "string" ? body.startAt : "";
-    const start = new Date(startAt);
-    if (!name || name.length > 80 || !Number.isFinite(start.getTime()) || start.getTime() <= Date.now()) {
-      return manualFail("INVALID_ROOM_UPDATE", "Ingresá un nombre y una fecha futura válidos.", 400, cors);
-    }
-    if (existing.phase !== "published" || new Date(existing.starts_at).getTime() <= Date.now() || Number(existing.total) > 0) {
-      return manualFail("ROOM_LOCKED", "El nombre y el horario solo se pueden cambiar antes de la inscripción y del inicio.", 409, cors);
-    }
-    await env.DB.prepare(
-      "UPDATE sa_rooms SET room_name = ?, starts_at = ?, youtube_video_id = ?, updated_at = ? " +
-      "WHERE room_id = ? AND phase = 'published'"
-    ).bind(
-      name,
-      start.toISOString(),
-      youtubeVideoId === undefined ? existing.youtube_video_id : youtubeVideoId,
-      now,
-      roomId
-    ).run();
-  } else {
-    await env.DB.prepare(
-      "UPDATE sa_rooms SET youtube_video_id = ?, updated_at = ? " +
-      "WHERE room_id = ? AND phase NOT IN ('finished','cancelled')"
-    ).bind(youtubeVideoId, now, roomId).run();
-  }
-  return getAdminRooms(env, cors);
+async function updateManualRoom(request:Request,url:URL,env:ManualEnv,cors:Headers):Promise<Response>{
+ const id=url.pathname.split("/")[4]??"",body=await manualBody(request);
+ if(!body)return manualFail("INVALID_BODY","Revisá los datos de la sala.",400,cors);
+ const exists=await env.DB.prepare("SELECT room_id FROM sa_rooms WHERE room_id=?").bind(id).first();
+ if(!exists)return manualFail("ROOM_NOT_FOUND","No encontramos esa sala.",404,cors);
+ const sets:string[]=[],values:(string|number|null)[]=[];
+ if(Object.prototype.hasOwnProperty.call(body,"name")){
+  const name=typeof body.name==="string"?body.name.trim():"";
+  if(!name||name.length>80)return manualFail("INVALID_ROOM_NAME","Ingresá un nombre de hasta 80 caracteres.",400,cors);
+  sets.push("room_name=?");values.push(name);
+ }
+ if(Object.prototype.hasOwnProperty.call(body,"startAt")){
+  const date=new Date(String(body.startAt??""));if(!Number.isFinite(date.getTime()))return manualFail("INVALID_ROOM_DATE","Ingresá una fecha y hora válidas.",400,cors);
+  sets.push("starts_at=?");values.push(date.toISOString());
+ }
+ if(Object.prototype.hasOwnProperty.call(body,"youtubeUrl")){
+  const video=parseManualYoutubeId(body.youtubeUrl);if(video===false)return manualFail("INVALID_YOUTUBE_URL","Pegá un enlace válido de YouTube o dejalo vacío.",400,cors);
+  sets.push("youtube_video_id=?");values.push(video);
+ }
+ if(Object.prototype.hasOwnProperty.call(body,"entryFeeArs")){
+  const fee=Number(body.entryFeeArs);if(!Number.isSafeInteger(fee)||fee<0||fee>100000000)return manualFail("INVALID_ENTRY_FEE","El valor de inscripción no es válido.",400,cors);
+  sets.push("entry_fee_ars=?");values.push(fee);
+ }
+ let reward:number|undefined;
+ if(Object.prototype.hasOwnProperty.call(body,"rewardPerKillArs")){
+  reward=Number(body.rewardPerKillArs);if(!Number.isSafeInteger(reward)||reward<0||reward>100000000)return manualFail("INVALID_KILL_REWARD","El valor por kill no es válido.",400,cors);
+  sets.push("reward_per_kill_ars=?");values.push(reward);
+ }
+ if(Object.prototype.hasOwnProperty.call(body,"registrationOpen")){
+  if(typeof body.registrationOpen!=="boolean")return manualFail("INVALID_REGISTRATION_STATE","El estado de inscripción no es válido.",400,cors);
+  sets.push("registration_open=?");values.push(body.registrationOpen?1:0);
+ }
+ if(!sets.length)return manualFail("INVALID_ROOM_UPDATE","No hay cambios para guardar.",400,cors);
+ const now=new Date().toISOString();sets.push("updated_at=?");values.push(now);values.push(id);
+ const update=env.DB.prepare("UPDATE sa_rooms SET "+sets.join(",")+" WHERE room_id=?").bind(...values);
+ if(reward!==undefined){
+  const current=await env.DB.prepare("SELECT COALESCE(MAX(kills),0) AS max_kills FROM sa_room_entries WHERE room_id=?").bind(id).first<{max_kills:number}>();
+  if(Number(current?.max_kills??0)*reward>100000000)return manualFail("PAYOUT_LIMIT_EXCEEDED","Ese valor por kill supera el límite de premios de la sala. Bajá el valor o revisá las kills cargadas.",400,cors);
+  await env.DB.batch([update,env.DB.prepare("UPDATE sa_room_entries SET amount_ars=kills*?,updated_at=? WHERE room_id=?").bind(reward,now,id)]);
+ }else await update.run();
+ return getAdminRooms(env,cors);
 }
 
 async function getAdminRooms(
@@ -485,7 +365,7 @@ async function getAdminRooms(
     ? Math.min(offsetValue, 100000)
     : 0;
   const result = await env.DB.prepare(
-    "SELECT r.room_id, r.room_name, r.starts_at, r.youtube_video_id, r.phase, r.entry_fee_ars, " +
+    "SELECT r.room_id, r.room_name, r.starts_at, r.youtube_video_id, r.phase, r.registration_open, r.entry_fee_ars, " +
     "r.reward_per_kill_ars, r.created_at, r.updated_at, r.finished_at, " +
     "(SELECT COUNT(*) FROM sa_room_entries e WHERE e.room_id = r.room_id) AS registered_count, " +
     "(SELECT COALESCE(SUM(kills), 0) FROM sa_room_entries e WHERE e.room_id = r.room_id) AS total_kills, " +
@@ -498,35 +378,63 @@ async function getAdminRooms(
   const hasMore = fetchedRooms.length > pageSize;
   const rooms = fetchedRooms.slice(0, pageSize);
   const entries = await loadEntries(env, rooms.map(room => room.room_id), true);
-  let profiles: { freeFireId: string; nickname: string; whatsapp: string; mpAlias: string }[] = [];
-  if (offset === 0) {
-    const profileResult = await env.DB.prepare(
-      "SELECT free_fire_id, nickname, whatsapp, mp_alias FROM sa_players " +
-      "WHERE nickname IS NOT NULL AND trim(nickname) <> '' " +
-      "ORDER BY updated_at DESC LIMIT 200"
-    ).all<{ free_fire_id: string; nickname: string; whatsapp: string | null; mp_alias: string | null }>();
-    profiles = (profileResult.results ?? []).map(profile => ({
-      freeFireId: profile.free_fire_id,
-      nickname: profile.nickname,
-      whatsapp: profile.whatsapp ?? "",
-      mpAlias: profile.mp_alias ?? ""
-    }));
-  }
+
   return manualJson({
     rooms: rooms.map(room => manualRoomDto(room, entries.get(room.room_id) ?? [], true)),
-    profiles,
     page: { offset, limit: pageSize, hasMore, nextOffset: offset + rooms.length },
     serverTime: new Date().toISOString()
   }, 200, cors);
 }
 
-export async function handleManualPublic(
-  url: URL,
-  env: ManualEnv,
-  cors: Headers
-): Promise<Response | null> {
-  if (url.pathname === "/v2/rooms" && url.search === "") return getPublicRooms(env, cors);
-  return null;
+async function searchAdminPlayers(url:URL,env:ManualEnv,cors:Headers):Promise<Response>{
+ let q=(url.searchParams.get("q")??"").replace(/\D/g,"");if(q.startsWith("549")&&q.length>10)q=q.slice(3);
+ if(q.length<3||q.length>32)return manualFail("INVALID_SEARCH","Ingresá al menos 3 números de ID o WhatsApp.",400,cors);
+ const r=await env.DB.prepare("SELECT free_fire_id,nickname,whatsapp,mp_alias FROM sa_players WHERE free_fire_id LIKE ? OR whatsapp LIKE ? ORDER BY updated_at DESC LIMIT 20").bind(q+"%",q+"%").all<{free_fire_id:string;nickname:string|null;whatsapp:string|null;mp_alias:string|null}>();
+ return manualJson({players:(r.results??[]).map(p=>({freeFireId:p.free_fire_id,nickname:p.nickname??"",whatsapp:p.whatsapp??"",mpAlias:p.mp_alias??""}))},200,cors);
+}
+async function readAdminSettings(env:ManualEnv,cors:Headers):Promise<Response>{
+ const r=await env.DB.prepare("SELECT setting_value FROM sa_app_settings WHERE setting_key='registration_whatsapp'").first<{setting_value:string}>();
+ return manualJson({registrationWhatsapp:r?.setting_value??"5492617177417"},200,cors);
+}
+async function writeAdminSettings(request:Request,env:ManualEnv,cors:Headers):Promise<Response>{
+ const body=await manualBody(request),number=typeof body?.registrationWhatsapp==="string"?body.registrationWhatsapp.replace(/\D/g,""):"";
+ if(!/^549\d{10}$/.test(number))return manualFail("INVALID_WHATSAPP_DESTINATION","Ingresá el WhatsApp con código de país. Ejemplo: 5492617177417.",400,cors);
+ const now=new Date().toISOString();
+ await env.DB.prepare("INSERT INTO sa_app_settings(setting_key,setting_value,updated_at) VALUES('registration_whatsapp',?,?) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value,updated_at=excluded.updated_at").bind(number,now).run();
+ return manualJson({registrationWhatsapp:number},200,cors);
+}
+async function savePublicProfile(request:Request,env:ManualEnv,cors:Headers):Promise<Response>{
+ const body=await manualBody(request);if(!body)return manualFail("INVALID_BODY","Revisá los datos e intentá otra vez.",400,cors);
+ const nickname=typeof body.nickname==="string"?body.nickname.trim():"",id=typeof body.freeFireId==="string"?body.freeFireId.trim():"";
+ const whatsapp=typeof body.whatsapp==="string"?body.whatsapp.replace(/\D/g,""):"",alias=typeof body.mpAlias==="string"?body.mpAlias.trim():"";
+ if(!nickname||nickname.length>80)return manualFail("INVALID_NICKNAME","Ingresá un nickname válido.",400,cors);
+ if(!/^\d{1,32}$/.test(id))return manualFail("INVALID_FREE_FIRE_ID","La ID debe contener entre 1 y 32 números.",400,cors);
+ if(!/^\d{10}$/.test(whatsapp))return manualFail("INVALID_WHATSAPP","El WhatsApp debe tener exactamente 10 dígitos, sin prefijo.",400,cors);
+ if(!alias||alias.length>80)return manualFail("INVALID_MP_ALIAS","Ingresá un alias de Mercado Pago válido.",400,cors);
+ const ip=request.headers.get("CF-Connecting-IP")??"unknown",digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("sa-profile:"+ip));
+ const key=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join(""),window=Math.floor(Date.now()/3600000);
+ const rate=await env.DB.prepare("INSERT INTO sa_auth_rate_limits(rate_key,window_start,attempts) VALUES(?,?,1) ON CONFLICT(rate_key) DO UPDATE SET attempts=CASE WHEN window_start=excluded.window_start THEN attempts+1 ELSE 1 END,window_start=excluded.window_start RETURNING attempts").bind(key,window).first<{attempts:number}>();
+ if(Number(rate?.attempts??0)>12)return manualFail("PROFILE_RATE_LIMIT","Alcanzaste el límite de intentos. Probá más tarde.",429,cors);
+ const now=new Date().toISOString();
+ const saved=await env.DB.prepare("INSERT INTO sa_players(free_fire_id,nickname,whatsapp,mp_alias,share_contact,updated_at) VALUES(?,?,?,?,1,?) ON CONFLICT(free_fire_id) DO UPDATE SET nickname=excluded.nickname,whatsapp=excluded.whatsapp,mp_alias=excluded.mp_alias,share_contact=1,updated_at=excluded.updated_at WHERE sa_players.auth_pin_hash IS NULL RETURNING free_fire_id").bind(id,nickname,whatsapp,alias,now).first<{free_fire_id:string}>();
+ if(!saved)return manualFail("PROFILE_PROTECTED","Esta ID tiene un perfil protegido. Contactá a administración para actualizarlo.",409,cors);
+ return manualJson({saved:true},201,cors);
+}
+async function cancelRoom(id:string,env:ManualEnv,cors:Headers):Promise<Response>{
+ const now=new Date().toISOString(),r=await env.DB.prepare("UPDATE sa_rooms SET phase='cancelled',registration_open=0,updated_at=? WHERE room_id=? AND phase<>'cancelled'").bind(now,id).run();
+ if(Number(r.meta.changes??0)!==1)return manualFail("ROOM_NOT_FOUND","No encontramos una sala activa para dar de baja.",404,cors);
+ return manualJson({cancelled:true,historyPreserved:true},200,cors);
+}
+async function removeRoomPlayer(roomId:string,entryId:string,env:ManualEnv,cors:Headers):Promise<Response>{
+ const r=await env.DB.prepare("DELETE FROM sa_room_entries WHERE room_id=? AND entry_id=?").bind(roomId,entryId).run();
+ if(Number(r.meta.changes??0)!==1)return manualFail("ENTRY_NOT_FOUND","No encontramos ese jugador en la sala.",404,cors);
+ return manualJson({deleted:true,profilePreserved:true},200,cors);
+}
+
+export async function handleManualPublic(request:Request,url:URL,env:ManualEnv,cors:Headers):Promise<Response|null>{
+ if(request.method==="GET"&&url.pathname==="/v2/rooms"&&url.search==="")return getPublicRooms(env,cors);
+ if(request.method==="POST"&&url.pathname==="/v2/player/profile")return savePublicProfile(request,env,cors);
+ return null;
 }
 
 export async function handleManualPublicWithRoster(
@@ -542,44 +450,40 @@ export async function handleManualPublicWithRoster(
   ).bind(roomId).first<{ room_id: string }>();
   if (!exists) return manualFail("ROOM_NOT_FOUND", "No encontramos esa sala.", 404, cors);
   const result = await env.DB.prepare(
-    "SELECT nickname, seat_number FROM sa_room_entries WHERE room_id = ? ORDER BY seat_number LIMIT 48"
-  ).bind(roomId).all<{ nickname: string; seat_number: number }>();
+    "SELECT nickname, whatsapp, kills, amount_ars FROM sa_room_entries " +
+    "WHERE room_id = ? ORDER BY amount_ars DESC, kills DESC, nickname COLLATE NOCASE LIMIT 48"
+  ).bind(roomId).all<{ nickname: string; whatsapp: string | null; kills:number; amount_ars:number }>();
   return manualJson({
-    players: (result.results ?? []).map(entry => ({
-      nickname: entry.nickname,
-      seatNumber: entry.seat_number
+    players: (result.results ?? []).map((entry,index) => ({
+      rank:index+1,
+      nickname:entry.nickname,
+      whatsappUrl:/^\d{10}$/.test(entry.whatsapp ?? "") ? "https://wa.me/549"+entry.whatsapp : null,
+      kills:Number(entry.kills),
+      amountArs:Number(entry.amount_ars)
     }))
-  }, 200, cors, "public, max-age=10, s-maxage=20, stale-while-revalidate=45");
+  }, 200, cors, "public, max-age=8, s-maxage=12, stale-while-revalidate=20");
 }
 
-export async function handleManualAdmin(
-  request: Request,
-  url: URL,
-  env: ManualEnv,
-  cors: Headers,
-  ctx: ExecutionContext
-): Promise<Response | null> {
-  if (url.pathname === "/v2/admin/rooms" && request.method === "GET") {
-    const rawOffset = url.searchParams.get("offset");
-    const parsedOffset = rawOffset === null ? 0 : Number(rawOffset);
-    if (!Number.isSafeInteger(parsedOffset) || parsedOffset < 0 || parsedOffset > 100000) {
-      return manualFail("INVALID_PAGE", "No pudimos cargar esta parte del historial.", 400, cors);
-    }
-    return getAdminRooms(env, cors, parsedOffset);
-  }
-  if (url.pathname === "/v2/admin/rooms" && request.method === "POST") return createManualRoom(request, env, cors);
-
-  const roomMatch = url.pathname.match(/^\/v2\/admin\/rooms\/([0-9a-f-]{36})$/i);
-  if (roomMatch && request.method === "PUT") return updateManualRoom(request, url, env, cors);
-
-  const entriesMatch = url.pathname.match(/^\/v2\/admin\/rooms\/([0-9a-f-]{36})\/entries$/i);
-  if (entriesMatch && request.method === "POST") return addManualEntry(request, url, env, cors, ctx);
-
-  const killsMatch = url.pathname.match(/^\/v2\/admin\/rooms\/([0-9a-f-]{36})\/entries\/([0-9a-f-]{36})\/kills$/i);
-  if (killsMatch && request.method === "PUT") return updateManualKills(request, url, env, cors);
-
-  const phaseMatch = url.pathname.match(/^\/v2\/admin\/rooms\/([0-9a-f-]{36})\/phase$/i);
-  if (phaseMatch && request.method === "POST") return changeManualRoomPhase(request, url, env, cors);
-
-  return null;
+export async function handleManualAdmin(request:Request,url:URL,env:ManualEnv,cors:Headers,ctx:ExecutionContext):Promise<Response|null>{
+ if(url.pathname==="/v2/admin/rooms"&&request.method==="GET"){
+  const raw=url.searchParams.get("offset"),offset=raw===null?0:Number(raw);
+  if(!Number.isSafeInteger(offset)||offset<0||offset>100000)return manualFail("INVALID_PAGE","No pudimos cargar esta parte del historial.",400,cors);
+  return getAdminRooms(env,cors,offset);
+ }
+ if(url.pathname==="/v2/admin/rooms"&&request.method==="POST")return createManualRoom(request,env,cors);
+ if(url.pathname==="/v2/admin/players/search"&&request.method==="GET")return searchAdminPlayers(url,env,cors);
+ if(url.pathname==="/v2/admin/settings"&&request.method==="GET")return readAdminSettings(env,cors);
+ if(url.pathname==="/v2/admin/settings"&&request.method==="PUT")return writeAdminSettings(request,env,cors);
+ const playerDelete=url.pathname.match(/^\/v2\/admin\/rooms\/([0-9a-f-]{36})\/entries\/([0-9a-f-]{36})$/i);
+ if(playerDelete&&request.method==="DELETE")return removeRoomPlayer(playerDelete[1],playerDelete[2],env,cors);
+ const room=url.pathname.match(/^\/v2\/admin\/rooms\/([0-9a-f-]{36})$/i);
+ if(room&&request.method==="DELETE")return cancelRoom(room[1],env,cors);
+ if(room&&request.method==="PUT")return updateManualRoom(request,url,env,cors);
+ const entries=url.pathname.match(/^\/v2\/admin\/rooms\/([0-9a-f-]{36})\/entries$/i);
+ if(entries&&request.method==="POST")return addManualEntry(request,url,env,cors,ctx);
+ const kills=url.pathname.match(/^\/v2\/admin\/rooms\/([0-9a-f-]{36})\/entries\/([0-9a-f-]{36})\/kills$/i);
+ if(kills&&request.method==="PUT")return updateManualKills(request,url,env,cors);
+ const phase=url.pathname.match(/^\/v2\/admin\/rooms\/([0-9a-f-]{36})\/phase$/i);
+ if(phase&&request.method==="POST")return changeManualRoomPhase(request,url,env,cors);
+ return null;
 }
