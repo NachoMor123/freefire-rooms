@@ -242,6 +242,9 @@ function renderAdminRoom(room){
   const edit=published&&Number(room.registeredCount)===0
     ?'<details class="admin-edit-room"><summary>EDITAR DATOS DE ESTA SALA</summary><form data-edit-room data-room-id="'+esc(room.id)+'"><label>NOMBRE<input name="name" maxlength="80" value="'+esc(room.name)+'" required></label><label>FECHA Y HORA<input name="startAt" type="datetime-local" value="'+esc(dateTimeInput(room.startAt))+'" required></label><label>DIRECTO YOUTUBE<input name="youtubeUrl" type="url" maxlength="300" value="'+(room.youtubeVideoId?'https://www.youtube.com/watch?v='+esc(room.youtubeVideoId):'')+'"></label><button class="load-more" type="submit">GUARDAR CAMBIOS</button></form></details>'
     :"";
+  const directEdit=!["finished","cancelled"].includes(room.phase)&&!(published&&Number(room.registeredCount)===0)
+    ?'<details class="admin-edit-room"><summary>EDITAR ENLACE DEL DIRECTO</summary><form data-edit-youtube data-room-id="'+esc(room.id)+'"><label>ENLACE DE YOUTUBE<input name="youtubeUrl" type="url" maxlength="300" value="'+(room.youtubeVideoId?'https://www.youtube.com/watch?v='+esc(room.youtubeVideoId):'')+'" placeholder="Pegá el enlace de esta transmisión"></label><button class="load-more" type="submit">ACTUALIZAR DIRECTO</button></form></details>'
+    :"";
   let actions="";
   if(published){
     actions='<p class="admin-room-help">Las inscripciones están abiertas hasta el horario de inicio. La sala pasará a EN JUEGO automáticamente.</p>';
@@ -255,7 +258,7 @@ function renderAdminRoom(room){
     '<div class="admin-room-top"><div><span class="room-phase room-phase-'+esc(room.phase)+'">'+esc(roomStatus(room))+'</span><h3>'+esc(room.name)+'</h3><p>'+esc(localDate(room.startAt))+' · '+Number(room.registeredCount||0)+'/48 inscriptos</p><p class="admin-room-help" data-room-timer="'+esc(room.id)+'">'+esc(countdown(room))+'</p></div><span class="room-card-code">'+esc(String(room.id).slice(0,8).toUpperCase())+'</span></div>'+
     '<div class="admin-room-totals"><span>INSCRIPCIÓN <b>$'+Number(room.entryFeeArs||0).toLocaleString("es-AR")+'</b></span><span>POR KILL <b>$'+Number(room.rewardPerKillArs||0).toLocaleString("es-AR")+'</b></span><span>KILLS <b>'+Number(room.totalKills||0)+'</b></span><span>A PAGAR <b>$'+Number(room.totalPayoutArs||0).toLocaleString("es-AR")+'</b></span></div>'+
     (youtube?'<a class="youtube-open" href="'+esc(youtube)+'" target="_blank" rel="noopener noreferrer">MIRAR DIRECTO DE ESTA SALA ↗</a>':'')+
-    entryForm+edit+'<div class="admin-entries"><div class="public-roster-title"><h4>JUGADORES Y RESULTADOS</h4><span>'+Number(room.registeredCount||0)+'/48</span></div>'+players+'</div>'+actions+'</article>';
+    entryForm+edit+directEdit+'<div class="admin-entries"><div class="public-roster-title"><h4>JUGADORES Y RESULTADOS</h4><span>'+Number(room.registeredCount||0)+'/48</span></div>'+players+'</div>'+actions+'</article>';
 }
 function renderAdmin(){
   const root=$("admin-rooms");
@@ -400,6 +403,16 @@ function bindAdminRoomEvents(){
       const button=killsForm.querySelector('button[type="submit"]');
       const kills=Number(killsForm.querySelector("[data-kills-input]").value);
       await adminAction(button,()=>repository.updateKills(killsForm.dataset.roomId,killsForm.dataset.entryId,kills),"Kills y premio actualizados.");
+      return;
+    }
+    const youtubeForm=event.target.closest("[data-edit-youtube]");
+    if(youtubeForm){
+      event.preventDefault();
+      const data=new FormData(youtubeForm);
+      const button=youtubeForm.querySelector('button[type="submit"]');
+      await adminAction(button,()=>repository.updateRoom(youtubeForm.dataset.roomId,{
+        youtubeUrl:String(data.get("youtubeUrl")||"").trim()
+      }),"Enlace del directo actualizado.");
       return;
     }
     const editForm=event.target.closest("[data-edit-room]");
