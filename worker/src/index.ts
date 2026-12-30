@@ -1,3 +1,4 @@
+import { handleManualAdmin, handleManualPublic, handleManualPublicWithRoster } from "./manual";
 import { notifyEarningAnnouncement, notifyProfileSaved, notifyRegistration, notifyRoomScheduled, notifyRoomState } from "./telegram";
 import {
   createMercadoPagoPreference,
@@ -1954,6 +1955,33 @@ export default {
         return ok({ status: "ok", service: "salas-argentina-api" }, cors);
       }
 
+      // Manual v2 is the only player-facing room flow. It never requires a player account.
+      if (request.method === "GET" && url.pathname === "/v2/rooms") {
+        return await handleManualPublic(url, env, cors) ?? fail("NOT_FOUND", "La ruta solicitada no existe.", 404, cors);
+      }
+      if (request.method === "GET" && /^\\/v2\\/rooms\\/[0-9a-f-]{36}\\/roster$/i.test(url.pathname)) {
+        return await handleManualPublicWithRoster(url, env, cors) ?? fail("NOT_FOUND", "La ruta solicitada no existe.", 404, cors);
+      }
+      if (url.pathname.startsWith("/v2/admin/")) {
+        const adminError = await requireAdmin(request, env, cors);
+        if (adminError) return adminError;
+        const manualResponse = await handleManualAdmin(request, url, env, cors, ctx);
+        if (manualResponse) return manualResponse;
+        return fail("NOT_FOUND", "La ruta administrativa no existe.", 404, cors);
+      }
+
+      // Player accounts and Mercado Pago checkout are retired in manual mode.
+      if (
+        url.pathname === "/v1/player/register" ||
+        url.pathname === "/v1/player/session" ||
+        url.pathname === "/v1/me" ||
+        url.pathname === "/v1/rooms/active/payments" ||
+        url.pathname.startsWith("/v1/rooms/active/payments/") ||
+        url.pathname === "/v1/payments/mercadopago/webhook"
+      ) {
+        return fail("FEATURE_RETIRED", "Las inscripciones y los pagos se gestionan manualmente por WhatsApp.", 410, cors);
+      }
+
       if (request.method === "GET" && url.pathname === "/v1/community-links") {
         return await getCommunityLinks(env, cors);
       }
@@ -2051,10 +2079,7 @@ export default {
     env: Env,
     ctx: ExecutionContext
   ): Promise<void> {
-    ctx.waitUntil(Promise.all([
-      reconcileExpiredPaymentIntents(env, ctx),
-      pruneExpiredRateLimits(env),
-      processEarningAnnouncementQueue(env, 8)
-    ]));
+    // Manual v2 has no automatic checkout reconciliation or Telegram public queue.
+    ctx.waitUntil(pruneExpiredRateLimits(env));
   }
 };
