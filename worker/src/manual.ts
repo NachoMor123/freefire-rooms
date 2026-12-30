@@ -70,6 +70,7 @@ function manualRoomPhase(room: ManualRoomRow, now = Date.now()): string {
 
 function manualRoomDto(room: ManualRoomRow, entries: ManualEntryRow[], admin: boolean) {
   const phase = manualRoomPhase(room);
+  // Public roster is an explicit allowlist: WhatsApp and Mercado Pago aliases never leave admin routes.
   const players = entries.map(entry => admin
     ? {
         entryId: entry.entry_id,
