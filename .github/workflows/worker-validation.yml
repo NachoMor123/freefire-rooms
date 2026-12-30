@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - backend-salas-sin-historial
+      - manual-operations-v2
     paths:
       - "worker/**"
   pull_request:
