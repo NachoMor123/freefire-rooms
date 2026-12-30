@@ -147,7 +147,7 @@ function roomCard(room,index){
   '<div class="room-card-top"><span class="room-card-code">SA · '+esc(String(room.id).slice(0,8).toUpperCase())+'</span></div>'+
   '<div class="room-card-main"><div class="room-card-map"><img src="https://gamecoach.gg/games/free-fire/bermuda/images/bermuda-callouts-v3.webp" data-fallback="./bermuda-bg.svg" alt="Mapa de Bermuda de Free Fire" loading="lazy" decoding="async"><span>FREE FIRE · BERMUDA</span><a class="room-map-credit" href="https://gamecoach.gg/games/free-fire/bermuda" target="_blank" rel="noopener noreferrer">MAPA: GAMECOACH ↗</a></div>'+
   '<div class="room-card-info"><p class="eyebrow">MODO SOLO · 48 JUGADORES</p><h3 data-room-name>'+esc(room.name)+'</h3><p class="room-date-label" data-room-date>'+esc(localDate(room.startAt))+'</p>'+
-  '+roomStatusPanelHtml(room)+'+
+  roomStatusPanelHtml(room)+
   '<div class="room-stats"><span><strong data-room-count>'+count+'</strong> / 48 INSCRIPTOS</span><span>ENTRADA <strong data-room-entry-fee>$'+money(room.entryFeeArs)+'</strong></span><span>POR KILL <strong data-room-reward>$'+money(room.rewardPerKillArs)+'</strong></span></div>'+
   '<div class="room-player-progress"><span data-room-progress style="width:'+progress+'%"></span></div><div class="room-card-actions" data-room-cta>'+cta+'</div></div></div>'+
   '<section class="public-roster"><div class="public-roster-title"><h4>RANKING EN VIVO</h4><span>ORDENADO POR PREMIOS</span></div><div class="public-player-list" data-room-roster>'+rosterHtml(room.players||[])+'</div></section>'+
