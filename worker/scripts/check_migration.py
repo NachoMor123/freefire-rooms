@@ -302,6 +302,15 @@ assert "sa.local.profile.v1" in client_source and "localStorage.setItem" in clie
 assert "data-add-player" in client_source and "data-update-kills" in client_source and "FINALIZAR Y GUARDAR EN HISTORIAL" in client_source, (
     "The admin dashboard must support manual registration, kill entry and persistent room finalization."
 )
+assert client_source.count("function renderHome(){") == 1 and client_source.count("function updateTimers(){") == 1, (
+    "The player application must ship one authoritative room dashboard and countdown implementation."
+)
+assert 'room.phase="playing"' in client_source and "LIVE_SYNC_INTERVAL_MS=120000" in client_source, (
+    "Room status must advance locally at the countdown boundary while background polling remains low."
+)
+assert "AbortSignal.timeout" in api_repository_source and "sessionStorage" in api_repository_source, (
+    "Only the short-lived admin session may be stored by the API client, with bounded requests when supported."
+)
 assert 'id="public-rooms"' in html_source and 'id="local-profile-form"' in html_source and 'id="room-form"' in html_source, (
     "The simplified page must expose public rooms, an optional local profile and admin room creation."
 )
@@ -316,6 +325,9 @@ assert "FEATURE_RETIRED" in worker_source and "pagos se gestionan manualmente" i
 )
 assert 'url.pathname.startsWith("/v1/rooms/active/")' in worker_source and 'url.pathname.startsWith("/v1/payments/")' in worker_source, (
     "Every legacy active-room player endpoint and Mercado Pago route must be retired."
+)
+assert "UPDATE sa_rooms SET phase = 'playing'" in worker_source and "starts_at <= ?" in worker_source, (
+    "Published rooms must automatically advance to playing after their scheduled start."
 )
 pwa_source = (Path(__file__).resolve().parents[2] / "pwa.js").read_text(encoding="utf-8")
 assert 'import("./app.js?v=salas-app-manual-20261230-v1")' in pwa_source and "pwa-install-required" not in pwa_source, (
