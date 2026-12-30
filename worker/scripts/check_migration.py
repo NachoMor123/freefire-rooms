@@ -281,6 +281,18 @@ assert "ROOM_FULL" in manual_source and "DUPLICATE_PLAYER" in manual_source, (
 assert "whatsapp" in manual_source and "mp_alias" in manual_source and "kills" in manual_source and "amount_ars" in manual_source, (
     "Admin-only room records must retain player contacts, aliases, kills and calculated payouts."
 )
+assert "ON CONFLICT(free_fire_id) DO UPDATE SET nickname = excluded.nickname" in manual_source, (
+    "A manually registered player must become a reusable admin profile without needing player login."
+)
+assert "ORDER BY finished_at DESC, starts_at DESC LIMIT 1" in manual_source, (
+    "Only the most recently finished room should remain on the public dashboard when no new room is active."
+)
+assert "starts_at > ?" in manual_source and "AND phase = 'published'" in manual_source, (
+    "Manual registrations must stop automatically at the scheduled start time."
+)
+assert "TELEGRAM_CHAT_ID" in manual_source and "TELEGRAM_PUBLIC_CHAT_ID" not in manual_source, (
+    "Manual registration notifications must go only to the administrator's private Telegram chat."
+)
 assert "PLAYER_TOKEN_KEY" not in api_repository_source and "createCheckoutForRoom" not in api_repository_source, (
     "The player-facing client must not use player sessions or automated checkout."
 )
@@ -301,6 +313,9 @@ assert "TELEGRAM_PUBLIC_CHAT_ID" not in telegram_source and "chat_id: env.TELEGR
 )
 assert "FEATURE_RETIRED" in worker_source and "pagos se gestionan manualmente" in worker_source, (
     "Old player authentication and Mercado Pago checkout endpoints must be retired."
+)
+assert 'url.pathname.startsWith("/v1/rooms/active/")' in worker_source and 'url.pathname.startsWith("/v1/payments/")' in worker_source, (
+    "Every legacy active-room player endpoint and Mercado Pago route must be retired."
 )
 pwa_source = (Path(__file__).resolve().parents[2] / "pwa.js").read_text(encoding="utf-8")
 assert 'import("./app.js?v=salas-app-manual-20261230-v1")' in pwa_source and "pwa-install-required" not in pwa_source, (
