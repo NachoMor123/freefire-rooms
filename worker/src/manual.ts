@@ -440,7 +440,15 @@ async function updateManualRoom(
   return getAdminRooms(env, cors);
 }
 
-async function getAdminRooms(env: ManualEnv, cors: Headers): Promise<Response> {
+async function getAdminRooms(
+  env: ManualEnv,
+  cors: Headers,
+  offsetValue = 0
+): Promise<Response> {
+  const pageSize = 50;
+  const offset = Number.isSafeInteger(offsetValue) && offsetValue >= 0
+    ? Math.min(offsetValue, 100000)
+    : 0;
   const result = await env.DB.prepare(
     "SELECT r.room_id, r.room_name, r.starts_at, r.youtube_video_id, r.phase, r.entry_fee_ars, " +
     "r.reward_per_kill_ars, r.created_at, r.updated_at, r.finished_at, " +
@@ -449,23 +457,30 @@ async function getAdminRooms(env: ManualEnv, cors: Headers): Promise<Response> {
     "(SELECT COALESCE(SUM(amount_ars), 0) FROM sa_room_entries e WHERE e.room_id = r.room_id) AS total_payout_ars " +
     "FROM sa_rooms r ORDER BY CASE WHEN r.phase NOT IN ('finished','cancelled') THEN 0 ELSE 1 END, " +
     "CASE WHEN r.phase = 'published' THEN 0 WHEN r.phase = 'playing' THEN 1 WHEN r.phase = 'processing_payments' THEN 2 ELSE 3 END, " +
-    "r.starts_at DESC LIMIT 100"
-  ).all<ManualRoomRow>();
-  const rooms = result.results ?? [];
+    "r.starts_at DESC LIMIT ? OFFSET ?"
+  ).bind(pageSize + 1, offset).all<ManualRoomRow>();
+  const fetchedRooms = result.results ?? [];
+  const hasMore = fetchedRooms.length > pageSize;
+  const rooms = fetchedRooms.slice(0, pageSize);
   const entries = await loadEntries(env, rooms.map(room => room.room_id), true);
-  const profileResult = await env.DB.prepare(
-    "SELECT free_fire_id, nickname, whatsapp, mp_alias FROM sa_players " +
-    "WHERE nickname IS NOT NULL AND trim(nickname) <> '' " +
-    "ORDER BY updated_at DESC LIMIT 200"
-  ).all<{ free_fire_id: string; nickname: string; whatsapp: string | null; mp_alias: string | null }>();
-  return manualJson({
-    rooms: rooms.map(room => manualRoomDto(room, entries.get(room.room_id) ?? [], true)),
-    profiles: (profileResult.results ?? []).map(profile => ({
+  let profiles: { freeFireId: string; nickname: string; whatsapp: string; mpAlias: string }[] = [];
+  if (offset === 0) {
+    const profileResult = await env.DB.prepare(
+      "SELECT free_fire_id, nickname, whatsapp, mp_alias FROM sa_players " +
+      "WHERE nickname IS NOT NULL AND trim(nickname) <> '' " +
+      "ORDER BY updated_at DESC LIMIT 200"
+    ).all<{ free_fire_id: string; nickname: string; whatsapp: string | null; mp_alias: string | null }>();
+    profiles = (profileResult.results ?? []).map(profile => ({
       freeFireId: profile.free_fire_id,
       nickname: profile.nickname,
       whatsapp: profile.whatsapp ?? "",
       mpAlias: profile.mp_alias ?? ""
-    })),
+    }));
+  }
+  return manualJson({
+    rooms: rooms.map(room => manualRoomDto(room, entries.get(room.room_id) ?? [], true)),
+    profiles,
+    page: { offset, limit: pageSize, hasMore, nextOffset: offset + rooms.length },
     serverTime: new Date().toISOString()
   }, 200, cors);
 }
@@ -509,7 +524,14 @@ export async function handleManualAdmin(
   cors: Headers,
   ctx: ExecutionContext
 ): Promise<Response | null> {
-  if (url.pathname === "/v2/admin/rooms" && request.method === "GET") return getAdminRooms(env, cors);
+  if (url.pathname === "/v2/admin/rooms" && request.method === "GET") {
+    const rawOffset = url.searchParams.get("offset");
+    const parsedOffset = rawOffset === null ? 0 : Number(rawOffset);
+    if (!Number.isSafeInteger(parsedOffset) || parsedOffset < 0 || parsedOffset > 100000) {
+      return manualFail("INVALID_PAGE", "No pudimos cargar esta parte del historial.", 400, cors);
+    }
+    return getAdminRooms(env, cors, parsedOffset);
+  }
   if (url.pathname === "/v2/admin/rooms" && request.method === "POST") return createManualRoom(request, env, cors);
 
   const roomMatch = url.pathname.match(/^\/v2\/admin\/rooms\/([0-9a-f-]{36})$/i);
