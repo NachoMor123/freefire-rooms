@@ -59,16 +59,17 @@
     </section>
 
     <section class="surface optional-profile" id="profile-panel" hidden>
-      <div class="section-heading"><div><p class="eyebrow">MÁS RÁPIDO POR WHATSAPP</p><h2>MIS DATOS <em>OPCIONALES</em></h2></div><button class="close-panel" type="button" id="close-profile" aria-label="Cerrar">✕</button></div>
+      <div class="section-heading"><div><p class="eyebrow">MÁS RÁPIDO POR WHATSAPP</p><h2>MIS DATOS <em>DE JUGADOR</em></h2></div><button class="close-panel" type="button" id="close-profile" aria-label="Cerrar">✕</button></div>
+      <p class="help public-contact-notice">Tu nickname y el acceso a WhatsApp se muestran en las salas públicas para que otros jugadores puedan contactarte. Tu ID de Free Fire y tu alias de Mercado Pago quedan privados.</p>
       <form id="local-profile-form" class="form">
         <label for="local-nickname">NICKNAME DE FREE FIRE</label>
-        <input id="local-nickname" maxlength="80" autocomplete="nickname" placeholder="Tu nickname">
+        <input id="local-nickname" required maxlength="80" autocomplete="nickname" placeholder="Tu nickname">
         <label for="local-player-id">ID DE FREE FIRE</label>
-        <input id="local-player-id" maxlength="32" inputmode="numeric" autocomplete="off" placeholder="Tu ID">
+        <input id="local-player-id" required maxlength="32" inputmode="numeric" autocomplete="off" placeholder="Tu ID">
         <label for="local-whatsapp">TU WHATSAPP</label>
-        <input id="local-whatsapp" maxlength="10" inputmode="numeric" autocomplete="tel-national" placeholder="2611234567">
+        <input id="local-whatsapp" required maxlength="10" inputmode="numeric" autocomplete="tel-national" placeholder="2611234567">
         <label for="local-mp-alias">ALIAS DE MERCADO PAGO</label>
-        <input id="local-mp-alias" maxlength="80" autocomplete="off" placeholder="tu.alias.mp">
+        <input id="local-mp-alias" required maxlength="80" autocomplete="off" placeholder="tu.alias.mp">
         <div class="profile-actions"><button class="primary-button" type="submit" id="save-profile">GUARDAR DATOS <span>✓</span></button><button class="load-more" type="button" id="clear-profile">BORRAR MIS DATOS</button></div>
         <p class="form-status" id="profile-status" role="status" aria-live="polite"></p>
       </form>

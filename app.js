@@ -201,7 +201,7 @@ function searchResultsHtml(roomId,players){
 function renderAdminRoom(room){
  const players=(Array.isArray(room.players)?room.players:[]).map(entry=>renderAdminEntry(entry,room)).join("")||'<p class="empty">TODAVÍA NO HAY JUGADORES CARGADOS.</p>';
  const searchResults=playerSearchResults.get(room.id)||[];
- const phaseOptions=[["published","PROGRAMADA"],["playing","EN JUEGO"],["processing_payments","RESULTADOS"],["finished","FINALIZADA"]];
+ const phaseOptions=[["published","PROGRAMADA"],["playing","EN JUEGO"],["processing_payments","RESULTADOS"],["finished","FINALIZADA"],["cancelled","DADA DE BAJA"]];
  const options=phaseOptions.map(x=>'<option value="'+x[0]+'" '+(room.phase===x[0]?"selected":"")+'>'+x[1]+'</option>').join("");
  const youtube=room.youtubeVideoId?"https://www.youtube.com/watch?v="+room.youtubeVideoId:"";
  const canAdd=!["finished","cancelled"].includes(room.phase)&&Number(room.registeredCount)<48;
