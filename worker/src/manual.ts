@@ -208,15 +208,17 @@ async function addManualEntry(
   let inserted: { seat_number: number } | null;
   try {
     inserted = await env.DB.prepare(
-      "INSERT INTO sa_room_entries (entry_id, room_id, free_fire_id, nickname, whatsapp, mp_alias, " +
+      "WITH RECURSIVE seat_candidates(seat_number) AS (" +
+      "SELECT 1 UNION ALL SELECT seat_number + 1 FROM seat_candidates WHERE seat_number < 48" +
+      ") INSERT INTO sa_room_entries (entry_id, room_id, free_fire_id, nickname, whatsapp, mp_alias, " +
       "seat_number, entry_fee_ars, kills, amount_ars, registered_at, updated_at) " +
-      "SELECT ?, r.room_id, ?, ?, ?, ?, " +
-      "COALESCE((SELECT MAX(seat_number) + 1 FROM sa_room_entries WHERE room_id = r.room_id), 1), " +
-      "r.entry_fee_ars, 0, 0, ?, ? FROM sa_rooms r " +
+      "SELECT ?, r.room_id, ?, ?, ?, ?, s.seat_number, r.entry_fee_ars, 0, 0, ?, ? " +
+      "FROM sa_rooms r CROSS JOIN seat_candidates s " +
       "WHERE r.room_id = ? AND r.phase NOT IN ('finished','cancelled') " +
       "AND (SELECT COUNT(*) FROM sa_room_entries WHERE room_id = r.room_id) < 48 " +
+      "AND NOT EXISTS (SELECT 1 FROM sa_room_entries WHERE room_id = r.room_id AND seat_number = s.seat_number) " +
       "AND NOT EXISTS (SELECT 1 FROM sa_room_entries WHERE room_id = r.room_id AND free_fire_id = ?) " +
-      "RETURNING seat_number"
+      "ORDER BY s.seat_number LIMIT 1 RETURNING seat_number"
     ).bind(entryId, freeFireId, nickname, whatsapp, mpAlias, now, now, roomId, freeFireId)
       .first<{ seat_number: number }>();
   } catch (error) {
