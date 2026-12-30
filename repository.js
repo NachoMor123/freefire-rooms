@@ -1,4 +1,4 @@
-import {APP_CONFIG} from "./config.js";
-import {demoRepository} from "./demo-repository.js";
-import {apiRepository} from "./api-repository.js";
+import {APP_CONFIG} from "./config.js?v=sa-hotfix-20261230-v1";
+import {demoRepository} from "./demo-repository.js?v=sa-hotfix-20261230-v1";
+import {apiRepository} from "./api-repository.js?v=sa-hotfix-20261230-v1";
 export const repository=APP_CONFIG.mode==="api"?apiRepository:demoRepository;

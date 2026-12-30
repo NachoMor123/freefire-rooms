@@ -930,3 +930,27 @@ button:disabled{cursor:not-allowed;opacity:.55}
  .player-search-form{grid-template-columns:1fr}
  .player-search-form button{width:100%}
 }
+
+
+/* Salas Argentina hotfix: compactar bienvenida y priorizar lectura en móvil. */
+.welcome-panel{min-height:118px;padding:18px 22px;align-items:flex-start}
+.welcome-copy{width:100%;max-width:100%;min-width:0}
+.welcome-kicker{margin-bottom:5px;letter-spacing:.14em}
+.welcome-copy h1{margin:0 0 5px;font-size:clamp(32px,4.5vw,44px);line-height:1}
+.welcome-player-marquee{width:auto;height:auto;max-width:100%;overflow:visible;margin:0 0 6px;color:#8ee8ff;font:800 9px/1.3 Manrope,sans-serif;letter-spacing:.1em;text-shadow:0 0 10px #22b7ff66;mask-image:none}
+#welcome-player-name{display:block;width:auto;max-width:100%;overflow-wrap:anywhere;animation:none}
+.welcome-meta{gap:8px 13px;font-size:9px;letter-spacing:.06em}
+#today-time{color:#81dfff}
+.room-empty-state{min-height:150px;padding:22px 24px;text-align:left;align-items:flex-start;justify-content:center;background:linear-gradient(110deg,#0d2a46,#091b30 78%,#102c48)}
+.room-empty-state .empty-state-mark{width:38px;height:38px;font-size:25px}
+.room-empty-state h2{margin:10px 0 5px;font-size:27px;letter-spacing:.025em}
+.room-empty-state p{max-width:440px;font-size:11px}
+@media(max-width:640px){
+ .welcome-panel{min-height:104px;margin:16px 0 12px;padding:15px 14px;background-position:58% center}
+ .welcome-copy h1{font-size:34px;margin-bottom:4px}
+ .welcome-kicker{font-size:9px}
+ .welcome-player-marquee{font-size:8px;margin-bottom:5px}
+ .welcome-meta{gap:6px 10px;font-size:8px}
+ .room-empty-state{min-height:132px;padding:17px}
+ .room-empty-state h2{font-size:23px}
+}

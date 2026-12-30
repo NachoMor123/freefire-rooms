@@ -118,7 +118,7 @@ async function getPublicRooms(env:ManualEnv,cors:Headers):Promise<Response>{
   "(SELECT COUNT(*) FROM sa_room_entries e WHERE e.room_id=r.room_id) AS registered_count,"+
   "(SELECT COALESCE(SUM(kills),0) FROM sa_room_entries e WHERE e.room_id=r.room_id) AS total_kills,"+
   "(SELECT COALESCE(SUM(amount_ars),0) FROM sa_room_entries e WHERE e.room_id=r.room_id) AS total_payout_ars "+
-  "FROM sa_rooms r WHERE r.phase<>'cancelled' AND (r.phase<>'finished' OR r.room_id IN (SELECT room_id FROM sa_rooms WHERE phase='finished' ORDER BY finished_at DESC,starts_at DESC LIMIT 10)) "+
+  "FROM sa_rooms r WHERE r.phase NOT IN ('cancelled','finished') "+
   "ORDER BY r.created_at DESC LIMIT 100"
  ).all<ManualRoomRow>();
  const rooms=result.results??[],entries=await loadEntries(env,rooms.map(x=>x.room_id),false);
@@ -370,8 +370,7 @@ async function getAdminRooms(
     "(SELECT COUNT(*) FROM sa_room_entries e WHERE e.room_id = r.room_id) AS registered_count, " +
     "(SELECT COALESCE(SUM(kills), 0) FROM sa_room_entries e WHERE e.room_id = r.room_id) AS total_kills, " +
     "(SELECT COALESCE(SUM(amount_ars), 0) FROM sa_room_entries e WHERE e.room_id = r.room_id) AS total_payout_ars " +
-    "FROM sa_rooms r ORDER BY CASE WHEN r.phase NOT IN ('finished','cancelled') THEN 0 ELSE 1 END, " +
-    "CASE WHEN r.phase = 'published' THEN 0 WHEN r.phase = 'playing' THEN 1 WHEN r.phase = 'processing_payments' THEN 2 ELSE 3 END, " +
+    "FROM sa_rooms r WHERE r.phase NOT IN ('finished','cancelled') ORDER BY CASE WHEN r.phase = 'published' THEN 0 WHEN r.phase = 'playing' THEN 1 WHEN r.phase = 'processing_payments' THEN 2 ELSE 3 END, " +
     "r.starts_at DESC LIMIT ? OFFSET ?"
   ).bind(pageSize + 1, offset).all<ManualRoomRow>();
   const fetchedRooms = result.results ?? [];
@@ -467,7 +466,7 @@ export async function handleManualPublicWithRoster(
 export async function handleManualAdmin(request:Request,url:URL,env:ManualEnv,cors:Headers,ctx:ExecutionContext):Promise<Response|null>{
  if(url.pathname==="/v2/admin/rooms"&&request.method==="GET"){
   const raw=url.searchParams.get("offset"),offset=raw===null?0:Number(raw);
-  if(!Number.isSafeInteger(offset)||offset<0||offset>100000)return manualFail("INVALID_PAGE","No pudimos cargar esta parte del historial.",400,cors);
+  if(!Number.isSafeInteger(offset)||offset<0||offset>100000)return manualFail("INVALID_PAGE","No pudimos cargar las salas activas.",400,cors);
   return getAdminRooms(env,cors,offset);
  }
  if(url.pathname==="/v2/admin/rooms"&&request.method==="POST")return createManualRoom(request,env,cors);

@@ -1,14 +1,14 @@
-const CACHE_NAME = "sa-shell-operator-20261230-v7";
+const CACHE_NAME = "sa-shell-sa-hotfix-20261230-v1";
 const SHELL_FILES = [
   "./",
   "./index.html",
-  "./styles.css?v=salas-ui-operator-20261230-v3",
-  "./app.js?v=salas-app-operator-20261230-v6",
-  "./pwa.js?v=salas-pwa-operator-20261230-v4",
-  "./config.js",
-  "./repository.js",
-  "./api-repository.js",
-  "./demo-repository.js",
+  "./styles.css?v=salas-ui-sa-hotfix-20261230-v1",
+  "./app.js?v=salas-app-sa-hotfix-20261230-v1",
+  "./pwa.js?v=salas-pwa-sa-hotfix-20261230-v1",
+  "./config.js?v=sa-hotfix-20261230-v1",
+  "./repository.js?v=sa-hotfix-20261230-v1",
+  "./api-repository.js?v=sa-hotfix-20261230-v1",
+  "./demo-repository.js?v=sa-hotfix-20261230-v1",
   "./manifest.webmanifest",
   "./icons/salas-brand.jpg",
   "./icons/salas-192.png",
@@ -74,8 +74,9 @@ self.addEventListener("fetch", (event) => {
       }
     }
 
-    const cached = await cache.match(request) ||
-      await cache.match(new URL("./" + relativePath, self.registration.scope));
+    let cached = await cache.match(request);
+    // A versioned module request must never fall back to an older unversioned cache entry.
+    if (!cached && !url.search) cached = await cache.match(new URL("./" + relativePath, self.registration.scope));
     if (cached) return cached;
 
     try {
@@ -83,7 +84,8 @@ self.addEventListener("fetch", (event) => {
       if (response.ok) await cache.put(request, response.clone());
       return response;
     } catch {
-      return new Response("Este recurso no está disponible sin conexión.", {
+      const fallback = !url.search ? await cache.match(new URL("./" + relativePath, self.registration.scope)) : null;
+      return fallback || new Response("Este recurso no está disponible sin conexión.", {
         status:503, headers:{"Content-Type":"text/plain; charset=utf-8"}
       });
     }
