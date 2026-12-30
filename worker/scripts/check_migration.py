@@ -404,7 +404,7 @@ assert 'url.pathname.startsWith("/v1/rooms/active/")' in worker_source and 'url.
     "Every legacy active-room player endpoint and Mercado Pago route must be retired."
 )
 pwa_source = (Path(__file__).resolve().parents[2] / "pwa.js").read_text(encoding="utf-8")
-assert 'import("./app.js?v=sa-app-mobile-ranking-install-20261230-v1")' in pwa_source and "pwa-install-required" not in pwa_source, (
+assert 'import("./app.js?v=sa-app-image-assets-20261230-v1")' in pwa_source and "pwa-install-required" not in pwa_source, (
     "The web application must open without forcing installation."
 )
 assert "savePublicProfile(profile)" in api_repository_source and "getAdminSettings()" in api_repository_source and "saveAdminSettings(" in api_repository_source, (
@@ -426,7 +426,7 @@ assert "HISTORIAL" not in html_source and "load-more-history" not in html_source
     "The administration interface must show active rooms only, without a history section."
 )
 manifest_source = (Path(__file__).resolve().parents[2] / "manifest.webmanifest").read_text(encoding="utf-8")
-assert '"src": "./icons/salas-brand.jpg"' in manifest_source and '"sizes": "256x256"' in manifest_source and '"sizes": "192x192"' in manifest_source and '"sizes": "512x512"' in manifest_source, (
+assert '"src": "./icons/salas-192.png"' in manifest_source and '"sizes": "192x192"' in manifest_source and '"sizes": "512x512"' in manifest_source, (
     "The manifest must use the supplied Salas Argentina brand artwork."
 )
 assert "beforeinstallprompt" in pwa_source and "appinstalled" in pwa_source and "sa-install-prompt" in (Path(__file__).resolve().parents[2] / "styles.css").read_text(encoding="utf-8"), (
@@ -435,10 +435,10 @@ assert "beforeinstallprompt" in pwa_source and "appinstalled" in pwa_source and 
 assert '<div class="app-splash"' not in html_source and "welcome-brand-art" not in html_source, (
     "The brand artwork must be limited to the app icon and top-left header, not a splash screen or welcome panel."
 )
-assert "./bermuda-bg.svg" in client_source and "gamecoach.gg" not in client_source, (
-    "The room map image must use a local asset instead of an external hotlink."
+assert "https://gamecoach.gg/games/free-fire/bermuda/images/bermuda-callouts-v3.webp" in client_source and "data-fallback" in client_source and "MAPA: GAMECOACH" in client_source, (
+    "The room map must display the authentic Bermuda overlay, include attribution, and retain a local fallback."
 )
-assert "icons/salas-brand.jpg" in (Path(__file__).resolve().parents[2] / "service-worker.js").read_text(encoding="utf-8"), (
+assert "icons/salas-192.png" in (Path(__file__).resolve().parents[2] / "service-worker.js").read_text(encoding="utf-8"), (
     "The brand image must be available through the service-worker shell cache."
 )
 instagram_columns = {
