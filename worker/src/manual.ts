@@ -432,8 +432,19 @@ async function getAdminRooms(env: ManualEnv, cors: Headers): Promise<Response> {
   ).all<ManualRoomRow>();
   const rooms = result.results ?? [];
   const entries = await loadEntries(env, rooms.map(room => room.room_id), true);
+  const profileResult = await env.DB.prepare(
+    "SELECT free_fire_id, nickname, whatsapp, mp_alias FROM sa_players " +
+    "WHERE nickname IS NOT NULL AND trim(nickname) <> '' " +
+    "ORDER BY updated_at DESC LIMIT 200"
+  ).all<{ free_fire_id: string; nickname: string; whatsapp: string | null; mp_alias: string | null }>();
   return manualJson({
     rooms: rooms.map(room => manualRoomDto(room, entries.get(room.room_id) ?? [], true)),
+    profiles: (profileResult.results ?? []).map(profile => ({
+      freeFireId: profile.free_fire_id,
+      nickname: profile.nickname,
+      whatsapp: profile.whatsapp ?? "",
+      mpAlias: profile.mp_alias ?? ""
+    })),
     serverTime: new Date().toISOString()
   }, 200, cors);
 }
