@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=Manrope:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles.css?v=salas-ui-operator-20261230-v3">
+<link rel="stylesheet" href="./styles.css?v=salas-ui-sa-hotfix-20261230-v1">
 </head>
 <body>
 <header class="topbar">
@@ -38,11 +38,10 @@
       <div class="welcome-copy">
         <p class="welcome-kicker">SALAS ARGENTINA</p>
         <h1 id="welcome-title">BUENAS TARDES</h1>
-        <div class="welcome-player-marquee" aria-live="polite"><div id="welcome-player-name"></div></div>
+        <p class="welcome-player-marquee" id="welcome-player-marquee" hidden><span id="welcome-player-name"></span></p>
         <div class="welcome-meta">
           <span id="today-date">HOY</span>
           <span id="today-time">ARGENTINA · UTC−3</span>
-          <span class="app-state"><span class="live-dot"></span> <span id="system-status">SISTEMA ACTIVO</span></span>
         </div>
       </div>
     </section>
@@ -126,9 +125,8 @@
       </section>
 
       <section class="surface admin-room-list">
-        <div class="section-heading"><div><p class="eyebrow">CONTROL TOTAL</p><h2>SALAS Y <em>HISTORIAL</em></h2></div><span class="room-limit-note">48 JUGADORES POR SALA</span></div>
+        <div class="section-heading"><div><p class="eyebrow">CONTROL TOTAL</p><h2>SALAS <em>ACTIVAS</em></h2></div><span class="room-limit-note">48 JUGADORES POR SALA</span></div>
         <div id="admin-rooms" class="admin-rooms"><p class="empty">Cargando salas...</p></div>
-        <button class="load-more wide" type="button" id="load-more-history" hidden>CARGAR MÁS HISTORIAL ↓</button>
         <p class="form-status" id="admin-status" role="status" aria-live="polite"></p>
       </section>
     </div>
@@ -140,6 +138,6 @@
   <span>SALAS ARGENTINA · MODO SOLO</span>
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="./pwa.js?v=salas-pwa-operator-20261230-v4" defer></script>
+<script src="./pwa.js?v=salas-pwa-sa-hotfix-20261230-v1" defer></script>
 </body>
 </html>

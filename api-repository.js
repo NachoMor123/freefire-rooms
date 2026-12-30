@@ -1,6 +1,6 @@
 // Repositorio de la versión manual: los jugadores no crean cuentas ni sesiones.
 // Solo administración utiliza una sesión protegida en sessionStorage.
-import {APP_CONFIG} from "./config.js";
+import {APP_CONFIG} from "./config.js?v=sa-hotfix-20261230-v1";
 
 const ADMIN_TOKEN_KEY="sa.admin.token.v2";
 
@@ -88,10 +88,21 @@ export const apiRepository={
   logoutAdmin(){
     storageRemove(sessionStorage,ADMIN_TOKEN_KEY);
   },
-  async getAdminRooms({offset=0}={}){
-    const safeOffset=Number.isSafeInteger(offset)&&offset>=0?offset:0;
-    return adminRequest("/v2/admin/rooms?offset="+safeOffset,{method:"GET",cache:"no-store"});
+  async getAdminRooms(){
+    const rooms=[];
+    let offset=0;
+    let latest={};
+    for(let pageNumber=0;pageNumber<20;pageNumber+=1){
+      latest=await adminRequest("/v2/admin/rooms?offset="+offset,{method:"GET",cache:"no-store"});
+      if(Array.isArray(latest?.rooms))rooms.push(...latest.rooms);
+      if(!latest?.page?.hasMore)return {...latest,rooms};
+      const next=Number(latest.page.nextOffset);
+      if(!Number.isSafeInteger(next)||next<=offset)return {...latest,rooms};
+      offset=next;
+    }
+    return {...latest,rooms};
   },
+
   createRoom(room){
     return adminRequest("/v2/admin/rooms",json("POST",room));
   },
