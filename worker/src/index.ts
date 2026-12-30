@@ -2080,7 +2080,15 @@ export default {
     env: Env,
     ctx: ExecutionContext
   ): Promise<void> {
-    // Manual v2 has no automatic checkout reconciliation or Telegram public queue.
-    ctx.waitUntil(pruneExpiredRateLimits(env));
+    // Manual v2 has no checkout reconciliation or player-facing Telegram queue.
+    // A single bounded update advances every published room whose start time has arrived.
+    const now = new Date().toISOString();
+    ctx.waitUntil(Promise.all([
+      pruneExpiredRateLimits(env),
+      env.DB.prepare(
+        "UPDATE sa_rooms SET phase = 'playing', updated_at = ? " +
+        "WHERE phase = 'published' AND starts_at <= ?"
+      ).bind(now, now).run()
+    ]));
   }
 };
