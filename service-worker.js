@@ -1,14 +1,14 @@
-const CACHE_NAME = "sa-shell-sa-hotfix-20261230-v1";
+const CACHE_NAME = "sa-shell-sa-ux-instagram-scroll-brand-20261230-v1";
 const SHELL_FILES = [
   "./",
   "./index.html",
-  "./styles.css?v=salas-ui-sa-hotfix-20261230-v1",
-  "./app.js?v=salas-app-sa-hotfix-20261230-v1",
-  "./pwa.js?v=salas-pwa-sa-hotfix-20261230-v1",
-  "./config.js?v=sa-hotfix-20261230-v1",
-  "./repository.js?v=sa-hotfix-20261230-v1",
-  "./api-repository.js?v=sa-hotfix-20261230-v1",
-  "./demo-repository.js?v=sa-hotfix-20261230-v1",
+  "./styles.css?v=sa-ux-instagram-scroll-brand-20261230-v1",
+  "./app.js?v=sa-app-ux-instagram-scroll-brand-20261230-v1",
+  "./pwa.js?v=sa-pwa-ux-instagram-scroll-brand-20261230-v1",
+  "./config.js?v=sa-ux-instagram-scroll-brand-20261230-v1",
+  "./repository.js?v=sa-ux-instagram-scroll-brand-20261230-v1",
+  "./api-repository.js?v=sa-ux-instagram-scroll-brand-20261230-v1",
+  "./demo-repository.js?v=sa-ux-instagram-scroll-brand-20261230-v1",
   "./manifest.webmanifest",
   "./icons/salas-brand.jpg",
   "./icons/salas-192.png",

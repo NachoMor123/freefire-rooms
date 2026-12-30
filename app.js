@@ -3,7 +3,7 @@ import {repository} from "./repository.js?v=sa-hotfix-20261230-v1";
 
 const $=id=>document.getElementById(id);
 const PROFILE_KEY="sa.local.profile.v1";
-const LIVE_SYNC_INTERVAL_MS=18000;
+const LIVE_SYNC_INTERVAL_MS=18000; // Frequent sync without rebuilding unchanged admin cards.
 const TIME_ZONE="America/Argentina/Mendoza";
 let rooms=[];
 let adminRooms=[];
@@ -11,18 +11,25 @@ let registrationWhatsapp=APP_CONFIG.whatsappNumber||"";
 let toastTimer=null;
 let syncTimer=null;
 let adminBusy=false;
+let adminRoomsSnapshot="";
+let adminSettingsDirty=false;
+let pendingAdminRender=false;
+const expandedAdminPlayerLists=new Set();
 const playerSearchResults=new Map();
 
 function esc(value){
  return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
 function digits(value){return String(value??"").replace(/\D/g,"");}
+function normalizeInstagramUsername(value){return String(value??"").trim().replace(/^@+/,"");}
+function validInstagramUsername(value){return /^[A-Za-z0-9._]{1,30}$/.test(normalizeInstagramUsername(value));}
+function instagramProfileUrl(value){const username=normalizeInstagramUsername(value);return validInstagramUsername(username)?"https://www.instagram.com/"+username+"/":"";}
 function money(value){return Number(value||0).toLocaleString("es-AR");}
 function readLocalProfile(){
  try{
   const value=JSON.parse(localStorage.getItem(PROFILE_KEY)||"null");
   if(!value||typeof value!=="object")return null;
-  return {nickname:String(value.nickname||"").trim(),freeFireId:String(value.freeFireId||"").trim(),whatsapp:digits(value.whatsapp),mpAlias:String(value.mpAlias||"").trim()};
+  return {nickname:String(value.nickname||"").trim(),freeFireId:String(value.freeFireId||"").trim(),whatsapp:digits(value.whatsapp),instagramUsername:normalizeInstagramUsername(value.instagramUsername||value.instagram||""),mpAlias:String(value.mpAlias||"").trim()};
  }catch{return null;}
 }
 function profileComplete(p){return !!p&&p.nickname.length>0&&/^\d{1,32}$/.test(p.freeFireId)&&/^\d{10}$/.test(p.whatsapp)&&p.mpAlias.length>0;}
@@ -84,7 +91,7 @@ function waUrl(room){
  const number=digits(registrationWhatsapp);
  if(!/^549\d{10}$/.test(number))return "";
  const profile=readLocalProfile();
- const personal=profileComplete(profile)?"\n\nMis datos:\nNickname: "+profile.nickname+"\nID Free Fire: "+profile.freeFireId+"\nWhatsApp: "+profile.whatsapp+"\nAlias Mercado Pago: "+profile.mpAlias:"";
+ const personal=profileComplete(profile)?"\n\nMis datos:\nNickname: "+profile.nickname+"\nID Free Fire: "+profile.freeFireId+"\nWhatsApp: "+profile.whatsapp+(profile.instagramUsername?"\nInstagram: @"+profile.instagramUsername:"")+"\nAlias Mercado Pago: "+profile.mpAlias:"";
  const message="Hola, quiero inscribirme en esta sala de Salas Argentina.\nSala: "+room.name+"\nFecha: "+localDate(room.startAt)+"\nCódigo: "+String(room.id||"").slice(0,8).toUpperCase()+personal;
  return "https://wa.me/"+number+"?text="+encodeURIComponent(message);
 }
@@ -97,12 +104,19 @@ function embedUrl(videoId){
 function rosterHtml(players){
  if(!players?.length)return '<p class="empty public-roster-empty">El ranking está esperando a sus primeros jugadores.</p>';
  const sorted=[...players].sort((a,b)=>Number(b.amountArs||0)-Number(a.amountArs||0)||Number(b.kills||0)-Number(a.kills||0)||String(a.nickname||"").localeCompare(String(b.nickname||""),"es"));
- return sorted.map((p,i)=>{
+ const renderPlayer=(p,i)=>{
   const href=typeof p.whatsappUrl==="string"&&/^https:\/\/wa\.me\/549\d{10}$/.test(p.whatsappUrl)?p.whatsappUrl:"";
+  const instagram=typeof p.instagramUrl==="string"&&/^https:\/\/www\.instagram\.com\/[A-Za-z0-9._]{1,30}\/$/.test(p.instagramUrl)?p.instagramUrl:"";
   const medal=i===0?"rank-gold":i===1?"rank-silver":i===2?"rank-bronze":"";
-  const contact=href?'<a class="player-whatsapp-link" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer" aria-label="Abrir WhatsApp de '+esc(p.nickname)+'"><span class="wa-icon">◉</span> WHATSAPP ↗</a>':'<span class="player-whatsapp-unavailable">WHATSAPP NO DISPONIBLE</span>';
-  return '<article class="public-player '+medal+'"><div class="public-rank"><small>TOP</small><strong>'+String(i+1).padStart(2,"0")+'</strong></div><div class="public-player-main"><strong class="public-player-name">'+esc(p.nickname)+'</strong><div class="public-player-stats"><span>'+Number(p.kills||0)+' KILLS</span><b>$'+money(p.amountArs)+' ARS</b></div></div>'+contact+'</article>';
- }).join("");
+  const whatsapp=href?'<a class="player-whatsapp-link" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer" aria-label="Abrir WhatsApp de '+esc(p.nickname)+'"><span class="wa-icon">◉</span> WHATSAPP ↗</a>':'';
+  const insta=instagram?'<a class="player-instagram-link" href="'+esc(instagram)+'" target="_blank" rel="noopener noreferrer" aria-label="Abrir Instagram de '+esc(p.nickname)+'"><span class="ig-icon">◎</span> INSTAGRAM ↗</a>':'';
+  const contacts=whatsapp||insta?'<div class="player-contact-actions">'+whatsapp+insta+'</div>':'';
+  return '<article class="public-player '+medal+'"><div class="public-rank"><small>TOP</small><strong>'+String(i+1).padStart(2,"0")+'</strong></div><div class="public-player-main"><strong class="public-player-name">'+esc(p.nickname)+'</strong><div class="public-player-stats"><span>'+Number(p.kills||0)+' KILLS</span><b>'+money(p.amountArs)+' ARS</b></div></div>'+contacts+'</article>';
+ };
+ const podium=sorted.slice(0,3).map(renderPlayer).join("");
+ const remaining=sorted.slice(3);
+ const rest=remaining.length?'<div class="public-player-scroll" aria-label="Más jugadores del ranking">'+remaining.map((p,i)=>renderPlayer(p,i+3)).join("")+'</div>':'';
+ return '<div class="public-player-podium">'+podium+'</div>'+rest;
 }
 function roomCard(room,index){
  const count=Number(room.registeredCount||0),full=count>=48,phaseLocked=["finished","cancelled"].includes(room.phase);
@@ -182,6 +196,13 @@ function renderHome(){
   }
   syncPublicRoomCard(card,room);
  }
+ let cursor=root.querySelector(".room-card[data-room-id]");
+ for(const room of active){
+  const card=existing.get(room.id);
+  if(!card)continue;
+  if(card!==cursor)root.insertBefore(card,cursor||null);
+  cursor=card.nextElementSibling;
+ }
  [...root.querySelectorAll(".room-card[data-room-id]")].forEach((card,index)=>card.classList.toggle("room-card-primary",index===0));
  $("public-error").textContent="";
 }
@@ -220,7 +241,9 @@ function showProfile(){
 }
 async function saveProfile(event){
  event.preventDefault();
- const profile={nickname:$("local-nickname").value.trim(),freeFireId:$("local-player-id").value.trim(),whatsapp:digits($("local-whatsapp").value),mpAlias:$("local-mp-alias").value.trim()};
+ const profile={nickname:$("local-nickname").value.trim(),freeFireId:$("local-player-id").value.trim(),whatsapp:digits($("local-whatsapp").value),instagramUsername:normalizeInstagramUsername($("local-instagram").value),mpAlias:$("local-mp-alias").value.trim()};
+ if(profile.instagramUsername&&!validInstagramUsername(profile.instagramUsername)){$("profile-status").textContent="El Instagram debe ser un usuario válido, sin espacios ni enlaces (máximo 30 caracteres).";$("local-instagram").setAttribute("aria-invalid","true");$("local-instagram").focus();return;}
+ $("local-instagram").removeAttribute("aria-invalid");
  if(!profileComplete(profile)){
   $("profile-status").textContent="Revisá tus datos. El WhatsApp tiene que tener exactamente 10 dígitos, por ejemplo 2617177417.";
   $("local-whatsapp").setAttribute("aria-invalid",String(!/^\d{10}$/.test(profile.whatsapp)));
@@ -241,14 +264,17 @@ async function saveProfile(event){
  }finally{button.disabled=false;button.innerHTML='GUARDAR DATOS <span>✓</span>';}
 }
 function renderAdminEntry(entry,room){
- const phone=digits(entry.whatsapp),phoneLink=/^\d{10}$/.test(phone)?'<a href="https://wa.me/549'+esc(phone)+'" target="_blank" rel="noopener noreferrer">WHATSAPP ↗</a>':'<span class="admin-entry-invalid">WHATSAPP NO VÁLIDO</span>';
+ const phone=digits(entry.whatsapp),phoneLink=/^\d{10}$/.test(phone)?'<a class="player-whatsapp-link" href="https://wa.me/549'+esc(phone)+'" target="_blank" rel="noopener noreferrer">WHATSAPP ↗</a>':'<span class="admin-entry-invalid">WHATSAPP NO VÁLIDO</span>';
+ const instagram=instagramProfileUrl(entry.instagramUsername);
+ const instagramLink=instagram?'<a class="player-instagram-link" href="'+esc(instagram)+'" target="_blank" rel="noopener noreferrer">INSTAGRAM ↗</a>':'';
+ const contacts='<div class="player-contact-actions admin-entry-contact">'+phoneLink+instagramLink+'</div>';
  return '<article class="admin-manual-entry" data-entry-id="'+esc(entry.entryId)+'"><div class="admin-entry-heading"><div><strong>'+esc(entry.nickname)+'</strong><small>ID FREE FIRE · '+esc(entry.freeFireId)+'</small></div><button class="danger-icon-button" type="button" data-delete-player data-room-id="'+esc(room.id)+'" data-entry-id="'+esc(entry.entryId)+'" title="Quitar jugador de esta sala" aria-label="Quitar a '+esc(entry.nickname)+'">×</button></div>'+
-  '<div class="admin-entry-details"><span>'+phoneLink+'</span><span>ALIAS MP · <b>'+esc(entry.mpAlias||"SIN ALIAS")+'</b></span><span>INSCRIPCIÓN · $'+money(entry.entryFeeArs)+'</span></div>'+
+  '<div class="admin-entry-details"><span>'+contacts+'</span><span>ALIAS MP · <b>'+esc(entry.mpAlias||"SIN ALIAS")+'</b></span><span>INSCRIPCIÓN · $'+money(entry.entryFeeArs)+'</span></div>'+
   '<form class="admin-kills-form" data-update-kills data-room-id="'+esc(room.id)+'" data-entry-id="'+esc(entry.entryId)+'"><label>KILLS<input type="number" min="0" max="100000" step="1" inputmode="numeric" value="'+Number(entry.kills||0)+'" data-kills-input required></label><div class="admin-prize-preview"><small>PREMIO ACTUAL</small><strong>$'+money(entry.amountArs)+' ARS</strong></div><button class="load-more" type="submit">ACTUALIZAR</button></form></article>';
 }
 function searchResultsHtml(roomId,players){
  if(!players?.length)return '<p class="form-status">NO HAY COINCIDENCIAS. PODÉS CARGAR LOS DATOS MANUALMENTE.</p>';
- return players.map(p=>'<button class="player-search-result" type="button" data-use-profile data-room-id="'+esc(roomId)+'" data-player-id="'+esc(p.freeFireId)+'"><span><strong>'+esc(p.nickname||"SIN NICKNAME")+'</strong><small>ID '+esc(p.freeFireId)+' · '+(p.whatsapp?"WHATSAPP CARGADO":"SIN WHATSAPP")+'</small></span><b>USAR PERFIL ↗</b></button>').join("");
+ return players.map(p=>'<button class="player-search-result" type="button" data-use-profile data-room-id="'+esc(roomId)+'" data-player-id="'+esc(p.freeFireId)+'"><span><strong>'+esc(p.nickname||"SIN NICKNAME")+'</strong><small>ID '+esc(p.freeFireId)+' · '+(p.whatsapp?"WHATSAPP CARGADO":"SIN WHATSAPP")+(p.instagramUsername?" · INSTAGRAM CARGADO":"")+'</small></span><b>USAR PERFIL ↗</b></button>').join("");
 }
 function renderAdminRoom(room){
  const players=(Array.isArray(room.players)?room.players:[]).map(entry=>renderAdminEntry(entry,room)).join("")||'<p class="empty">TODAVÍA NO HAY JUGADORES CARGADOS.</p>';
@@ -259,19 +285,59 @@ function renderAdminRoom(room){
  const canAdd=!["finished","cancelled"].includes(room.phase)&&Number(room.registeredCount)<48;
  const search=canAdd?
   '<form class="player-search-form" data-search-player data-room-id="'+esc(room.id)+'"><label>BUSCAR JUGADOR · ID O WHATSAPP<input name="q" inputmode="numeric" autocomplete="off" minlength="3" placeholder="Escribí la ID o WhatsApp" required></label><button class="load-more" type="submit">BUSCAR ↗</button></form><div class="player-search-results">'+searchResultsHtml(room.id,searchResults)+'</div>'+
-  '<details class="admin-add-player"><summary>CARGAR JUGADOR NUEVO</summary><form class="manual-entry-form" data-add-player data-room-id="'+esc(room.id)+'"><div class="manual-entry-fields"><label>NICKNAME<input name="nickname" maxlength="80" required placeholder="Nickname"></label><label>ID FREE FIRE<input name="freeFireId" inputmode="numeric" maxlength="32" required placeholder="ID numérica"></label><label>WHATSAPP<input name="whatsapp" inputmode="numeric" maxlength="10" required placeholder="10 dígitos"></label><label>ALIAS MERCADO PAGO<input name="mpAlias" maxlength="80" required placeholder="alias.mp"></label></div><button class="primary-button wide" type="submit">AGREGAR JUGADOR <span>+</span></button></form></details>'
+  '<details class="admin-add-player" data-admin-detail="add-player"><summary>CARGAR JUGADOR NUEVO</summary><form class="manual-entry-form" data-add-player data-room-id="'+esc(room.id)+'"><div class="manual-entry-fields"><label>NICKNAME<input name="nickname" maxlength="80" required placeholder="Nickname"></label><label>ID FREE FIRE<input name="freeFireId" inputmode="numeric" maxlength="32" required placeholder="ID numérica"></label><label>WHATSAPP<input name="whatsapp" inputmode="numeric" maxlength="10" required placeholder="10 dígitos"></label><label>INSTAGRAM (OPCIONAL)<input name="instagramUsername" maxlength="31" placeholder="@usuario"></label><label>ALIAS MERCADO PAGO<input name="mpAlias" maxlength="80" required placeholder="alias.mp"></label></div><button class="primary-button wide" type="submit">AGREGAR JUGADOR <span>+</span></button></form></details>'
   :'<p class="admin-room-help">ESTA SALA YA NO ADMITE NUEVOS JUGADORES.</p>';
- return '<article class="admin-room-card '+(room.phase==="finished"?"admin-room-history":"")+'" data-admin-room="'+esc(room.id)+'">'+
+ const expanded=expandedAdminPlayerLists.has(room.id);
+ return '<article class="admin-room-card" data-admin-room="'+esc(room.id)+'">'+
   '<div class="admin-room-top"><div><span class="room-phase room-phase-'+esc(room.phase)+'">'+esc(roomStatus(room))+'</span><h3>'+esc(room.name)+'</h3><p>'+esc(localDate(room.startAt))+' · '+Number(room.registeredCount||0)+'/48 INSCRIPTOS</p><p class="admin-room-help" data-room-timer="'+esc(room.id)+'">'+esc(countdown(room))+'</p></div><button class="danger-icon-button room-delete-button" type="button" data-delete-room data-room-id="'+esc(room.id)+'" title="Dar de baja y ocultar sala" aria-label="Dar de baja la sala">🗑</button></div>'+
   '<div class="admin-room-totals"><span>INSCRIPCIÓN <b>$'+money(room.entryFeeArs)+'</b></span><span>POR KILL <b>$'+money(room.rewardPerKillArs)+'</b></span><span>KILLS <b>'+Number(room.totalKills||0)+'</b></span><span>A PAGAR <b>$'+money(room.totalPayoutArs)+' ARS</b></span></div>'+
   '<section class="admin-room-controls"><label>ESTADO DE LA SALA<select data-change-phase data-room-id="'+esc(room.id)+'">'+options+'</select></label><label class="registration-toggle"><input type="checkbox" data-registration-toggle data-room-id="'+esc(room.id)+'" '+(room.registrationOpen?"checked":"")+'> INSCRIPCIONES ABIERTAS</label></section>'+
-  '<details class="admin-edit-room"><summary>CONFIGURACIÓN DE SALA · PRECIOS · HORARIO · DIRECTO</summary><form data-edit-room data-room-id="'+esc(room.id)+'"><label>NOMBRE<input name="name" maxlength="80" value="'+esc(room.name)+'" required></label><label>FECHA Y HORA<input name="startAt" type="datetime-local" value="'+esc(dateTimeInput(room.startAt))+'" required></label><div class="manual-entry-fields"><label>INSCRIPCIÓN ARS<input name="entryFeeArs" type="number" min="0" max="100000000" step="1" value="'+Number(room.entryFeeArs||0)+'" required></label><label>VALOR DE CADA KILL ARS<input name="rewardPerKillArs" type="number" min="0" max="100000000" step="1" value="'+Number(room.rewardPerKillArs||0)+'" required></label></div><label>ENLACE DE YOUTUBE<input name="youtubeUrl" type="url" maxlength="300" value="'+esc(youtube)+'" placeholder="https://youtube.com/live/..."></label><button class="load-more" type="submit">GUARDAR CONFIGURACIÓN</button></form></details>'+
-  '<section class="admin-entries"><div class="public-roster-title"><h4>JUGADORES · KILLS · PREMIOS</h4><span>'+Number(room.registeredCount||0)+'/48</span></div>'+search+'<div class="admin-player-list">'+players+'</div></section></article>';
+  '<details class="admin-edit-room" data-admin-detail="edit-room"><summary>CONFIGURACIÓN DE SALA · PRECIOS · HORARIO · DIRECTO</summary><form data-edit-room data-room-id="'+esc(room.id)+'"><label>NOMBRE<input name="name" maxlength="80" value="'+esc(room.name)+'" required></label><label>FECHA Y HORA<input name="startAt" type="datetime-local" value="'+esc(dateTimeInput(room.startAt))+'" required></label><div class="manual-entry-fields"><label>INSCRIPCIÓN ARS<input name="entryFeeArs" type="number" min="0" max="100000000" step="1" value="'+Number(room.entryFeeArs||0)+'" required></label><label>VALOR DE CADA KILL ARS<input name="rewardPerKillArs" type="number" min="0" max="100000000" step="1" value="'+Number(room.rewardPerKillArs||0)+'" required></label></div><label>ENLACE DE YOUTUBE<input name="youtubeUrl" type="url" maxlength="300" value="'+esc(youtube)+'" placeholder="https://youtube.com/live/..."></label><button class="load-more" type="submit">GUARDAR CONFIGURACIÓN</button></form></details>'+
+  '<section class="admin-entries"><div class="public-roster-title"><h4>JUGADORES · KILLS · PREMIOS</h4><span>'+Number(room.registeredCount||0)+'/48</span><button type="button" class="player-list-toggle" data-toggle-admin-players data-room-id="'+esc(room.id)+'" aria-expanded="'+String(expanded)+'" aria-label="'+(expanded?"Contraer":"Desplegar")+' jugadores">'+(expanded?"⌃":"⌄")+'</button></div>'+search+'<div class="admin-player-list '+(expanded?"is-expanded":"")+'" data-admin-player-list="'+esc(room.id)+'">'+players+'</div></section></article>';
 }
 function renderAdmin(){
  const root=$("admin-rooms");
- if(!adminRooms.length){root.innerHTML='<p class="empty">TODAVÍA NO HAY SALAS ACTIVAS. PUBLICÁ UNA NUEVA.</p>';return;}
+ const snapshot=JSON.stringify(adminRooms);
+ if(snapshot===adminRoomsSnapshot){pendingAdminRender=false;return;}
+ if(!adminRooms.length){
+  root.innerHTML='<p class="empty">TODAVÍA NO HAY SALAS ACTIVAS. PUBLICÁ UNA NUEVA.</p>';
+  adminRoomsSnapshot=snapshot;pendingAdminRender=false;return;
+ }
+ const active=document.activeElement;
+ if(root.contains(active)&&["INPUT","TEXTAREA","SELECT"].includes(active.tagName)){pendingAdminRender=true;return;}
+ const previousScroll=window.scrollY;
+ const detailState=new Map(),listScrollState=new Map();
+ root.querySelectorAll("[data-admin-room]").forEach(card=>{
+  const id=card.dataset.adminRoom;
+  card.querySelectorAll("details[data-admin-detail]").forEach(node=>detailState.set(id+":"+node.dataset.adminDetail,node.open));
+  const list=card.querySelector("[data-admin-player-list]");if(list)listScrollState.set(id,list.scrollTop);
+ });
+ const focusState=active&&root.contains(active)?{
+  roomId:active.closest("[data-admin-room]")?.dataset.adminRoom||"",
+  id:active.id||"",
+  name:active.getAttribute("name")||"",
+  toggle:active.hasAttribute("data-toggle-admin-players")
+ }:null;
  root.innerHTML=adminRooms.map(renderAdminRoom).join("");
+ root.querySelectorAll("[data-admin-room]").forEach(card=>{
+  const id=card.dataset.adminRoom;
+  card.querySelectorAll("details[data-admin-detail]").forEach(node=>{
+   const key=id+":"+node.dataset.adminDetail;
+   if(detailState.has(key))node.open=detailState.get(key);
+  });
+  const list=card.querySelector("[data-admin-player-list]");
+  if(list&&listScrollState.has(id))list.scrollTop=listScrollState.get(id);
+ });
+ if(focusState){
+  const card=[...root.querySelectorAll("[data-admin-room]")].find(node=>node.dataset.adminRoom===focusState.roomId);
+  let target=null;
+  if(focusState.id)target=$(focusState.id);
+  if(!target&&card&&focusState.name)target=[...card.querySelectorAll("[name]")].find(node=>node.getAttribute("name")===focusState.name);
+  if(!target&&card&&focusState.toggle)target=card.querySelector("[data-toggle-admin-players]");
+  target?.focus({preventScroll:true});
+ }
+ adminRoomsSnapshot=snapshot;pendingAdminRender=false;
+ requestAnimationFrame(()=>window.scrollTo({top:previousScroll,behavior:"auto"}));
 }
 async function refreshAdmin(resetSearch=true){
  if(adminBusy||!sessionStorage.getItem("sa.admin.token.v2"))return;
@@ -281,7 +347,8 @@ async function refreshAdmin(resetSearch=true){
   const results=await Promise.all([repository.getAdminRooms(),repository.getAdminSettings()]);
   const data=results[0],settings=results[1];
   adminRooms=(Array.isArray(data?.rooms)?data.rooms:[]).filter(room=>!["finished","cancelled"].includes(room.phase));
-  if($("admin-whatsapp-destination"))$("admin-whatsapp-destination").value=settings?.registrationWhatsapp||registrationWhatsapp;
+  const settingsInput=$("admin-whatsapp-destination");
+  if(settingsInput&&document.activeElement!==settingsInput&&!adminSettingsDirty)settingsInput.value=settings?.registrationWhatsapp||registrationWhatsapp;
   renderAdmin();$("admin-status").textContent="";
  }catch(error){
   console.error("No se pudieron cargar los datos de administración:",error);
@@ -290,7 +357,7 @@ async function refreshAdmin(resetSearch=true){
  }finally{adminBusy=false;}
 }
 
-async function refreshAll(){await refreshAdmin();await refreshRooms();}
+async function refreshAll(){await refreshAdmin(false);await refreshRooms();}
 async function createRoom(event){
  event.preventDefault();
  const button=$("save-room");if(button.disabled)return;
@@ -309,7 +376,7 @@ async function createRoom(event){
 async function adminAction(button,work,message){
  if(button?.disabled)return;
  if(button){button.disabled=true;button.dataset.originalLabel=button.textContent;button.textContent="GUARDANDO...";}
- try{await work();showToast(message);await refreshAll();}
+ try{await work();showToast(message);await Promise.all([refreshAdmin(false),refreshRooms()]);}
  catch(error){console.error(error);showToast(error.message||"No se pudo guardar. Revisá los datos e intentá otra vez.",5000);}
  finally{if(button){button.disabled=false;button.textContent=button.dataset.originalLabel||"GUARDAR";delete button.dataset.originalLabel;}}
 }
@@ -334,6 +401,7 @@ function useFoundPlayer(button){
  form.elements.namedItem("nickname").value=player.nickname||"";
  form.elements.namedItem("freeFireId").value=player.freeFireId||"";
  form.elements.namedItem("whatsapp").value=digits(player.whatsapp);
+ form.elements.namedItem("instagramUsername").value=player.instagramUsername||"";
  form.elements.namedItem("mpAlias").value=player.mpAlias||"";
  form.scrollIntoView({behavior:"smooth",block:"center"});
  showToast("Perfil cargado en el formulario.");
@@ -346,8 +414,9 @@ function bindAdminRoomEvents(){
   const add=event.target.closest("[data-add-player]");
   if(add){
    event.preventDefault();const d=new FormData(add),button=add.querySelector('button[type="submit"]');
-   const player={nickname:String(d.get("nickname")||"").trim(),freeFireId:digits(d.get("freeFireId")),whatsapp:digits(d.get("whatsapp")),mpAlias:String(d.get("mpAlias")||"").trim()};
+   const player={nickname:String(d.get("nickname")||"").trim(),freeFireId:digits(d.get("freeFireId")),whatsapp:digits(d.get("whatsapp")),instagramUsername:normalizeInstagramUsername(d.get("instagramUsername")),mpAlias:String(d.get("mpAlias")||"").trim()};
    if(!/^\d{10}$/.test(player.whatsapp)){showToast("El WhatsApp del jugador debe tener exactamente 10 dígitos.",5000);add.elements.namedItem("whatsapp").focus();return;}
+   if(player.instagramUsername&&!validInstagramUsername(player.instagramUsername)){showToast("El Instagram debe ser un usuario válido, sin espacios ni enlaces.",5000);add.elements.namedItem("instagramUsername").focus();return;}
    await adminAction(button,()=>repository.addPlayer(add.dataset.roomId,player),"Jugador agregado a la sala.");
    return;
   }
@@ -373,6 +442,18 @@ function bindAdminRoomEvents(){
   if(toggle){await adminAction(null,()=>repository.updateRoom(toggle.dataset.roomId,{registrationOpen:toggle.checked}),toggle.checked?"Inscripciones abiertas.":"Inscripciones cerradas.");}
  });
  root.addEventListener("click",async event=>{
+  const togglePlayers=event.target.closest("[data-toggle-admin-players]");
+  if(togglePlayers){
+   const roomId=togglePlayers.dataset.roomId;
+   const list=root.querySelector('[data-admin-player-list="'+roomId+'"]');
+   if(expandedAdminPlayerLists.has(roomId))expandedAdminPlayerLists.delete(roomId);else expandedAdminPlayerLists.add(roomId);
+   const expanded=expandedAdminPlayerLists.has(roomId);
+   if(list)list.classList.toggle("is-expanded",expanded);
+   togglePlayers.setAttribute("aria-expanded",String(expanded));
+   togglePlayers.setAttribute("aria-label",expanded?"Contraer jugadores":"Desplegar jugadores");
+   togglePlayers.textContent=expanded?"⌃":"⌄";
+   return;
+  }
   const use=event.target.closest("[data-use-profile]");
   if(use){useFoundPlayer(use);return;}
   const delPlayer=event.target.closest("[data-delete-player]");
@@ -397,6 +478,7 @@ async function saveAdminSettings(event){
  try{
   const result=await repository.saveAdminSettings(number);
   registrationWhatsapp=result.registrationWhatsapp||number;
+  adminSettingsDirty=false;
   $("admin-settings-status").textContent="DESTINATARIO ACTUALIZADO.";
   showToast("WhatsApp destinatario actualizado.");await refreshRooms();
  }catch(error){$("admin-settings-status").textContent=error.message||"No se pudo actualizar el número.";}
@@ -419,6 +501,8 @@ function bindUi(){
  $("clear-profile").addEventListener("click",()=>{try{localStorage.removeItem(PROFILE_KEY);}catch{}$("local-profile-form").reset();$("profile-status").textContent="DATOS BORRADOS DE ESTE DISPOSITIVO.";greeting();showToast("Datos locales borrados.");});
  $("room-form").addEventListener("submit",createRoom);
  $("admin-settings-form").addEventListener("submit",saveAdminSettings);
+ $("admin-whatsapp-destination").addEventListener("input",()=>{adminSettingsDirty=true;});
+ $("admin-rooms").addEventListener("focusout",()=>{queueMicrotask(()=>{const active=document.activeElement;if(pendingAdminRender&&!(active&&["INPUT","TEXTAREA","SELECT"].includes(active.tagName)))renderAdmin();});});
  $("login-form").addEventListener("submit",async event=>{
   event.preventDefault();const button=event.currentTarget.querySelector('button[type="submit"]');button.disabled=true;$("login-error").textContent="";
   try{await repository.loginAdmin($("admin-pin").value);$("admin-pin").value="";$("admin-logout").hidden=false;setView("admin");showToast("Acceso de administración correcto.");}
@@ -430,8 +514,10 @@ function bindUi(){
  $("public-rooms").addEventListener("click",event=>{if(event.target.closest("#retry-rooms"))refreshRooms();});
  bindAdminRoomEvents();
 }
+function hideSplash(){const splash=$("app-splash");if(splash){splash.classList.add("is-hidden");setTimeout(()=>splash.remove(),500);}}
 async function boot(){
  bindUi();$("admin-logout").hidden=!sessionStorage.getItem("sa.admin.token.v2");
- greeting();await refreshRooms();updateTimers();setInterval(updateTimers,1000);startPeriodicSync();
+ const fallback=setTimeout(hideSplash,5000);
+ greeting();await refreshRooms();clearTimeout(fallback);hideSplash();updateTimers();setInterval(updateTimers,1000);startPeriodicSync();
 }
-boot().catch(error=>{console.error("Error al iniciar Salas Argentina:",error);showToast("No se pudo iniciar la aplicación. Recargá la página.",5000);});
+boot().catch(error=>{console.error("Error al iniciar Salas Argentina:",error);hideSplash();showToast("No se pudo iniciar la aplicación. Recargá la página.",5000);});
