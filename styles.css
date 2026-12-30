@@ -621,22 +621,10 @@ body:before{
   border-radius:50%;animation:rosterSpin .7s linear infinite;
 }
 @keyframes rosterSpin{to{transform:rotate(360deg)}}
-.consumer-links{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 16px}
-.consumer-links a{
-  color:#9fc4d6;font-size:8px;font-weight:900;letter-spacing:.08em;
-  text-decoration:underline;text-decoration-color:#4a849e;text-underline-offset:3px;
-}
-.consumer-links a:hover{color:#d9f6ff;text-decoration-color:#9beaff}
-.pwa-consumer-links{margin-top:15px}
-.pwa-consumer-links a{color:#b2d8e7;font-size:8px}
 .footer{flex-wrap:wrap}
-.footer-consumer-links{justify-content:flex-end}
-.footer-consumer-links a{font-size:7px}
 @media(max-width:640px){
   .hero:before{left:-10px}
-  .consumer-links{gap:9px 13px}
   .footer{align-items:flex-start}
-  .footer-consumer-links{justify-content:flex-start}
 }
 @media(prefers-reduced-motion:reduce){
   .roster-row{transition:none}
