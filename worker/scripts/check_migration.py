@@ -403,8 +403,17 @@ assert 'url.pathname.startsWith("/v1/rooms/active/")' in worker_source and 'url.
     "Every legacy active-room player endpoint and Mercado Pago route must be retired."
 )
 pwa_source = (Path(__file__).resolve().parents[2] / "pwa.js").read_text(encoding="utf-8")
-assert 'import("./app.js?v=salas-app-operator-20261230-v6")' in pwa_source and "pwa-install-required" not in pwa_source, (
+assert 'import("./app.js?v=salas-app-sa-hotfix-20261230-v1")' in pwa_source and "pwa-install-required" not in pwa_source, (
     "The web application must open without forcing installation."
+)
+assert "savePublicProfile(profile)" in api_repository_source and "getAdminSettings()" in api_repository_source and "saveAdminSettings(" in api_repository_source, (
+    "The connected API repository must expose public profile and admin settings operations."
+)
+assert "function syncPublicRoomCard" in client_source and "root.innerHTML=active.map" not in client_source, (
+    "Public room polling must preserve the YouTube iframe instead of rebuilding the room list."
+)
+assert "HISTORIAL" not in html_source and "load-more-history" not in html_source, (
+    "The administration interface must show active rooms only, without a history section."
 )
 manifest_source = (Path(__file__).resolve().parents[2] / "manifest.webmanifest").read_text(encoding="utf-8")
 assert '"src": "./icons/salas-brand.jpg"' in manifest_source and '"sizes": "96x96"' in manifest_source, (
