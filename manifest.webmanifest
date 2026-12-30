@@ -12,6 +12,12 @@
     "minimal-ui",
     "browser"
   ],
+  "launch_handler": {
+    "client_mode": [
+      "navigate-existing",
+      "auto"
+    ]
+  },
   "background_color": "#071629",
   "theme_color": "#071629",
   "orientation": "portrait-primary",
