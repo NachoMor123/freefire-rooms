@@ -104,7 +104,7 @@ function youtubeUrl(videoId){
 }
 function rosterHtml(players){
   if(!players?.length)return '<p class="empty public-roster-empty">Todavía no hay jugadores anotados. ¡Podés ser el primero!</p>';
-  return players.map(player=>'<div class="public-player"><span class="seat-number">'+String(player.seatNumber||0).padStart(2,"0")+'</span><span class="public-player-name"><strong>'+esc(player.nickname)+'</strong><small>ID Free Fire: '+esc(player.freeFireId)+'</small></span></div>').join("");
+  return players.map(player=>'<div class="public-player"><span class="seat-number">'+String(player.seatNumber||0).padStart(2,"0")+'</span><span class="public-player-name"><strong>'+esc(player.nickname)+'</strong></span></div>').join("");
 }
 function roomCard(room,index){
   const status=roomStatus(room);
