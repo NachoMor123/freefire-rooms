@@ -9,23 +9,23 @@
 <meta name="apple-mobile-web-app-title" content="Salas Argentina">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="icon" type="image/svg+xml" href="./icons/salas-logo.svg">
-<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+<link rel="icon" type="image/jpeg" href="./icons/salas-brand.jpg">
+<link rel="apple-touch-icon" href="./icons/salas-brand.jpg">
 <meta name="description" content="Salas Argentina · Salas privadas de Free Fire en modo solo.">
 <title>Salas Argentina · Modo Solo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=Manrope:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles.css?v=salas-ui-manual-20261230-v2">
+<link rel="stylesheet" href="./styles.css?v=salas-ui-operator-20261230-v3">
 </head>
 <body>
 <header class="topbar">
   <a class="brand" href="#" data-home aria-label="Salas Argentina, inicio">
-    <img class="brand-logo" src="./icons/salas-logo.svg" alt="" aria-hidden="true">
+    <img class="brand-logo" src="./icons/salas-brand.jpg" alt="" aria-hidden="true">
     <span class="brand-name"><strong>SALAS <b>ARGENTINA</b></strong><small>MODO SOLO</small></span>
   </a>
   <nav class="top-actions">
-    <button class="link-button" type="button" id="open-profile">MIS DATOS · OPCIONAL</button>
+    <button class="link-button" type="button" id="open-profile">MIS DATOS</button>
     <button class="admin-button" type="button" data-view="login">ADMIN</button>
     <button class="admin-button" type="button" id="admin-logout" hidden>SALIR</button>
   </nav>
@@ -38,8 +38,10 @@
       <div class="welcome-copy">
         <p class="welcome-kicker">SALAS ARGENTINA</p>
         <h1 id="welcome-title">BUENAS TARDES</h1>
+        <div class="welcome-player-marquee" aria-live="polite"><div id="welcome-player-name"></div></div>
         <div class="welcome-meta">
           <span id="today-date">HOY</span>
+          <span id="today-time">ARGENTINA · UTC−3</span>
           <span class="app-state"><span class="live-dot"></span> <span id="system-status">SISTEMA ACTIVO</span></span>
         </div>
       </div>
@@ -48,7 +50,7 @@
     <section class="rooms-dashboard" aria-labelledby="rooms-title">
       <div class="section-heading">
         <div><p class="eyebrow">PARTIDAS DISPONIBLES</p><h2 id="rooms-title">PRÓXIMAS <em>SALAS</em></h2></div>
-        <span class="room-limit-note">HASTA 2 SALAS ABIERTAS</span>
+        <span class="rooms-live-count" id="public-rooms-count"></span>
       </div>
       <div id="public-rooms" class="public-rooms" aria-live="polite">
         <article class="surface room-empty-state"><span class="empty-state-mark">⌛</span><h2>CARGANDO SALAS</h2><p>Estamos consultando las partidas disponibles.</p></article>
@@ -58,7 +60,6 @@
 
     <section class="surface optional-profile" id="profile-panel" hidden>
       <div class="section-heading"><div><p class="eyebrow">MÁS RÁPIDO POR WHATSAPP</p><h2>MIS DATOS <em>OPCIONALES</em></h2></div><button class="close-panel" type="button" id="close-profile" aria-label="Cerrar">✕</button></div>
-      <p class="help">No necesitás crear una cuenta. Podés guardar estos datos solo en este dispositivo para que el mensaje de inscripción salga completo. No se envían a la aplicación.</p>
       <form id="local-profile-form" class="form">
         <label for="local-nickname">NICKNAME DE FREE FIRE</label>
         <input id="local-nickname" maxlength="80" autocomplete="nickname" placeholder="Tu nickname">
@@ -68,7 +69,7 @@
         <input id="local-whatsapp" maxlength="10" inputmode="numeric" autocomplete="tel-national" placeholder="2611234567">
         <label for="local-mp-alias">ALIAS DE MERCADO PAGO</label>
         <input id="local-mp-alias" maxlength="80" autocomplete="off" placeholder="tu.alias.mp">
-        <div class="profile-actions"><button class="primary-button" type="submit">GUARDAR EN ESTE CELULAR <span>✓</span></button><button class="load-more" type="button" id="clear-profile">BORRAR MIS DATOS</button></div>
+        <div class="profile-actions"><button class="primary-button" type="submit" id="save-profile">GUARDAR DATOS <span>✓</span></button><button class="load-more" type="button" id="clear-profile">BORRAR MIS DATOS</button></div>
         <p class="form-status" id="profile-status" role="status" aria-live="polite"></p>
       </form>
     </section>
@@ -94,6 +95,15 @@
       <div><button class="back-button" type="button" data-home>← INICIO</button><h1 class="page-title">ADMIN <em>PANEL</em></h1></div>
       <button class="load-more" type="button" id="refresh-admin">ACTUALIZAR ↻</button>
     </div>
+    <section class="surface admin-global-settings">
+      <div class="section-heading"><div><p class="eyebrow">CONFIGURACIÓN GENERAL</p><h2>DESTINO DE <em>INSCRIPCIONES</em></h2></div></div>
+      <form id="admin-settings-form" class="admin-settings-form">
+        <label for="admin-whatsapp-destination">WHATSAPP QUE RECIBE LOS MENSAJES</label>
+        <input id="admin-whatsapp-destination" name="registrationWhatsapp" inputmode="numeric" maxlength="13" value="5492617177417" required>
+        <button class="load-more" type="submit" id="save-admin-settings">GUARDAR DESTINATARIO <span>✓</span></button>
+        <p class="form-status" id="admin-settings-status" role="status" aria-live="polite"></p>
+      </form>
+    </section>
     <div class="admin-layout manual-admin-layout">
       <section class="surface form admin-room-form">
         <h2>PUBLICAR NUEVA SALA</h2>
@@ -108,7 +118,7 @@
           <input id="kill-reward" type="number" min="0" max="100000000" step="1" value="1000" required>
           <label for="youtube-live-url">ENLACE DE YOUTUBE DE ESTA SALA</label>
           <input id="youtube-live-url" type="url" maxlength="300" placeholder="https://youtube.com/live/...">
-          <p class="help">Cada sala tiene su propio enlace de directo. Podés publicar como máximo dos salas abiertas.</p>
+          <p class="help">Cada sala tiene su propio enlace de directo.</p>
           <button class="primary-button wide" id="save-room" type="submit">PUBLICAR SALA <span>→</span></button>
           <p class="form-status" id="room-form-status" role="status" aria-live="polite"></p>
         </form>
@@ -129,6 +139,6 @@
   <span>SALAS ARGENTINA · MODO SOLO</span>
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="./pwa.js?v=salas-pwa-manual-20261230-v3" defer></script>
+<script src="./pwa.js?v=salas-pwa-operator-20261230-v4" defer></script>
 </body>
 </html>
