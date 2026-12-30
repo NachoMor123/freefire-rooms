@@ -137,7 +137,7 @@ function roomCard(room,index){
 }
 function renderHome(){
   greeting();
-  const ordered=sortedRooms(rooms.filter(room=>!["finished","cancelled"].includes(room.phase)));
+  const ordered=sortedRooms(rooms.filter(room=>room.phase!=="cancelled"));
   const primary=ordered[0]||null;
   $("system-status").textContent=navigator.onLine?"SISTEMA ACTIVO":"SIN CONEXIÓN";
   const root=$("public-rooms");
