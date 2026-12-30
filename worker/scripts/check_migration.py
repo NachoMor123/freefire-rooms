@@ -317,6 +317,13 @@ assert "data-add-player" in client_source and "data-update-kills" in client_sour
 assert "LIMIT ? OFFSET ?" in manual_source and "nextOffset" in manual_source and "hasMore" in manual_source, (
     "Admin history must be paginated so older rooms remain accessible without loading the full database at once."
 )
+youtube_update_source = manual_source.split("async function updateManualRoom(", 1)[1].split("async function getAdminRooms(", 1)[0]
+assert "UPDATE sa_rooms SET youtube_video_id = ?" in youtube_update_source and "phase NOT IN ('finished','cancelled')" in youtube_update_source, (
+    "The administrator must be able to update an active room's YouTube link without editing or removing its players."
+)
+assert "data-edit-youtube" in client_source and "Enlace del directo actualizado." in client_source, (
+    "The admin dashboard must provide a per-room YouTube link editor while a room is active."
+)
 assert "async function loadMoreHistory()" in client_source and 'id="load-more-history"' in html_source, (
     "The admin dashboard must expose a load-more control for older room history."
 )
