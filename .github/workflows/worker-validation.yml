@@ -9,6 +9,7 @@ on:
   pull_request:
     branches:
       - main
+      - backend-salas-sin-historial
     paths:
       - "worker/**"
 
