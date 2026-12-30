@@ -1,10 +1,10 @@
-const CACHE_NAME = "sa-shell-manual-20261230-v1";
+const CACHE_NAME = "sa-shell-manual-20261230-v2";
 const SHELL_FILES = [
   "./",
   "./index.html",
-  "./styles.css?v=salas-ui-manual-20261230-v1",
-  "./app.js?v=salas-app-manual-20261230-v1",
-  "./pwa.js?v=salas-pwa-manual-20261230-v1",
+  "./styles.css?v=salas-ui-manual-20261230-v2",
+  "./app.js?v=salas-app-manual-20261230-v2",
+  "./pwa.js?v=salas-pwa-manual-20261230-v2",
   "./config.js",
   "./repository.js",
   "./api-repository.js",
