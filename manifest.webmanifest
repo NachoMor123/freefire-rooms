@@ -28,5 +28,6 @@
       "type": "image/svg+xml",
       "purpose": "any"
     }
-  ]
+  ],
+  "handle_links": "preferred"
 }
