@@ -1,14 +1,14 @@
-const CACHE_NAME = "sa-shell-sa-image-assets-20261230-v1";
+const CACHE_NAME = "sa-shell-sa-room-state-dopamine-20261230-v1";
 const SHELL_FILES = [
   "./",
   "./index.html",
-  "./styles.css?v=sa-image-assets-20261230-v1",
-  "./app.js?v=sa-app-image-assets-20261230-v1",
-  "./pwa.js?v=sa-pwa-image-assets-20261230-v1",
-  "./config.js?v=sa-image-assets-20261230-v1",
-  "./repository.js?v=sa-image-assets-20261230-v1",
-  "./api-repository.js?v=sa-image-assets-20261230-v1",
-  "./demo-repository.js?v=sa-image-assets-20261230-v1",
+  "./styles.css?v=sa-room-state-dopamine-20261230-v1",
+  "./app.js?v=sa-app-room-state-dopamine-20261230-v1",
+  "./pwa.js?v=sa-pwa-room-state-dopamine-20261230-v1",
+  "./config.js?v=sa-room-state-dopamine-20261230-v1",
+  "./repository.js?v=sa-room-state-dopamine-20261230-v1",
+  "./api-repository.js?v=sa-room-state-dopamine-20261230-v1",
+  "./demo-repository.js?v=sa-room-state-dopamine-20261230-v1",
   "./manifest.webmanifest",
   "./icons/salas-192.png",
   "./icons/salas-512.png",
