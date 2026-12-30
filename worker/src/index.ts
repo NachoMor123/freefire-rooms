@@ -1959,7 +1959,7 @@ export default {
       if (request.method === "GET" && url.pathname === "/v2/rooms") {
         return await handleManualPublic(url, env, cors) ?? fail("NOT_FOUND", "La ruta solicitada no existe.", 404, cors);
       }
-      if (request.method === "GET" && /^\\/v2\\/rooms\\/[0-9a-f-]{36}\\/roster$/i.test(url.pathname)) {
+      if (request.method === "GET" && /^\/v2\/rooms\/[0-9a-f-]{36}\/roster$/i.test(url.pathname)) {
         return await handleManualPublicWithRoster(url, env, cors) ?? fail("NOT_FOUND", "La ruta solicitada no existe.", 404, cors);
       }
       if (url.pathname.startsWith("/v2/admin/")) {
