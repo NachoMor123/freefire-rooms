@@ -359,6 +359,12 @@ assert "sa.local.profile.v1" in client_source and "repository.savePublicProfile"
 assert "data-add-player" in client_source and "data-update-kills" in client_source and "data-delete-player" in client_source, (
     "The admin dashboard must allow player addition, result entry from the start, and player removal."
 )
+assert "roomPanelPresentation" in client_source and "roomStatusPanelHtml" in client_source and "syncRoomStatusPanel" in client_source, (
+    "The primary room status panel must reflect the manual phase in both public and admin room cards."
+)
+assert "room-state-panel-playing" in (Path(__file__).resolve().parents[2] / "styles.css").read_text(encoding="utf-8") and "room-state-panel-results" in (Path(__file__).resolve().parents[2] / "styles.css").read_text(encoding="utf-8"), (
+    "Playing and results states must have distinct visual treatments."
+)
 assert "data-delete-room" in client_source and "data-change-phase" in client_source and "data-registration-toggle" in client_source, (
     "The admin dashboard must provide room cancellation and manual phase/registration controls."
 )
@@ -404,7 +410,7 @@ assert 'url.pathname.startsWith("/v1/rooms/active/")' in worker_source and 'url.
     "Every legacy active-room player endpoint and Mercado Pago route must be retired."
 )
 pwa_source = (Path(__file__).resolve().parents[2] / "pwa.js").read_text(encoding="utf-8")
-assert 'import("./app.js?v=sa-app-image-assets-20261230-v1")' in pwa_source and "pwa-install-required" not in pwa_source, (
+assert 'import("./app.js?v=sa-app-room-state-dopamine-20261230-v1")' in pwa_source and "pwa-install-required" not in pwa_source, (
     "The web application must open without forcing installation."
 )
 assert "savePublicProfile(profile)" in api_repository_source and "getAdminSettings()" in api_repository_source and "saveAdminSettings(" in api_repository_source, (

@@ -1071,3 +1071,62 @@ button:disabled{cursor:not-allowed;opacity:.55}
   .sa-install-copy span{font-size:8px}
   .sa-install-button{padding:8px 9px;font-size:7px}
 }
+
+/* Room state panel: make the administrator-selected phase the main visual signal. */
+.room-state-panel{
+  position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:flex-start;
+  justify-content:center;gap:4px;min-height:82px;width:100%;overflow:hidden;
+  margin:3px 0 2px;padding:12px 16px;border:1px solid #2b78a4;border-radius:11px;
+  background:linear-gradient(105deg,#06192c 0%,#0b2d4b 58%,#09213a 100%);
+  color:#e7f7ff;text-shadow:none;box-shadow:inset 0 1px #ffffff0c,0 8px 22px #0003;
+  transition:border-color .28s,background .28s,box-shadow .28s,transform .28s;
+}
+.room-state-kicker{position:relative;z-index:2;color:#a6cde0;font-size:8px;font-weight:1000;letter-spacing:.2em;line-height:1.2}
+.room-state-value{position:relative;z-index:2;display:block;max-width:100%;font:900 clamp(23px,3vw,31px)/.98 'Barlow Condensed',sans-serif;letter-spacing:.045em;color:#ecfaff;overflow-wrap:anywhere}
+.room-state-detail{position:relative;z-index:2;color:#a9c4d5;font-size:8px;font-weight:900;letter-spacing:.1em;line-height:1.35}
+.room-state-lamp{position:absolute;z-index:2;top:15px;right:16px;width:9px;height:9px;border-radius:50%;background:#65cfff;box-shadow:0 0 0 4px #36baf51c,0 0 15px #36baf5a6}
+.room-state-panel-playing{
+  border-color:#d7a64f;background:linear-gradient(105deg,#30230f 0%,#503512 52%,#1b2d37 100%);
+  box-shadow:inset 0 1px #fff2,0 0 0 1px #e9b75722,0 12px 28px #0005,0 0 22px #dca34324;
+}
+.room-state-panel-playing .room-state-kicker{color:#f5d28e}
+.room-state-panel-playing .room-state-value{color:#ffe4a8;text-shadow:0 0 18px #f7bc4c55}
+.room-state-panel-playing .room-state-detail{color:#e6c990}
+.room-state-panel-playing .room-state-lamp{background:#ffd27b;box-shadow:0 0 0 4px #ffd27b24,0 0 17px #ffcd68;animation:roomStatePulse 1.8s ease-in-out infinite}
+.room-state-panel-playing:after{
+  content:"";position:absolute;z-index:1;top:-60%;bottom:-60%;left:-45%;width:26%;
+  background:linear-gradient(90deg,transparent,#fff2,transparent);transform:skewX(-18deg);
+  animation:roomStateShine 5.5s ease-in-out infinite;pointer-events:none;
+}
+.room-state-panel-results{
+  border-color:#a77ad4;background:linear-gradient(105deg,#241534 0%,#39204f 54%,#172b43 100%);
+  box-shadow:inset 0 1px #fff2,0 0 0 1px #c49bea20,0 12px 28px #0005,0 0 24px #b27ce52b;
+}
+.room-state-panel-results .room-state-kicker{color:#d9b7fa}
+.room-state-panel-results .room-state-value{color:#f1dbff;text-shadow:0 0 17px #b47ce766}
+.room-state-panel-results .room-state-detail{color:#d2b9e8}
+.room-state-panel-results .room-state-lamp{background:#d3a5ff;box-shadow:0 0 0 4px #d3a5ff24,0 0 16px #c38dff;animation:roomStatePulse 2.5s ease-in-out infinite}
+.room-state-panel-finished{border-color:#638196;background:linear-gradient(105deg,#152b3b 0%,#20394b 58%,#122639 100%)}
+.room-state-panel-finished .room-state-kicker{color:#b7cedd}
+.room-state-panel-finished .room-state-value{color:#e2edf5}
+.room-state-panel-finished .room-state-lamp{background:#9eb9ca;box-shadow:0 0 0 4px #9eb9ca22}
+.room-state-panel-published{border-color:#3188bd}
+.room-state-panel-pending{border-color:#9c824b;background:linear-gradient(105deg,#292213,#3b3018 58%,#102b40)}
+.room-state-panel-pending .room-state-kicker{color:#e9cc88}
+.room-state-panel-pending .room-state-value{color:#ffe4a7}
+.room-state-panel-pending .room-state-lamp{background:#e9c36d;box-shadow:0 0 0 4px #e9c36d22}
+.room-state-panel-cancelled{border-color:#a75462;background:linear-gradient(105deg,#331821,#4a202c 58%,#17283a)}
+.room-state-panel-cancelled .room-state-value{color:#ffd2d8}
+.admin-room-top>div:first-child{flex:1;min-width:0}
+.admin-room-top .room-state-panel{min-height:67px;margin-top:11px}
+@keyframes roomStatePulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.78);opacity:.7}}
+@keyframes roomStateShine{0%,28%{left:-45%;opacity:0}42%{opacity:1}68%,100%{left:130%;opacity:0}}
+@media(max-width:640px){
+ .room-state-panel{min-height:78px;padding:11px 13px}
+ .room-state-value{font-size:27px}
+ .room-state-lamp{top:13px;right:13px}
+ .room-state-panel-playing:after{animation-duration:6.5s}
+}
+@media(prefers-reduced-motion:reduce){
+ .room-state-panel,.room-state-panel-playing .room-state-lamp,.room-state-panel-results .room-state-lamp,.room-state-panel-playing:after{animation:none;transition:none}
+}
