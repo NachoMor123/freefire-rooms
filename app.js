@@ -632,9 +632,11 @@ function renderAdminRoom(room){
 }
 function renderAdmin(){
  const root=$("admin-rooms");
+ const snapshot=JSON.stringify(adminRooms);
+ if(snapshot===adminRoomsSnapshot){pendingAdminRender=false;return;}
  if(!adminRooms.length){
   root.innerHTML='<p class="empty">TODAVÍA NO HAY SALAS ACTIVAS. PUBLICÁ UNA NUEVA.</p>';
-  adminRoomsSnapshot=JSON.stringify(adminRooms);pendingAdminRender=false;return;
+  adminRoomsSnapshot=snapshot;pendingAdminRender=false;return;
  }
  const active=document.activeElement;
  if(root.contains(active)&&["INPUT","TEXTAREA","SELECT"].includes(active.tagName)){pendingAdminRender=true;return;}
