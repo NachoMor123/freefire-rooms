@@ -1,16 +1,15 @@
-const CACHE_NAME = "sa-shell-sa-mobile-ranking-install-20261230-v1";
+const CACHE_NAME = "sa-shell-sa-image-assets-20261230-v1";
 const SHELL_FILES = [
   "./",
   "./index.html",
-  "./styles.css?v=sa-mobile-ranking-install-20261230-v1",
-  "./app.js?v=sa-app-mobile-ranking-install-20261230-v1",
-  "./pwa.js?v=sa-pwa-mobile-ranking-install-20261230-v1",
-  "./config.js?v=sa-mobile-ranking-install-20261230-v1",
-  "./repository.js?v=sa-mobile-ranking-install-20261230-v1",
-  "./api-repository.js?v=sa-mobile-ranking-install-20261230-v1",
-  "./demo-repository.js?v=sa-mobile-ranking-install-20261230-v1",
+  "./styles.css?v=sa-image-assets-20261230-v1",
+  "./app.js?v=sa-app-image-assets-20261230-v1",
+  "./pwa.js?v=sa-pwa-image-assets-20261230-v1",
+  "./config.js?v=sa-image-assets-20261230-v1",
+  "./repository.js?v=sa-image-assets-20261230-v1",
+  "./api-repository.js?v=sa-image-assets-20261230-v1",
+  "./demo-repository.js?v=sa-image-assets-20261230-v1",
   "./manifest.webmanifest",
-  "./icons/salas-brand.jpg",
   "./icons/salas-192.png",
   "./icons/salas-512.png",
   "./icons/apple-touch-icon.png",
@@ -20,7 +19,7 @@ const SHELL_FILES = [
 const SHELL_NAMES = new Set([
   "", "index.html", "styles.css", "app.js", "pwa.js", "config.js",
   "repository.js", "api-repository.js", "demo-repository.js",
-  "manifest.webmanifest", "icons/icon.svg", "icons/salas-logo.svg", "icons/salas-brand.jpg", "icons/salas-192.png", "icons/salas-512.png",
+  "manifest.webmanifest", "icons/icon.svg", "icons/salas-logo.svg", "icons/salas-192.png", "icons/salas-512.png",
   "icons/apple-touch-icon.png", "bermuda-bg.svg", "island-bay.svg"
 ]);
 
