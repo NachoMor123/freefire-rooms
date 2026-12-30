@@ -4,7 +4,7 @@
 
   async function startApplication() {
     try {
-      await import("./app.js?v=salas-app-manual-20261230-v2");
+      await import("./app.js?v=salas-app-manual-20261230-v3");
     } catch (error) {
       console.error("No se pudo iniciar Salas Argentina:", error);
       const message = document.getElementById("public-error");
