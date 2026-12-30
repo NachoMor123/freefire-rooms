@@ -371,7 +371,6 @@ async function getAdminRooms(
     "(SELECT COALESCE(SUM(kills), 0) FROM sa_room_entries e WHERE e.room_id = r.room_id) AS total_kills, " +
     "(SELECT COALESCE(SUM(amount_ars), 0) FROM sa_room_entries e WHERE e.room_id = r.room_id) AS total_payout_ars " +
     "FROM sa_rooms r WHERE r.phase NOT IN ('finished','cancelled') ORDER BY CASE WHEN r.phase = 'published' THEN 0 WHEN r.phase = 'playing' THEN 1 WHEN r.phase = 'processing_payments' THEN 2 ELSE 3 END, " +
-    "CASE WHEN r.phase = 'published' THEN 0 WHEN r.phase = 'playing' THEN 1 WHEN r.phase = 'processing_payments' THEN 2 ELSE 3 END, " +
     "r.starts_at DESC LIMIT ? OFFSET ?"
   ).bind(pageSize + 1, offset).all<ManualRoomRow>();
   const fetchedRooms = result.results ?? [];
