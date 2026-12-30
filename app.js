@@ -6,6 +6,7 @@ const PROFILE_KEY="sa.local.profile.v1";
 const LIVE_SYNC_INTERVAL_MS=120000;
 let rooms=[];
 let adminRooms=[];
+let adminProfiles=[];
 let toastTimer=null;
 let syncTimer=null;
 let adminBusy=false;
@@ -216,8 +217,12 @@ function renderAdminRoom(room){
   const published=room.phase==="published"&&new Date(room.startAt).getTime()>Date.now();
   const processing=room.phase==="processing_payments";
   const players=(room.players||[]).map(entry=>renderAdminEntry(entry,room)).join("")||'<p class="empty">Todavía no hay jugadores cargados.</p>';
+  const knownProfiles=adminProfiles.filter(profile=>!(room.players||[]).some(entry=>entry.freeFireId===profile.freeFireId));
+  const profilePicker=knownProfiles.length
+    ?'<label class="legacy-profile-picker">USAR PERFIL YA GUARDADO<select data-profile-pick><option value="">Elegir jugador anterior...</option>'+knownProfiles.map(profile=>'<option value="'+esc(profile.freeFireId)+'">'+esc(profile.nickname)+' · '+esc(profile.freeFireId)+'</option>').join("")+'</select></label>'
+    :"";
   const entryForm=published
-    ?'<form class="manual-entry-form" data-add-player data-room-id="'+esc(room.id)+'"><h4>CARGAR INSCRIPTO</h4><div class="manual-entry-fields"><label>NICKNAME<input name="nickname" maxlength="80" required placeholder="Nickname"></label><label>ID FREE FIRE<input name="freeFireId" inputmode="numeric" maxlength="32" required placeholder="ID"></label><label>WHATSAPP<input name="whatsapp" inputmode="numeric" maxlength="10" required placeholder="10 dígitos"></label><label>ALIAS MERCADO PAGO<input name="mpAlias" maxlength="80" required placeholder="alias.mp"></label></div><button class="primary-button wide" type="submit">AGREGAR JUGADOR <span>+</span></button></form>'
+    ?'<form class="manual-entry-form" data-add-player data-room-id="'+esc(room.id)+'"><h4>CARGAR INSCRIPTO</h4>'+profilePicker+'<div class="manual-entry-fields"><label>NICKNAME<input name="nickname" maxlength="80" required placeholder="Nickname"></label><label>ID FREE FIRE<input name="freeFireId" inputmode="numeric" maxlength="32" required placeholder="ID"></label><label>WHATSAPP<input name="whatsapp" inputmode="numeric" maxlength="10" required placeholder="10 dígitos"></label><label>ALIAS MERCADO PAGO<input name="mpAlias" maxlength="80" required placeholder="alias.mp"></label></div><button class="primary-button wide" type="submit">AGREGAR JUGADOR <span>+</span></button></form>'
     :"";
   const edit=published&&Number(room.registeredCount)===0
     ?'<details class="admin-edit-room"><summary>EDITAR DATOS DE ESTA SALA</summary><form data-edit-room data-room-id="'+esc(room.id)+'"><label>NOMBRE<input name="name" maxlength="80" value="'+esc(room.name)+'" required></label><label>FECHA Y HORA<input name="startAt" type="datetime-local" value="'+esc(dateTimeInput(room.startAt))+'" required></label><label>DIRECTO YOUTUBE<input name="youtubeUrl" type="url" maxlength="300" value="'+(room.youtubeVideoId?'https://www.youtube.com/watch?v='+esc(room.youtubeVideoId):'')+'"></label><button class="load-more" type="submit">GUARDAR CAMBIOS</button></form></details>'
@@ -251,6 +256,7 @@ async function refreshAdmin(){
   try{
     const result=await repository.getAdminRooms();
     adminRooms=Array.isArray(result?.rooms)?result.rooms:[];
+    adminProfiles=Array.isArray(result?.profiles)?result.profiles:[];
     renderAdmin();
     $("admin-status").textContent="";
   }catch(error){
@@ -358,6 +364,17 @@ function bindAdminRoomEvents(){
         youtubeUrl:String(data.get("youtubeUrl")||"").trim()
       }),"Datos de la sala actualizados.");
     }
+  });
+  root.addEventListener("change",event=>{
+    const picker=event.target.closest("[data-profile-pick]");
+    if(!picker)return;
+    const form=picker.closest("[data-add-player]");
+    const profile=adminProfiles.find(item=>item.freeFireId===picker.value);
+    if(!form||!profile)return;
+    form.elements.namedItem("nickname").value=profile.nickname||"";
+    form.elements.namedItem("freeFireId").value=profile.freeFireId||"";
+    form.elements.namedItem("whatsapp").value=profile.whatsapp||"";
+    form.elements.namedItem("mpAlias").value=profile.mpAlias||"";
   });
   root.addEventListener("click",event=>{
     const button=event.target.closest("[data-room-phase]");
