@@ -2,7 +2,7 @@ import {APP_CONFIG} from "./config.js";
 import {repository} from "./repository.js";
 
 const $=id=>document.getElementById(id);
-const PROFILE_KEY="sa.local.profile.v2";
+const PROFILE_KEY="sa.local.profile.v1";
 const LIVE_SYNC_INTERVAL_MS=18000;
 const TIME_ZONE="America/Argentina/Mendoza";
 let rooms=[];

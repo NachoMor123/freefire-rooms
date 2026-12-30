@@ -816,3 +816,117 @@ body:before{
 .legacy-profile-picker select{width:100%;min-width:0;min-height:38px;padding:9px 10px;border:1px solid #367084;border-radius:7px;background:#061827;color:#f4f8fc;font:inherit;font-size:10px;letter-spacing:normal}
 .legacy-profile-picker select:focus{outline:2px solid #54c9e8;outline-offset:1px}
 .rooms-dashboard{scroll-margin-top:14px}
+
+/* Operator v3: electric stadium identity, public live leaderboard and dense admin controls. */
+:root{--cyan:#38c8ff;--cyan-light:#b9f1ff;--blue:#116fe0;--gold:#ffd477;--line:#285a86}
+body:before{content:"";position:fixed;z-index:-1;inset:0;pointer-events:none;background:radial-gradient(ellipse at 0 20%,#006dff1c,transparent 38%),radial-gradient(ellipse at 100% 70%,#13baff14,transparent 34%)}
+.topbar{border-bottom-color:#35aefa66;box-shadow:0 8px 30px #0008,0 1px 18px #008cff19}
+.brand-logo{width:48px;height:48px;border-radius:12px;object-fit:cover;border:1px solid #4abfff80;box-shadow:0 0 0 3px #1674cf20,0 0 22px #168fff55}
+.welcome-panel{border-color:#3baeff;box-shadow:0 18px 42px #0007,inset 5px 0 0 var(--cyan),0 0 28px #078cff21}
+.welcome-player-marquee{width:min(100%,560px);height:24px;overflow:hidden;position:relative;margin:0 0 10px;color:#8ee8ff;font:800 12px/24px Manrope,sans-serif;letter-spacing:.19em;text-shadow:0 0 12px #22b7ff88;mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
+#welcome-player-name{display:flex;width:max-content;gap:90px;animation:saNameFlow 18s linear infinite}
+#welcome-player-name span{white-space:nowrap}
+@keyframes saNameFlow{0%{transform:translateX(-10%)}100%{transform:translateX(-52%)}}
+.welcome-meta{gap:13px}
+#today-time{color:#81dfff}
+.rooms-live-count{color:#88e6ff;font-size:9px;font-weight:1000;letter-spacing:.13em;text-shadow:0 0 12px #18a9ff80}
+.room-card{border-color:#2f75a5;box-shadow:0 18px 48px #0008,inset 4px 0 0 #168cff,0 0 22px #008cff1b;background:linear-gradient(145deg,#0d2946,#07182c 73%,#0c2a48)}
+.room-card-primary{border-color:#5bcaff;box-shadow:0 20px 56px #0009,inset 4px 0 0 #3bd3ff,0 0 32px #078aff3d}
+.room-phase{box-shadow:0 0 15px #149dff35}
+.room-countdown{border:1px solid #268dca55;border-radius:8px;padding:10px 12px;background:linear-gradient(95deg,#03162b,#0d3152);color:#7ee2ff;text-shadow:0 0 16px #0b9dff88;box-shadow:inset 0 0 20px #0077ff10}
+.room-player-progress{overflow:hidden;background:#17334d}
+.room-player-progress span{background:linear-gradient(90deg,#087cff,#47d9ff);box-shadow:0 0 16px #15a9ff99}
+.public-roster{border-top-color:#3a7aa6}
+.public-roster-title span{color:#90ddff}
+.public-player{display:flex;align-items:center;gap:12px;padding:12px 13px;border:1px solid #285578;border-radius:10px;background:linear-gradient(100deg,#0c2743,#081a2d 80%);box-shadow:inset 3px 0 0 #1b8ee3,0 5px 15px #0003}
+.public-player.rank-gold{border-color:#be9856;box-shadow:inset 3px 0 0 #ffce73,0 0 19px #ffbf4a16}
+.public-player.rank-silver{border-color:#698ca4;box-shadow:inset 3px 0 0 #aecfe1}
+.public-player.rank-bronze{border-color:#956943;box-shadow:inset 3px 0 0 #d18a52}
+.public-rank{width:42px;flex:0 0 42px;display:grid;justify-items:center;line-height:1}
+.public-rank small{font-size:8px;font-weight:1000;letter-spacing:.14em;color:#8eb8d1}
+.public-rank strong{font:900 27px/.95 'Barlow Condensed',sans-serif;color:#b8eaff;text-shadow:0 0 12px #0ea5ff55}
+.rank-gold .public-rank strong{color:#ffdc91;text-shadow:0 0 15px #ffbf4a77}
+.public-player-main{min-width:0;flex:1;display:grid;gap:6px}
+.public-player-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:1000;letter-spacing:.03em}
+.public-player-stats{display:flex;gap:12px;align-items:center;color:#a8c5d9;font-size:9px;font-weight:900;letter-spacing:.1em}
+.public-player-stats b{color:#8fe8ff;font-size:12px;text-shadow:0 0 12px #008dff55}
+.player-whatsapp-link{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;padding:9px 10px;border:1px solid #288d62;border-radius:8px;color:#7ce8ab;background:#062f28;text-decoration:none;font-size:8px;font-weight:1000;letter-spacing:.08em}
+.player-whatsapp-link:hover{border-color:#54f29b;background:#084335;box-shadow:0 0 14px #20dd7a33}
+.wa-icon{font-size:13px}
+.player-whatsapp-unavailable{font-size:8px;color:#829caf;font-weight:800}
+.room-live-frame{position:relative;overflow:hidden;width:100%;aspect-ratio:16/9;margin:8px 0 10px;border:1px solid #3086b4;border-radius:12px;background:#020a14;box-shadow:0 10px 25px #0008,0 0 22px #087cff22}
+.room-live-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.room-live-button{width:100%;justify-content:center}
+.room-stream-section{margin-top:18px}
+.room-live-placeholder{display:flex;align-items:center;justify-content:center;min-height:110px;border:1px dashed #426b88;border-radius:11px;background:#07192a;color:#83a7bd;font-size:9px;font-weight:900;letter-spacing:.13em;text-align:center;padding:18px}
+.admin-global-settings{margin:0 0 16px}
+.admin-settings-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
+.admin-settings-form label{grid-column:1/-1;color:#bde8f8;font-size:9px;font-weight:900;letter-spacing:.12em}
+.admin-settings-form input,.admin-room-controls select,.admin-edit-room input,.player-search-form input{min-width:0;width:100%;min-height:43px;padding:10px 12px;border:1px solid #37698d;border-radius:8px;background:#06182b;color:#f4f8ff;font:700 12px Manrope,sans-serif}
+.admin-settings-form button{margin:0;min-height:43px}
+.admin-settings-form .form-status{grid-column:1/-1;margin:0}
+.admin-room-card{border-color:#2b638d;box-shadow:0 16px 36px #0007,inset 4px 0 0 #158bea,0 0 17px #088fff13}
+.admin-room-top{align-items:flex-start}
+.admin-room-top h3{margin:7px 0;font:900 25px/1.05 'Barlow Condensed',sans-serif;letter-spacing:.04em}
+.admin-room-controls{display:grid;grid-template-columns:minmax(160px,.7fr) minmax(210px,1fr);gap:12px;padding:13px;margin:14px 0;border:1px solid #275579;border-radius:10px;background:#06192c}
+.admin-room-controls>label{display:grid;gap:7px;color:#9ccadd;font-size:8px;font-weight:1000;letter-spacing:.12em}
+.admin-room-controls .registration-toggle{display:flex;align-items:center;gap:9px;color:#79e5b3}
+.registration-toggle input{width:19px;height:19px;accent-color:#23d78c}
+.admin-edit-room{margin:12px 0;padding:12px;border:1px solid #2a5b7c;border-radius:10px;background:#071b2e}
+.admin-edit-room summary{cursor:pointer;color:#9cddf5;font-size:9px;font-weight:1000;letter-spacing:.12em}
+.admin-edit-room form{display:grid;gap:10px;margin-top:14px}
+.admin-edit-room form>label{display:grid;gap:6px;color:#a9cadd;font-size:8px;font-weight:900;letter-spacing:.1em}
+.admin-edit-room .manual-entry-fields{margin:0}
+.admin-edit-room button{justify-self:start}
+.player-search-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:end;margin:13px 0}
+.player-search-form label{display:grid;gap:7px;color:#b7deef;font-size:8px;font-weight:1000;letter-spacing:.1em}
+.player-search-form button{margin:0;min-height:43px}
+.player-search-results{display:grid;gap:7px;margin-bottom:12px}
+.player-search-result{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:11px 12px;border:1px solid #2c658b;border-radius:8px;background:#0b2944;color:#e9f7ff;text-align:left}
+.player-search-result span{display:grid;gap:4px;min-width:0}
+.player-search-result strong{font-size:11px}
+.player-search-result small{font-size:8px;color:#95b5ca}
+.player-search-result>b{font-size:8px;color:#83dcff;white-space:nowrap}
+.admin-add-player{margin:10px 0;padding:12px;border:1px dashed #3277a0;border-radius:9px}
+.admin-add-player summary{cursor:pointer;color:#7bdcff;font-size:9px;font-weight:1000;letter-spacing:.12em}
+.manual-entry-form{margin-top:12px}
+.admin-manual-entry{border-color:#2b5776;background:linear-gradient(120deg,#0e2944,#071b2f)}
+.admin-entry-heading{align-items:center}
+.admin-entry-heading>div{min-width:0;display:grid;gap:4px}
+.admin-entry-heading small{color:#86b0c8}
+.admin-entry-details{display:flex;flex-wrap:wrap;gap:8px 13px}
+.admin-entry-details a{color:#72e7b1;font-size:9px;font-weight:900;text-decoration:none}
+.admin-entry-invalid{color:#f4a2a2;font-size:8px;font-weight:900}
+.admin-kills-form{display:grid;grid-template-columns:90px minmax(0,1fr) auto;gap:10px;align-items:end}
+.admin-kills-form label{display:grid;gap:6px;color:#9fd5eb;font-size:8px;font-weight:1000;letter-spacing:.1em}
+.admin-kills-form input{width:100%;min-height:41px;border:1px solid #36739b;border-radius:8px;padding:9px;background:#06182a;color:white;font-weight:900}
+.admin-kills-form button{margin:0;min-height:41px}
+.admin-prize-preview{display:grid;gap:4px;padding-bottom:6px}
+.admin-prize-preview small{font-size:8px;color:#90b6cc;font-weight:900;letter-spacing:.1em}
+.admin-prize-preview strong{font:900 23px/1 'Barlow Condensed',sans-serif;color:#8fe6ff;text-shadow:0 0 13px #078bff55}
+.danger-icon-button{width:38px;height:38px;flex:0 0 38px;border:1px solid #a74655;border-radius:9px;background:linear-gradient(145deg,#4c1e2b,#261421);color:#ffabb4;font-size:23px;font-weight:900;box-shadow:0 0 16px #f052681a;cursor:pointer}
+.danger-icon-button:hover{background:#792538;border-color:#ff6d80;box-shadow:0 0 18px #ff516644}
+.room-delete-button{margin-left:auto}
+.admin-entry-heading .danger-icon-button{margin-left:auto}
+.admin-room-totals span b{color:#95e5ff}
+button:disabled{cursor:not-allowed;opacity:.55}
+@media(max-width:700px){
+ .brand-logo{width:42px;height:42px}
+ .topbar{padding:0 14px}
+ .home-shell,.page-shell{padding-left:14px;padding-right:14px}
+ .welcome-panel{padding:22px 18px}
+ .welcome-meta{font-size:8px;gap:8px}
+ .public-player{gap:8px;padding:10px}
+ .public-rank{width:32px;flex-basis:32px}
+ .public-rank strong{font-size:23px}
+ .public-player-name{font-size:11px}
+ .public-player-stats{font-size:8px;gap:7px;flex-wrap:wrap}
+ .player-whatsapp-link{padding:8px 7px;font-size:7px}
+ .admin-settings-form{grid-template-columns:1fr}
+ .admin-settings-form button{width:100%}
+ .admin-room-controls{grid-template-columns:1fr}
+ .admin-kills-form{grid-template-columns:78px minmax(0,1fr)}
+ .admin-kills-form button{grid-column:1/-1;width:100%}
+ .player-search-form{grid-template-columns:1fr}
+ .player-search-form button{width:100%}
+}

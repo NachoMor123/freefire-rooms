@@ -23,9 +23,9 @@
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "./icons/salas-logo.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "./icons/salas-brand.jpg",
+      "sizes": "256x256",
+      "type": "image/jpeg",
       "purpose": "any"
     }
   ],
