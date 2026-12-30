@@ -417,26 +417,61 @@ async function updateManualRoom(
   const roomId = url.pathname.split("/")[4] ?? "";
   const body = await manualBody(request);
   if (!body) return manualFail("INVALID_BODY", "Revisá los datos de la sala.", 400, cors);
-  const name = typeof body.name === "string" ? body.name.trim() : "";
-  const startAt = typeof body.startAt === "string" ? body.startAt : "";
-  const start = new Date(startAt);
-  const youtubeVideoId = parseManualYoutubeId(body.youtubeUrl);
-  if (!name || name.length > 80 || !Number.isFinite(start.getTime()) || start.getTime() <= Date.now()) {
-    return manualFail("INVALID_ROOM_UPDATE", "Ingresá un nombre y una fecha futura válidos.", 400, cors);
+
+  const hasScheduleChange = Object.prototype.hasOwnProperty.call(body, "name") ||
+    Object.prototype.hasOwnProperty.call(body, "startAt");
+  const youtubeVideoId = Object.prototype.hasOwnProperty.call(body, "youtubeUrl")
+    ? parseManualYoutubeId(body.youtubeUrl)
+    : undefined;
+  if (youtubeVideoId === false) {
+    return manualFail("INVALID_YOUTUBE_URL", "Pegá un enlace válido de YouTube o dejalo vacío.", 400, cors);
   }
-  if (youtubeVideoId === false) return manualFail("INVALID_YOUTUBE_URL", "Pegá un enlace válido de YouTube o dejalo vacío.", 400, cors);
+  if (!hasScheduleChange && youtubeVideoId === undefined) {
+    return manualFail("INVALID_ROOM_UPDATE", "No hay cambios para guardar.", 400, cors);
+  }
+
   const existing = await env.DB.prepare(
-    "SELECT phase, starts_at, (SELECT COUNT(*) FROM sa_room_entries e WHERE e.room_id = r.room_id) AS total " +
+    "SELECT phase, starts_at, youtube_video_id, " +
+    "(SELECT COUNT(*) FROM sa_room_entries e WHERE e.room_id = r.room_id) AS total " +
     "FROM sa_rooms r WHERE room_id = ?"
-  ).bind(roomId).first<{ phase: string; starts_at: string; total: number }>();
+  ).bind(roomId).first<{
+    phase: string;
+    starts_at: string;
+    youtube_video_id: string | null;
+    total: number;
+  }>();
   if (!existing) return manualFail("ROOM_NOT_FOUND", "No encontramos esa sala.", 404, cors);
-  if (existing.phase !== "published" || new Date(existing.starts_at).getTime() <= Date.now() || Number(existing.total) > 0) {
-    return manualFail("ROOM_LOCKED", "La sala solo se puede editar antes de su horario de inicio y antes de cargar jugadores.", 409, cors);
+  if (existing.phase === "finished" || existing.phase === "cancelled") {
+    return manualFail("ROOM_LOCKED", "Una sala finalizada no se puede modificar.", 409, cors);
   }
-  await env.DB.prepare(
-    "UPDATE sa_rooms SET room_name = ?, starts_at = ?, youtube_video_id = ?, updated_at = ? " +
-    "WHERE room_id = ? AND phase = 'published'"
-  ).bind(name, start.toISOString(), youtubeVideoId, new Date().toISOString(), roomId).run();
+
+  const now = new Date().toISOString();
+  if (hasScheduleChange) {
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const startAt = typeof body.startAt === "string" ? body.startAt : "";
+    const start = new Date(startAt);
+    if (!name || name.length > 80 || !Number.isFinite(start.getTime()) || start.getTime() <= Date.now()) {
+      return manualFail("INVALID_ROOM_UPDATE", "Ingresá un nombre y una fecha futura válidos.", 400, cors);
+    }
+    if (existing.phase !== "published" || new Date(existing.starts_at).getTime() <= Date.now() || Number(existing.total) > 0) {
+      return manualFail("ROOM_LOCKED", "El nombre y el horario solo se pueden cambiar antes de la inscripción y del inicio.", 409, cors);
+    }
+    await env.DB.prepare(
+      "UPDATE sa_rooms SET room_name = ?, starts_at = ?, youtube_video_id = ?, updated_at = ? " +
+      "WHERE room_id = ? AND phase = 'published'"
+    ).bind(
+      name,
+      start.toISOString(),
+      youtubeVideoId === undefined ? existing.youtube_video_id : youtubeVideoId,
+      now,
+      roomId
+    ).run();
+  } else {
+    await env.DB.prepare(
+      "UPDATE sa_rooms SET youtube_video_id = ?, updated_at = ? " +
+      "WHERE room_id = ? AND phase NOT IN ('finished','cancelled')"
+    ).bind(youtubeVideoId, now, roomId).run();
+  }
   return getAdminRooms(env, cors);
 }
 
