@@ -1,9 +1,9 @@
-const CACHE_NAME = "sa-shell-manual-20261230-v4";
+const CACHE_NAME = "sa-shell-manual-20261230-v5";
 const SHELL_FILES = [
   "./",
   "./index.html",
   "./styles.css?v=salas-ui-manual-20261230-v2",
-  "./app.js?v=salas-app-manual-20261230-v3",
+  "./app.js?v=salas-app-manual-20261230-v4",
   "./pwa.js?v=salas-pwa-manual-20261230-v3",
   "./config.js",
   "./repository.js",
