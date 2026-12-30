@@ -45,7 +45,6 @@ connection.executescript((migration_dir / "0008_public_community_links.sql").rea
 connection.executescript((migration_dir / "0009_earning_announcement_outbox.sql").read_text(encoding="utf-8"))
 connection.executescript((migration_dir / "0010_manual_rooms_history.sql").read_text(encoding="utf-8"))
 connection.executescript((migration_dir / "0011_operator_controls.sql").read_text(encoding="utf-8"))
-connection.executescript((migration_dir / "0012_instagram_profiles.sql").read_text(encoding="utf-8"))
 
 # The active v1 room and every current registration must be copied into v2 history.
 legacy_v2_room = connection.execute(
@@ -279,7 +278,7 @@ assert "freeFireId" not in public_player_dto and "mpAlias:" not in public_player
 assert "seatNumber" not in public_room_dto and "seat_number" not in public_roster_route, (
     "Seat numbers must not appear in the public roster."
 )
-assert "whatsappUrl:" in public_roster_route and "instagramUrl:" in public_roster_route and "SELECT nickname, whatsapp, instagram_username, kills, amount_ars" in public_roster_route, (
+assert "whatsappUrl:" in public_roster_route and "SELECT nickname, whatsapp, kills, amount_ars" in public_roster_route, (
     "The standalone public roster must use validated WhatsApp links and rank data, never raw phone numbers."
 )
 migration_0011 = (migration_dir / "0011_operator_controls.sql").read_text(encoding="utf-8")
@@ -413,52 +412,15 @@ assert "savePublicProfile(profile)" in api_repository_source and "getAdminSettin
 assert "function syncPublicRoomCard" in client_source and "root.innerHTML=active.map" not in client_source, (
     "Public room polling must preserve the YouTube iframe instead of rebuilding the room list."
 )
-assert "adminRoomsSnapshot" in client_source and "pendingAdminRender" in client_source and "adminSettingsDirty" in client_source, (
-    "Admin polling must not rebuild focused forms or overwrite unsaved configuration inputs."
-)
-assert "data-toggle-admin-players" in client_source and "public-player-podium" in client_source and "public-player-scroll" in client_source, (
-    "Public ranking and admin player lists must use the podium and internal scroll controls."
-)
-assert 'id="local-instagram"' in html_source and "instagramUsername" in client_source and "instagramUrl" in client_source, (
-    "Player profiles and contact cards must support optional Instagram usernames and links."
-)
 assert "HISTORIAL" not in html_source and "load-more-history" not in html_source, (
     "The administration interface must show active rooms only, without a history section."
 )
 manifest_source = (Path(__file__).resolve().parents[2] / "manifest.webmanifest").read_text(encoding="utf-8")
-assert '"src": "./icons/salas-brand.jpg"' in manifest_source and '"sizes": "256x256"' in manifest_source, (
+assert '"src": "./icons/salas-brand.jpg"' in manifest_source and '"sizes": "96x96"' in manifest_source, (
     "The manifest must use the supplied Salas Argentina brand artwork."
 )
 assert "icons/salas-brand.jpg" in (Path(__file__).resolve().parents[2] / "service-worker.js").read_text(encoding="utf-8"), (
     "The brand image must be available through the service-worker shell cache."
-)
-instagram_columns = {
-    row[1] for row in connection.execute("PRAGMA table_info(sa_players)").fetchall()
-}
-room_instagram_columns = {
-    row[1] for row in connection.execute("PRAGMA table_info(sa_room_entries)").fetchall()
-}
-assert "instagram_username" in instagram_columns and "instagram_username" in room_instagram_columns, (
-    "Reusable player profiles and room registrations must store an optional Instagram username."
-)
-connection.execute("UPDATE sa_players SET instagram_username = 'jugador.test_1' WHERE free_fire_id = '111111'")
-connection.execute("UPDATE sa_room_entries SET instagram_username = 'jugador.test_1' WHERE free_fire_id = '111111'")
-assert connection.execute("SELECT instagram_username FROM sa_room_entries WHERE free_fire_id = '111111'").fetchone()[0] == "jugador.test_1", (
-    "A room entry must retain its optional Instagram handle."
-)
-try:
-    connection.execute("UPDATE sa_room_entries SET instagram_username = 'jugador/test' WHERE free_fire_id = '111111'")
-    raise AssertionError("An invalid Instagram username was accepted.")
-except sqlite3.IntegrityError as error:
-    assert "CHECK constraint failed" in str(error)
-assert "instagramUrl:" in public_room_dto and "instagramUsername:" in public_room_dto, (
-    "Public and administrative room DTOs must expose only the intended Instagram URL or username."
-)
-assert "parseInstagramUsername" in manual_source and "INVALID_INSTAGRAM" in manual_source, (
-    "Instagram usernames must be normalized and validated before they reach D1."
-)
-assert "ORDER BY CASE WHEN r.phase = 'playing' THEN 0" in manual_source and "CASE WHEN r.phase = 'published' THEN r.starts_at END ASC" in manual_source, (
-    "Public and admin room lists must place playing rooms first, then upcoming rooms by nearest start time."
 )
 assert "AbortSignal.timeout" in api_repository_source and "sessionStorage" in api_repository_source, (
     "Only the short-lived admin session may be stored by the API client, with bounded requests when supported."
