@@ -304,6 +304,18 @@ async function addManualEntry(
     "SELECT entry_id, room_id, free_fire_id, nickname, whatsapp, mp_alias, seat_number, entry_fee_ars, " +
     "kills, amount_ars, registered_at, updated_at FROM sa_room_entries WHERE entry_id = ?"
   ).bind(entryId).first<ManualEntryRow>();
+  // Keep a reusable admin profile for future rooms without restoring player login.
+  // Existing PIN hashes and device sessions are intentionally untouched.
+  try {
+    await env.DB.prepare(
+      "INSERT INTO sa_players (free_fire_id, nickname, whatsapp, mp_alias, share_contact, updated_at) " +
+      "VALUES (?, ?, ?, ?, 0, ?) " +
+      "ON CONFLICT(free_fire_id) DO UPDATE SET nickname = excluded.nickname, " +
+      "whatsapp = excluded.whatsapp, mp_alias = excluded.mp_alias, updated_at = excluded.updated_at"
+    ).bind(freeFireId, nickname, whatsapp, mpAlias, now).run();
+  } catch (error) {
+    console.error("La inscripción quedó guardada, pero no se pudo actualizar el perfil reutilizable:", error);
+  }
   ctx.waitUntil(sendManualAdminTelegram(env, [
     "🟢 INSCRIPCIÓN CARGADA MANUALMENTE",
     "🎮 Sala: " + roomId,
