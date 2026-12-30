@@ -98,8 +98,10 @@ function manualRoomDto(room: ManualRoomRow, entries: ManualEntryRow[], admin: bo
     entryFeeArs: room.entry_fee_ars,
     rewardPerKillArs: room.reward_per_kill_ars,
     registeredCount: Number(room.registered_count ?? entries.length),
-    totalKills: Number(room.total_kills ?? entries.reduce((sum, entry) => sum + Number(entry.kills), 0)),
-    totalPayoutArs: Number(room.total_payout_ars ?? entries.reduce((sum, entry) => sum + Number(entry.amount_ars), 0)),
+    ...(admin ? {
+      totalKills: Number(room.total_kills ?? entries.reduce((sum, entry) => sum + Number(entry.kills), 0)),
+      totalPayoutArs: Number(room.total_payout_ars ?? entries.reduce((sum, entry) => sum + Number(entry.amount_ars), 0))
+    } : {}),
     finishedAt: room.finished_at,
     players
   };
