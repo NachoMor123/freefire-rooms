@@ -24,7 +24,7 @@
   "icons": [
     {
       "src": "./icons/salas-brand.jpg",
-      "sizes": "96x96",
+      "sizes": "192x192",
       "type": "image/jpeg",
       "purpose": "any"
     }
