@@ -353,7 +353,7 @@ assert "UPDATE sa_rooms SET phase = 'playing'" in worker_source and "starts_at <
     "Published rooms must automatically advance to playing after their scheduled start."
 )
 pwa_source = (Path(__file__).resolve().parents[2] / "pwa.js").read_text(encoding="utf-8")
-assert 'import("./app.js?v=salas-app-manual-20261230-v2")' in pwa_source and "pwa-install-required" not in pwa_source, (
+assert 'import("./app.js?v=salas-app-manual-20261230-v3")' in pwa_source and "pwa-install-required" not in pwa_source, (
     "The web application must open without forcing installation."
 )
 manifest_source = (Path(__file__).resolve().parents[2] / "manifest.webmanifest").read_text(encoding="utf-8")
