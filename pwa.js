@@ -4,7 +4,7 @@
 
   async function startApplication() {
     try {
-      await import("./app.js?v=salas-app-sa-hotfix-20261230-v1");
+      await import("./app.js?v=sa-app-ux-instagram-scroll-brand-20261230-v1");
     } catch (error) {
       console.error("No se pudo iniciar Salas Argentina:", error);
       const message = document.getElementById("public-error");
