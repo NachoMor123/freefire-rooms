@@ -179,7 +179,7 @@ async function createManualRoom(request:Request,env:ManualEnv,cors:Headers):Prom
  if(!Number.isSafeInteger(fee)||fee<0||fee>100000000)return manualFail("INVALID_ENTRY_FEE","El valor de inscripción no es válido.",400,cors);
  if(!Number.isSafeInteger(reward)||reward<0||reward>100000000)return manualFail("INVALID_KILL_REWARD","El valor por kill no es válido.",400,cors);
  const now=new Date().toISOString(),id=crypto.randomUUID();
- await env.DB.prepare("INSERT INTO sa_rooms(room_id,room_name,starts_at,youtube_video_id,phase,registration_open,entry_fee_ars,reward_per_kill_ars,created_at,updated_at) VALUES(?,?,?,?, 'published',1,?,?,?,?)").bind(id,name,start.toISOString(),youtube,fee,reward,now,now).run();
+ await env.DB.prepare("INSERT INTO sa_rooms(room_id,room_name,starts_at,youtube_video_id,phase,registration_open,entry_fee_ars,reward_per_kill_ars,created_at,updated_at) VALUES(?,?,?,?, 'published',0,?,?,?,?)").bind(id,name,start.toISOString(),youtube,fee,reward,now,now).run();
  const room=await env.DB.prepare("SELECT room_id,room_name,starts_at,youtube_video_id,phase,registration_open,entry_fee_ars,reward_per_kill_ars,created_at,updated_at,finished_at,0 AS registered_count,0 AS total_kills,0 AS total_payout_ars FROM sa_rooms WHERE room_id=?").bind(id).first<ManualRoomRow>();
  return manualJson(room?manualRoomDto(room,[],true):null,201,cors);
 }

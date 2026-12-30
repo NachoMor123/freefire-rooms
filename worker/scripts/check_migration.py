@@ -316,6 +316,9 @@ assert "DUPLICATE_PLAYER" in manual_source and "deleteRoom" not in manual_source
 assert "registration_open" in manual_source and "registrationOpen" in manual_source, (
     "The administrator must control registration availability independently of the room phase."
 )
+assert "VALUES(?,?,?,?, 'published',0,?,?,?,?)" in manual_source, (
+    "New rooms must begin with registration closed until the administrator opens it manually."
+)
 assert 'SET phase=?' in manual_source and '["published","playing","processing_payments","finished","cancelled"]' in manual_source, (
     "All room phases must be changeable manually without relying on the schedule."
 )
