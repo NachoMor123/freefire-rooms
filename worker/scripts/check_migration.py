@@ -270,6 +270,10 @@ public_roster_route = manual_source.split("export async function handleManualPub
 assert "freeFireId" not in public_roster_dto and "whatsapp" not in public_roster_dto and "mpAlias" not in public_roster_dto, (
     "The public room roster must expose only nickname and seat number, never player IDs or contact/payment details."
 )
+public_room_dto = manual_source.split("function manualRoomDto(", 1)[1].split("async function loadEntries(", 1)[0]
+assert "...(admin ? {" in public_room_dto and "totalPayoutArs:" in public_room_dto and "totalKills:" in public_room_dto, (
+    "Per-room kill and payout totals must be returned only in the administrator DTO."
+)
 assert "free_fire_id" not in public_roster_route and "whatsapp" not in public_roster_route and "mp_alias" not in public_roster_route, (
     "The standalone public roster endpoint must not select or return player IDs, WhatsApp or Mercado Pago aliases."
 )
