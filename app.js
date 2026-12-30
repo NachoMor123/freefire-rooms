@@ -3,7 +3,7 @@ import {repository} from "./repository.js?v=sa-hotfix-20261230-v1";
 
 const $=id=>document.getElementById(id);
 const PROFILE_KEY="sa.local.profile.v1";
-const LIVE_SYNC_INTERVAL_MS=18000;
+const LIVE_SYNC_INTERVAL_MS=18000; // Frequent sync without rebuilding unchanged admin cards.
 const TIME_ZONE="America/Argentina/Mendoza";
 let rooms=[];
 let adminRooms=[];
