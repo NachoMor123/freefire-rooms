@@ -322,6 +322,17 @@ assert "AbortSignal.timeout" in api_repository_source and "sessionStorage" in ap
 assert 'id="public-rooms"' in html_source and 'id="local-profile-form"' in html_source and 'id="room-form"' in html_source, (
     "The simplified page must expose public rooms, an optional local profile and admin room creation."
 )
+config_source = (Path(__file__).resolve().parents[2] / "config.js").read_text(encoding="utf-8")
+public_roster_client = client_source.split("function rosterHtml(", 1)[1].split("function roomCard(", 1)[0]
+assert "ARREPENTIMIENTO" not in html_source and "BAJA DE SERVICIOS" not in html_source, (
+    "The public app must not display the removed repentance or service-cancellation footer links."
+)
+assert 'whatsappNumber: "5492617177417"' in config_source, (
+    "The WhatsApp registration action must use the administrator's confirmed number."
+)
+assert "freeFireId" not in public_roster_client and "whatsapp" not in public_roster_client and "mpAlias" not in public_roster_client, (
+    "The public roster UI must show only player nicknames and seat numbers."
+)
 assert 'id="community-whatsapp"' not in html_source and 'id="community-telegram"' not in html_source and 'id="community-youtube"' not in html_source, (
     "The home screen must not act as a hub for social network links."
 )
