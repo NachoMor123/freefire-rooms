@@ -212,8 +212,8 @@ assert "prevent_room_close_with_pending_earning_announcements" in (migration_dir
     "A room must not close while Telegram result messages are still queued."
 )
 client_source = (Path(__file__).resolve().parents[2] / "app.js").read_text(encoding="utf-8")
-assert "LIVE_SYNC_INTERVAL_MS=120000" in client_source, (
-    "The active-view polling interval must stay at or above two minutes."
+assert "LIVE_SYNC_INTERVAL_MS=18000" in client_source, (
+    "The public dashboard must refresh frequently enough to reflect current room and ranking changes."
 )
 
 # Room scheduling must not require a Free Fire room to exist yet. Credentials
@@ -271,7 +271,8 @@ public_room_dto = manual_source.split("function manualRoomDto(", 1)[1].split("as
 assert "rank:index+1" in public_room_dto and "whatsappUrl:" in public_room_dto and "amountArs:Number(entry.amount_ars)" in public_room_dto, (
     "The public room cards must expose a ranked roster with validated WhatsApp links and ARS results."
 )
-assert "freeFireId:" not in public_room_dto.split("} : {",1)[-1] and "mpAlias:" not in public_room_dto.split("} : {",1)[-1], (
+public_player_dto = public_room_dto.split("rank:index+1",1)[1]
+assert "freeFireId" not in public_player_dto and "mpAlias:" not in public_player_dto, (
     "The public roster must not expose Free Fire IDs or Mercado Pago aliases."
 )
 assert "seatNumber" not in public_room_dto and "seat_number" not in public_roster_route, (
@@ -415,90 +416,6 @@ assert "AbortSignal.timeout" in api_repository_source and "sessionStorage" in ap
 assert "ARREPENTIMIENTO" not in html_source and "BAJA DE SERVICIOS" not in html_source, (
     "The public app must not display the removed footer links."
 )
-assert "whatsapp" in manual_source and "mp_alias" in manual_source and "kills" in manual_source and "amount_ars" in manual_source, (
-    "Admin-only room records must retain player contacts, aliases, kills and calculated payouts."
-)
-assert "ON CONFLICT(free_fire_id) DO UPDATE SET nickname = excluded.nickname" in manual_source, (
-    "A manually registered player must become a reusable admin profile without needing player login."
-)
-assert "ORDER BY finished_at DESC, starts_at DESC LIMIT 1" in manual_source, (
-    "Only the most recently finished room should remain on the public dashboard when no new room is active."
-)
-assert "starts_at > ?" in manual_source and "AND phase = 'published'" in manual_source, (
-    "Manual registrations must stop automatically at the scheduled start time."
-)
-assert "TELEGRAM_CHAT_ID" in manual_source and "TELEGRAM_PUBLIC_CHAT_ID" not in manual_source, (
-    "Manual registration notifications must go only to the administrator's private Telegram chat."
-)
-assert "PLAYER_TOKEN_KEY" not in api_repository_source and "createCheckoutForRoom" not in api_repository_source, (
-    "The player-facing client must not use player sessions or automated checkout."
-)
-assert "sa.local.profile.v1" in client_source and "localStorage.setItem" in client_source and "wa.me/" in client_source, (
-    "Optional player details must stay on the device and populate the WhatsApp request."
-)
-assert "data-add-player" in client_source and "data-update-kills" in client_source and "FINALIZAR Y GUARDAR EN HISTORIAL" in client_source, (
-    "The admin dashboard must support manual registration, kill entry and persistent room finalization."
-)
-assert "LIMIT ? OFFSET ?" in manual_source and "nextOffset" in manual_source and "hasMore" in manual_source, (
-    "Admin history must be paginated so older rooms remain accessible without loading the full database at once."
-)
-youtube_update_source = manual_source.split("async function updateManualRoom(", 1)[1].split("async function getAdminRooms(", 1)[0]
-assert "UPDATE sa_rooms SET youtube_video_id = ?" in youtube_update_source and "phase NOT IN ('finished','cancelled')" in youtube_update_source, (
-    "The administrator must be able to update an active room's YouTube link without editing or removing its players."
-)
-assert "data-edit-youtube" in client_source and "Enlace del directo actualizado." in client_source, (
-    "The admin dashboard must provide a per-room YouTube link editor while a room is active."
-)
-assert "async function loadMoreHistory()" in client_source and 'id="load-more-history"' in html_source, (
-    "The admin dashboard must expose a load-more control for older room history."
-)
-assert client_source.count("function renderHome(){") == 1 and client_source.count("function updateTimers(){") == 1, (
-    "The player application must ship one authoritative room dashboard and countdown implementation."
-)
-assert 'room.phase="playing"' in client_source and "LIVE_SYNC_INTERVAL_MS=120000" in client_source, (
-    "Room status must advance locally at the countdown boundary while background polling remains low."
-)
-assert "AbortSignal.timeout" in api_repository_source and "sessionStorage" in api_repository_source, (
-    "Only the short-lived admin session may be stored by the API client, with bounded requests when supported."
-)
-assert 'id="public-rooms"' in html_source and 'id="local-profile-form"' in html_source and 'id="room-form"' in html_source, (
-    "The simplified page must expose public rooms, an optional local profile and admin room creation."
-)
-config_source = (Path(__file__).resolve().parents[2] / "config.js").read_text(encoding="utf-8")
-public_roster_client = client_source.split("function rosterHtml(", 1)[1].split("function roomCard(", 1)[0]
-assert "ARREPENTIMIENTO" not in html_source and "BAJA DE SERVICIOS" not in html_source, (
-    "The public app must not display the removed repentance or service-cancellation footer links."
-)
-assert 'whatsappNumber: "5492617177417"' in config_source, (
-    "The WhatsApp registration action must use the administrator's confirmed number."
-)
-assert "freeFireId" not in public_roster_client and "whatsapp" not in public_roster_client and "mpAlias" not in public_roster_client, (
-    "The public roster UI must show only player nicknames and seat numbers."
-)
-assert 'id="community-whatsapp"' not in html_source and 'id="community-telegram"' not in html_source and 'id="community-youtube"' not in html_source, (
-    "The home screen must not act as a hub for social network links."
-)
-assert "TELEGRAM_PUBLIC_CHAT_ID" not in telegram_source and "chat_id: env.TELEGRAM_CHAT_ID" in telegram_source, (
-    "All Telegram delivery must be restricted to the private admin chat."
-)
-assert "FEATURE_RETIRED" in worker_source and "pagos se gestionan manualmente" in worker_source, (
-    "Old player authentication and Mercado Pago checkout endpoints must be retired."
-)
-assert 'url.pathname.startsWith("/v1/rooms/active/")' in worker_source and 'url.pathname.startsWith("/v1/payments/")' in worker_source, (
-    "Every legacy active-room player endpoint and Mercado Pago route must be retired."
-)
-assert "UPDATE sa_rooms SET phase = 'playing'" in worker_source and "starts_at <= ?" in worker_source, (
-    "Published rooms must automatically advance to playing after their scheduled start."
-)
-pwa_source = (Path(__file__).resolve().parents[2] / "pwa.js").read_text(encoding="utf-8")
-assert 'import("./app.js?v=salas-app-manual-20261230-v5")' in pwa_source and "pwa-install-required" not in pwa_source, (
-    "The web application must open without forcing installation."
-)
-manifest_source = (Path(__file__).resolve().parents[2] / "manifest.webmanifest").read_text(encoding="utf-8")
-assert '"launch_handler"' in manifest_source and '"navigate-existing"' in manifest_source, (
-    "The installed PWA should reuse its existing application window where the platform supports link capture."
-)
-
 rate_limit_source = worker_source.split("async function consumeRateLimit(", 1)[1].split("function constantTimeEqual(", 1)[0]
 assert "DELETE FROM sa_auth_rate_limits" not in rate_limit_source, (
     "Rate-limit cleanup must not run in authentication request handlers."
