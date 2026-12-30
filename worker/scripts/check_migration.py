@@ -314,6 +314,12 @@ assert "sa.local.profile.v1" in client_source and "localStorage.setItem" in clie
 assert "data-add-player" in client_source and "data-update-kills" in client_source and "FINALIZAR Y GUARDAR EN HISTORIAL" in client_source, (
     "The admin dashboard must support manual registration, kill entry and persistent room finalization."
 )
+assert "LIMIT ? OFFSET ?" in manual_source and "nextOffset" in manual_source and "hasMore" in manual_source, (
+    "Admin history must be paginated so older rooms remain accessible without loading the full database at once."
+)
+assert "async function loadMoreHistory()" in client_source and 'id="load-more-history"' in html_source, (
+    "The admin dashboard must expose a load-more control for older room history."
+)
 assert client_source.count("function renderHome(){") == 1 and client_source.count("function updateTimers(){") == 1, (
     "The player application must ship one authoritative room dashboard and countdown implementation."
 )
