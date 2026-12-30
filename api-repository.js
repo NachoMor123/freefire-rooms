@@ -70,8 +70,9 @@ export const apiRepository={
   logoutAdmin(){
     storageRemove(sessionStorage,ADMIN_TOKEN_KEY);
   },
-  async getAdminRooms(){
-    return adminRequest("/v2/admin/rooms",{method:"GET",cache:"no-store"});
+  async getAdminRooms({offset=0}={}){
+    const safeOffset=Number.isSafeInteger(offset)&&offset>=0?offset:0;
+    return adminRequest("/v2/admin/rooms?offset="+safeOffset,{method:"GET",cache:"no-store"});
   },
   createRoom(room){
     return adminRequest("/v2/admin/rooms",json("POST",room));
