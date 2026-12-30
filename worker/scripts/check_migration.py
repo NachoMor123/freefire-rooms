@@ -704,6 +704,26 @@ try:
 except sqlite3.IntegrityError as error:
     assert "ROOM_FULL" in str(error)
 
+# Removing a player must free an internal slot that the next manual addition can reuse.
+connection.execute("DELETE FROM sa_room_entries WHERE entry_id = 'manual-entry-48'")
+reused = connection.execute(
+    "WITH RECURSIVE seat_candidates(seat_number) AS ("
+    "SELECT 1 UNION ALL SELECT seat_number + 1 FROM seat_candidates WHERE seat_number < 48"
+    ") "
+    "INSERT INTO sa_room_entries (entry_id, room_id, free_fire_id, nickname, whatsapp, mp_alias, "
+    "seat_number, entry_fee_ars, kills, amount_ars, registered_at, updated_at) "
+    "SELECT 'manual-entry-replacement', r.room_id, 'manual-replacement', 'Jugador Reemplazo', "
+    "'2611234567', 'jugador.mp', s.seat_number, r.entry_fee_ars, 0, 0, "
+    "'2026-12-30T12:00:00Z', '2026-12-30T12:00:00Z' "
+    "FROM sa_rooms r CROSS JOIN seat_candidates s "
+    "WHERE r.room_id = 'room-two' AND r.phase NOT IN ('finished','cancelled') "
+    "AND (SELECT COUNT(*) FROM sa_room_entries WHERE room_id = r.room_id) < 48 "
+    "AND NOT EXISTS (SELECT 1 FROM sa_room_entries WHERE room_id = r.room_id AND seat_number = s.seat_number) "
+    "AND NOT EXISTS (SELECT 1 FROM sa_room_entries WHERE room_id = r.room_id AND free_fire_id = 'manual-replacement') "
+    "ORDER BY s.seat_number LIMIT 1 RETURNING seat_number"
+).fetchone()
+assert reused == (48,), "Removing a player must allow the first free slot to be reused without producing seat 49."
+
 connection.execute(
     "UPDATE sa_room_entries SET kills = 15, amount_ars = 15000 WHERE entry_id = 'manual-entry-1'"
 )
