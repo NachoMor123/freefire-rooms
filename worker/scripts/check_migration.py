@@ -265,6 +265,14 @@ connection.execute(
     ("2099-12-20T18:00:00Z",)
 )
 manual_source = (Path(__file__).resolve().parents[1] / "src" / "manual.ts").read_text(encoding="utf-8")
+public_roster_dto = manual_source.split("    : {", 1)[1].split("      });", 1)[0]
+public_roster_route = manual_source.split("export async function handleManualPublicWithRoster(", 1)[1].split("export async function handleManualAdmin(", 1)[0]
+assert "freeFireId" not in public_roster_dto and "whatsapp" not in public_roster_dto and "mpAlias" not in public_roster_dto, (
+    "The public room roster must expose only nickname and seat number, never player IDs or contact/payment details."
+)
+assert "free_fire_id" not in public_roster_route and "whatsapp" not in public_roster_route and "mp_alias" not in public_roster_route, (
+    "The standalone public roster endpoint must not select or return player IDs, WhatsApp or Mercado Pago aliases."
+)
 api_repository_source = (Path(__file__).resolve().parents[2] / "api-repository.js").read_text(encoding="utf-8")
 html_source = (Path(__file__).resolve().parents[2] / "index.html").read_text(encoding="utf-8")
 client_source = (Path(__file__).resolve().parents[2] / "app.js").read_text(encoding="utf-8")
