@@ -119,21 +119,23 @@ function roomCard(room,index){
   const cardClass=index===0?"room-card room-card-primary":"room-card";
   const cta=whatsapp
     ?'<a class="primary-button room-whatsapp-button" href="'+esc(whatsapp)+'" target="_blank" rel="noopener noreferrer">QUIERO INSCRIBIRME <span>↗</span></a>'
-    :'<button class="primary-button room-whatsapp-button" type="button" disabled>'+(full?"SALA COMPLETA":room.phase==="playing"?"SALA EN JUEGO":"INSCRIPCIONES CERRADAS")+'</button>';
+    :'<button class="primary-button room-whatsapp-button" type="button" disabled>'+(full?"SALA COMPLETA":room.phase==="finished"?"SALA FINALIZADA":room.phase==="playing"?"SALA EN JUEGO":room.phase==="processing_payments"?"PROCESANDO PAGOS":"INSCRIPCIONES CERRADAS")+'</button>';
   const live=youtube
     ?'<a class="youtube-open room-live-button" href="'+esc(youtube)+'" target="_blank" rel="noopener noreferrer">🔴 MIRAR EN VIVO <span>↗</span></a>'
     :'<span class="room-live-placeholder">Directo aún no publicado</span>';
   const players=Array.isArray(room.players)?room.players:[];
-  return '<article class="'+cardClass+'" data-room-id="'+esc(room.id)+'">'+
-    '<div class="room-card-top"><span class="room-phase room-phase-'+esc(room.phase)+'">'+esc(status)+'</span><span class="room-card-code">SALA '+esc(String(room.id).slice(0,8).toUpperCase())+'</span></div>'+
-    '<div class="room-card-main"><div class="room-card-map"><img src="https://gamecoach.gg/games/free-fire/bermuda/images/bermuda-callouts-v3.webp" alt="Mapa Bermuda" loading="lazy" decoding="async"><span>FREE FIRE · BERMUDA</span></div>'+
-    '<div class="room-card-info"><p class="eyebrow">MODO SOLO · 48 JUGADORES</p><h3>'+esc(room.name)+'</h3><p class="room-date-label">'+esc(localDate(room.startAt))+'</p>'+
-    '<div class="room-countdown" data-room-timer="'+esc(room.id)+'">'+esc(countdown(room))+'</div>'+
-    '<div class="room-stats"><span><strong>'+Number(room.registeredCount||0)+'</strong> / 48 INSCRIPTOS</span><span>INSCRIPCIÓN <strong>
-    '<div class="room-player-progress"><span style="width:'+Math.min(100,Math.max(0,Number(room.registeredCount||0)/48*100))+'%"></span></div>'+
-    '<div class="room-card-actions">'+cta+live+'</div></div></div>'+
-    '<section class="public-roster"><div class="public-roster-title"><h4>JUGADORES INSCRIPTOS</h4><span>'+Number(room.registeredCount||0)+' / 48</span></div><div class="public-player-list">'+rosterHtml(players)+'</div></section>'+
-    '</article>';
+  const registered=Number(room.registeredCount||0);
+  const progress=Math.min(100,Math.max(0,registered/48*100));
+  return `<article class="${cardClass}" data-room-id="${esc(room.id)}">
+    <div class="room-card-top"><span class="room-phase room-phase-${esc(room.phase)}">${esc(status)}</span><span class="room-card-code">SALA ${esc(String(room.id).slice(0,8).toUpperCase())}</span></div>
+    <div class="room-card-main"><div class="room-card-map"><img src="https://gamecoach.gg/games/free-fire/bermuda/images/bermuda-callouts-v3.webp" alt="Mapa Bermuda" loading="lazy" decoding="async"><span>FREE FIRE · BERMUDA</span></div>
+    <div class="room-card-info"><p class="eyebrow">MODO SOLO · 48 JUGADORES</p><h3>${esc(room.name)}</h3><p class="room-date-label">${esc(localDate(room.startAt))}</p>
+    <div class="room-countdown" data-room-timer="${esc(room.id)}">${esc(countdown(room))}</div>
+    <div class="room-stats"><span><strong>${registered}</strong> / 48 INSCRIPTOS</span><span>INSCRIPCIÓN <strong>$${Number(room.entryFeeArs||0).toLocaleString("es-AR")}</strong></span><span>PREMIO/KILL <strong>$${Number(room.rewardPerKillArs||0).toLocaleString("es-AR")}</strong></span></div>
+    <div class="room-player-progress"><span style="width:${progress}%"></span></div>
+    <div class="room-card-actions">${cta}${live}</div></div></div>
+    <section class="public-roster"><div class="public-roster-title"><h4>JUGADORES INSCRIPTOS</h4><span>${registered} / 48</span></div><div class="public-player-list">${rosterHtml(players)}</div></section>
+  </article>`;
 }
 function renderHome(){
   greeting();
