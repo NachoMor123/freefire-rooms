@@ -21,8 +21,12 @@ async function request(path,options={},token=null){
   if(token)headers.Authorization="Bearer "+token;
   let response;
   try{
+    const timeoutSignal = typeof AbortSignal !== "undefined" &&
+      typeof AbortSignal.timeout === "function"
+      ? AbortSignal.timeout(12000)
+      : undefined;
     response=await fetch(APP_CONFIG.apiBaseUrl.replace(/\/$/,"")+path,{
-      ...options,headers,signal:options.signal||AbortSignal.timeout(12000)
+      ...options,headers,...(options.signal || timeoutSignal ? {signal:options.signal || timeoutSignal} : {})
     });
   }catch(error){
     if(error?.name==="TimeoutError"||error?.name==="AbortError")throw new Error("La conexión tardó demasiado. Revisá internet y volvé a intentar.");
