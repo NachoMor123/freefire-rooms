@@ -108,7 +108,7 @@ const DEFAULT_PAGE_SIZE = 10;
 
 function corsHeaders(origin: string | null, env: Env): Headers {
   const headers = new Headers({
-    "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Authorization, Content-Type",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin"

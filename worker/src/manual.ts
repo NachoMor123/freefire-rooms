@@ -345,8 +345,11 @@ async function updateManualRoom(request:Request,url:URL,env:ManualEnv,cors:Heade
  if(!sets.length)return manualFail("INVALID_ROOM_UPDATE","No hay cambios para guardar.",400,cors);
  const now=new Date().toISOString();sets.push("updated_at=?");values.push(now);values.push(id);
  const update=env.DB.prepare("UPDATE sa_rooms SET "+sets.join(",")+" WHERE room_id=?").bind(...values);
- if(reward!==undefined)await env.DB.batch([update,env.DB.prepare("UPDATE sa_room_entries SET amount_ars=kills*?,updated_at=? WHERE room_id=?").bind(reward,now,id)]);
- else await update.run();
+ if(reward!==undefined){
+  const current=await env.DB.prepare("SELECT COALESCE(MAX(kills),0) AS max_kills FROM sa_room_entries WHERE room_id=?").bind(id).first<{max_kills:number}>();
+  if(Number(current?.max_kills??0)*reward>100000000)return manualFail("PAYOUT_LIMIT_EXCEEDED","Ese valor por kill supera el límite de premios de la sala. Bajá el valor o revisá las kills cargadas.",400,cors);
+  await env.DB.batch([update,env.DB.prepare("UPDATE sa_room_entries SET amount_ars=kills*?,updated_at=? WHERE room_id=?").bind(reward,now,id)]);
+ }else await update.run();
  return getAdminRooms(env,cors);
 }
 
@@ -445,14 +448,18 @@ export async function handleManualPublicWithRoster(
   ).bind(roomId).first<{ room_id: string }>();
   if (!exists) return manualFail("ROOM_NOT_FOUND", "No encontramos esa sala.", 404, cors);
   const result = await env.DB.prepare(
-    "SELECT nickname, seat_number FROM sa_room_entries WHERE room_id = ? ORDER BY seat_number LIMIT 48"
-  ).bind(roomId).all<{ nickname: string; seat_number: number }>();
+    "SELECT nickname, whatsapp, kills, amount_ars FROM sa_room_entries " +
+    "WHERE room_id = ? ORDER BY amount_ars DESC, kills DESC, nickname COLLATE NOCASE LIMIT 48"
+  ).bind(roomId).all<{ nickname: string; whatsapp: string | null; kills:number; amount_ars:number }>();
   return manualJson({
-    players: (result.results ?? []).map(entry => ({
-      nickname: entry.nickname,
-      seatNumber: entry.seat_number
+    players: (result.results ?? []).map((entry,index) => ({
+      rank:index+1,
+      nickname:entry.nickname,
+      whatsappUrl:/^\\d{10}$/.test(entry.whatsapp ?? "") ? "https://wa.me/549"+entry.whatsapp : null,
+      kills:Number(entry.kills),
+      amountArs:Number(entry.amount_ars)
     }))
-  }, 200, cors, "public, max-age=10, s-maxage=20, stale-while-revalidate=45");
+  }, 200, cors, "public, max-age=8, s-maxage=12, stale-while-revalidate=20");
 }
 
 export async function handleManualAdmin(request:Request,url:URL,env:ManualEnv,cors:Headers,ctx:ExecutionContext):Promise<Response|null>{
