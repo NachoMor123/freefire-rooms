@@ -123,7 +123,7 @@
 
   async function startApplication() {
     try {
-      await import("./app.js?v=sa-app-mobile-ranking-install-20261230-v1");
+      await import("./app.js?v=sa-app-image-assets-20261230-v1");
     } catch (error) {
       console.error("No se pudo iniciar Salas Argentina:", error);
       const message = document.getElementById("public-error");
