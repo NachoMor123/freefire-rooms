@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - backend-salas-sin-historial
+      - manual-operations-v2
     paths:
       - "worker/**"
   pull_request:
@@ -35,6 +36,14 @@ jobs:
       - name: Type-check Worker
         working-directory: worker
         run: npm run typecheck
+
+      - name: Validate browser application scripts and manifest
+        shell: bash
+        run: |
+          node --input-type=module --check < app.js
+          node --input-type=module --check < api-repository.js
+          node --check pwa.js
+          node -e "JSON.parse(require('node:fs').readFileSync('manifest.webmanifest', 'utf8'))"
 
       - name: Set up Python
         uses: actions/setup-python@v5

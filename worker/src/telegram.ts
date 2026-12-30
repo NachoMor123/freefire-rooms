@@ -1,7 +1,6 @@
 export interface TelegramEnv {
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_CHAT_ID?: string;
-  TELEGRAM_PUBLIC_CHAT_ID?: string;
   APP_ORIGIN?: string;
 }
 
@@ -51,155 +50,70 @@ function argentinaDateTime(value: string): string {
   }).format(date);
 }
 
-async function sendTelegramMessage(
-  env: TelegramEnv,
-  chatId: string | undefined,
-  message: string
-): Promise<void> {
-  if (!env.TELEGRAM_BOT_TOKEN || !chatId) return;
-
+async function sendAdminMessage(env: TelegramEnv, message: string): Promise<void> {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) {
+    console.info("Telegram privado no configurado; se omite el aviso administrativo.");
+    return;
+  }
   const response = await fetch(
-    `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`,
+    "https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage",
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        chat_id: chatId,
+        chat_id: env.TELEGRAM_CHAT_ID,
         text: message,
         disable_web_page_preview: true
       }),
-      signal: AbortSignal.timeout(8_000)
+      signal: AbortSignal.timeout(7_000)
     }
   );
-
   const result = await response.json().catch(() => null) as { ok?: boolean; description?: string } | null;
   if (!response.ok || !result?.ok) {
-    throw new Error(`Telegram respondió HTTP ${response.status}: ${result?.description ?? "sendMessage failed"}`);
+    throw new Error("Telegram privado respondió HTTP " + response.status + ": " + (result?.description ?? "sendMessage failed"));
   }
 }
 
-async function sendToConfiguredChats(env: TelegramEnv, message: string): Promise<void> {
-  const tasks: Promise<void>[] = [];
-  if (env.TELEGRAM_CHAT_ID) tasks.push(sendTelegramMessage(env, env.TELEGRAM_CHAT_ID, message));
-  if (env.TELEGRAM_PUBLIC_CHAT_ID) tasks.push(sendTelegramMessage(env, env.TELEGRAM_PUBLIC_CHAT_ID, message));
-  if (!tasks.length) {
-    console.info("No hay destinos de Telegram configurados.");
-    return;
-  }
-  await Promise.all(tasks);
-}
-
-export async function notifyProfileSaved(
-  env: TelegramEnv,
-  profile: ProfileSavedNotification
-): Promise<void> {
-  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) {
-    console.info("Telegram privado no está configurado; se omite la notificación.");
-    return;
-  }
-
-  const message = [
+export async function notifyProfileSaved(env: TelegramEnv, profile: ProfileSavedNotification): Promise<void> {
+  await sendAdminMessage(env, [
     profile.updated ? "🟡 PERFIL ACTUALIZADO" : "🟢 NUEVO PERFIL",
-    `🎮 Nickname: ${profile.nickname}`,
-    `🆔 ID Free Fire: ${profile.freeFireId}`,
-    `📱 WhatsApp: ${profile.whatsapp}`,
-    `💳 Alias MP: ${profile.mpAlias}`
-  ].join("\n");
-
-  await sendTelegramMessage(env, env.TELEGRAM_CHAT_ID, message);
+    "🎮 Nickname: " + profile.nickname,
+    "🆔 ID Free Fire: " + profile.freeFireId,
+    "📱 WhatsApp: " + profile.whatsapp,
+    "💳 Alias MP: " + profile.mpAlias
+  ].join("\n"));
 }
 
-export async function notifyRegistration(
-  env: TelegramEnv,
-  registration: RegistrationNotification
-): Promise<void> {
-  const seat = seatLabel(registration.seatNumber);
-  const full = registration.registeredCount >= 48;
-
-  const privateMessage = [
-    "🟢 PAGO CONFIRMADO",
-    `🪑 Lugar: ${seat}/48`,
-    `👥 Confirmados: ${registration.registeredCount}/48`,
-    `🎮 Jugador: ${registration.nickname}`,
-    `🆔 ID: ${registration.freeFireId}`,
-    "💰 Importe: $1.400 ARS",
-    "✅ Mercado Pago aprobó y acreditó el pago."
-  ].join("\n");
-
-  const publicMessage = full
-    ? [
-        "🔴 SALA COMPLETA",
-        `🪑 Último lugar: ${seat}/48`,
-        `🎮 Jugador: ${registration.nickname}`,
-        `👥 Confirmados: ${registration.registeredCount}/48`
-      ].join("\n")
-    : [
-        "🟢 NUEVA INSCRIPCIÓN CONFIRMADA",
-        `🪑 Lugar: ${seat}/48`,
-        `🎮 Jugador: ${registration.nickname}`,
-        `👥 Confirmados: ${registration.registeredCount}/48`
-      ].join("\n");
-
-  const tasks: Promise<void>[] = [];
-  if (env.TELEGRAM_CHAT_ID) tasks.push(sendTelegramMessage(env, env.TELEGRAM_CHAT_ID, privateMessage));
-  if (env.TELEGRAM_PUBLIC_CHAT_ID) tasks.push(sendTelegramMessage(env, env.TELEGRAM_PUBLIC_CHAT_ID, publicMessage));
-  if (!tasks.length) console.info("No hay destinos de Telegram configurados para la inscripción.");
-  await Promise.all(tasks);
+export async function notifyRegistration(env: TelegramEnv, registration: RegistrationNotification): Promise<void> {
+  await sendAdminMessage(env, [
+    "🟢 INSCRIPCIÓN CONFIRMADA",
+    "🪑 Lugar: " + seatLabel(registration.seatNumber) + "/48",
+    "👥 Jugadores: " + registration.registeredCount + "/48",
+    "🎮 Jugador: " + registration.nickname,
+    "🆔 ID Free Fire: " + registration.freeFireId
+  ].join("\n"));
 }
 
-export async function notifyRoomScheduled(
-  env: TelegramEnv,
-  schedule: RoomScheduleNotification
-): Promise<void> {
+export async function notifyRoomScheduled(env: TelegramEnv, schedule: RoomScheduleNotification): Promise<void> {
   const appUrl = (env.APP_ORIGIN || "https://salas-argentina.pages.dev").replace(/\/$/, "");
-  const message = [
-    "🇦🇷 SALAS ARGENTINA",
-    schedule.rescheduled
-      ? "📅 SALA REPROGRAMADA · INSCRIPCIONES ABIERTAS"
-      : "🟢 SALA PUBLICADA · INSCRIPCIONES ABIERTAS",
-    "🎮 SOLO · BERMUDA",
-    "🪑 Capacidad: 48 jugadores.",
-    `🕒 Inicio: ${argentinaDateTime(schedule.startAt)}`,
-    "🔓 Podés reservar tu lugar desde ahora.",
+  await sendAdminMessage(env, [
+    schedule.rescheduled ? "📅 SALA REPROGRAMADA" : "🟢 SALA PUBLICADA",
+    "🕒 Inicio: " + argentinaDateTime(schedule.startAt),
     appUrl
-  ].join("\n");
-  await sendToConfiguredChats(env, message);
+  ].join("\n"));
 }
 
-export async function notifyRoomState(
-  env: TelegramEnv,
-  event: RoomStateEvent
-): Promise<void> {
-  const message = event === "finished"
-    ? "🏁 SALA FINALIZADA\nLa jornada terminó."
-    : "";
-  if (message) await sendToConfiguredChats(env, message);
+export async function notifyRoomState(env: TelegramEnv, _event: RoomStateEvent): Promise<void> {
+  await sendAdminMessage(env, "🏁 SALA FINALIZADA. La jornada pasó a procesamiento administrativo.");
 }
 
-// One message per selected player is sent to the configured public Telegram group.
-// The amount is an admin-recorded result, not a claim that a bank transfer was made.
-export async function notifyEarningAnnouncement(
-  env: TelegramEnv,
-  earning: EarningAnnouncementNotification
-): Promise<void> {
-  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_PUBLIC_CHAT_ID) {
-    throw new Error("TELEGRAM_PUBLIC_CHAT_NOT_CONFIGURED");
-  }
-
-  const amount = new Intl.NumberFormat("es-AR", {
-    maximumFractionDigits: 0
-  }).format(earning.amountArs);
-
-  const message = [
-    "🇦🇷 SALAS ARGENTINA",
-    "🏁 RESULTADO VALIDADO",
-    `🎮 Jugador: ${earning.nickname}`,
-    `🆔 ID Free Fire: ${earning.freeFireId}`,
-    `🪑 Lugar: ${seatLabel(earning.seatNumber)}/48`,
-    `💰 RESULTADO REGISTRADO: $${amount} ARS`,
-    "✅ Importe cargado y validado por administración.",
-    "🔥 ¡Gracias por dejar todo en la partida!"
-  ].join("\n");
-
-  await sendTelegramMessage(env, env.TELEGRAM_PUBLIC_CHAT_ID, message);
+export async function notifyEarningAnnouncement(env: TelegramEnv, earning: EarningAnnouncementNotification): Promise<void> {
+  const amount = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 }).format(earning.amountArs);
+  await sendAdminMessage(env, [
+    "🏁 RESULTADO REGISTRADO",
+    "🎮 Jugador: " + earning.nickname,
+    "🆔 ID Free Fire: " + earning.freeFireId,
+    "🪑 Lugar: " + seatLabel(earning.seatNumber) + "/48",
+    "💰 Importe: $" + amount + " ARS"
+  ].join("\n"));
 }

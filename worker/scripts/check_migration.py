@@ -43,6 +43,21 @@ connection.executescript((migration_dir / "0006_registration_windows.sql").read_
 connection.executescript((migration_dir / "0007_rate_limit_cleanup_index.sql").read_text(encoding="utf-8"))
 connection.executescript((migration_dir / "0008_public_community_links.sql").read_text(encoding="utf-8"))
 connection.executescript((migration_dir / "0009_earning_announcement_outbox.sql").read_text(encoding="utf-8"))
+connection.executescript((migration_dir / "0010_manual_rooms_history.sql").read_text(encoding="utf-8"))
+
+# The active v1 room and every current registration must be copied into v2 history.
+legacy_v2_room = connection.execute(
+    "SELECT room_name, entry_fee_ars, reward_per_kill_ars FROM sa_rooms WHERE room_id = 'room-one'"
+).fetchone()
+assert legacy_v2_room == ("Sala anterior", 1400, 1000), "The existing room must be archived with its original fee."
+legacy_v2_entries = connection.execute(
+    "SELECT free_fire_id, nickname, whatsapp, mp_alias, seat_number FROM sa_room_entries "
+    "WHERE room_id = 'room-one' ORDER BY seat_number"
+).fetchall()
+assert legacy_v2_entries == [
+    ("111111", "Jugador 111111", None, None, 1),
+    ("222222", "Jugador 222222", None, None, 2)
+], "Existing player details and seat assignments must be preserved in the new history tables."
 connection.execute(
     "INSERT INTO sa_player_sessions (session_id, free_fire_id, token_hash) "
     "VALUES ('session-two', '111111', 'hash-two')"
@@ -179,8 +194,8 @@ telegram_source = (Path(__file__).resolve().parents[1] / "src" / "telegram.ts").
 assert "registration.credentialsPublished" not in telegram_source and "CREDENCIALES PENDIENTES" not in telegram_source, (
     "Registration notifications must not mention room credential publication state."
 )
-assert "NUEVA INSCRIPCIÓN CONFIRMADA" in telegram_source, (
-    "Public Telegram notifications must identify a new confirmed registration."
+assert "INSCRIPCIÓN CONFIRMADA" in telegram_source and "TELEGRAM_PUBLIC_CHAT_ID" not in telegram_source, (
+    "Telegram notifications must only go to the private administrator chat."
 )
 assert "credentialsPublished: Boolean(roomCredentials?.game_room_id && roomCredentials?.game_room_password)" not in worker_source, (
     "Payment confirmation must not query room credentials for registration notifications."
@@ -249,56 +264,114 @@ connection.execute(
     "UPDATE sa_active_room SET starts_at = ? WHERE slot = 1",
     ("2099-12-20T18:00:00Z",)
 )
-publish_credentials_source = worker_source.split("async function publishAdminRoomCredentials(", 1)[1].split("async function getAdminRoster(", 1)[0]
-assert "game_room_id = ?, game_room_password = ?, updated_at = ?" in publish_credentials_source, (
-    "Credential publication must update the room and its timestamp."
+manual_source = (Path(__file__).resolve().parents[1] / "src" / "manual.ts").read_text(encoding="utf-8")
+public_roster_dto = manual_source.split("    : {", 1)[1].split("      });", 1)[0]
+public_roster_route = manual_source.split("export async function handleManualPublicWithRoster(", 1)[1].split("export async function handleManualAdmin(", 1)[0]
+assert "freeFireId" not in public_roster_dto and "whatsapp" not in public_roster_dto and "mpAlias" not in public_roster_dto, (
+    "The public room roster must expose only nickname and seat number, never player IDs or contact/payment details."
 )
-assert 'url.pathname === "/v1/admin/room/credentials"' in worker_source, (
-    "Credential publication must have a dedicated admin API route."
+public_room_dto = manual_source.split("function manualRoomDto(", 1)[1].split("async function loadEntries(", 1)[0]
+assert "...(admin ? {" in public_room_dto and "totalPayoutArs:" in public_room_dto and "totalKills:" in public_room_dto, (
+    "Per-room kill and payout totals must be returned only in the administrator DTO."
+)
+assert "free_fire_id" not in public_roster_route and "whatsapp" not in public_roster_route and "mp_alias" not in public_roster_route, (
+    "The standalone public roster endpoint must not select or return player IDs, WhatsApp or Mercado Pago aliases."
 )
 api_repository_source = (Path(__file__).resolve().parents[2] / "api-repository.js").read_text(encoding="utf-8")
-assert '"/v1/admin/room/credentials"' in api_repository_source, (
-    "The production repository must call the protected credential publication route."
-)
-
-links_route_source = worker_source.split('async function getCommunityLinks(', 1)[1].split('async function getAdminRoom(', 1)[0]
-assert 'FROM sa_public_links WHERE slot = 1' in links_route_source and 'ON CONFLICT(slot) DO UPDATE' in links_route_source, (
-    "The public links must be persisted globally, not attached to the active room."
-)
-normalize_link_source = worker_source.split("function normalizeCommunityLink(", 1)[1].split("async function getCommunityLinks(", 1)[0]
-assert 'host === "wa.me"' in normalize_link_source and 'host === "t.me"' in normalize_link_source and 'host === "youtu.be"' in normalize_link_source, (
-    "Admin links must be restricted to HTTPS URLs belonging to the expected platforms."
-)
-assert 'url.pathname === "/v1/community-links"' in worker_source and 'url.pathname === "/v1/admin/community-links"' in worker_source, (
-    "Public reading and admin-only community link routes must exist."
-)
 html_source = (Path(__file__).resolve().parents[2] / "index.html").read_text(encoding="utf-8")
-assert all(f'id="community-{name}"' in html_source for name in ("whatsapp", "telegram", "youtube")), (
-    "The home page must expose the three configurable community cards."
+client_source = (Path(__file__).resolve().parents[2] / "app.js").read_text(encoding="utf-8")
+telegram_source = (Path(__file__).resolve().parents[1] / "src" / "telegram.ts").read_text(encoding="utf-8")
+assert 'url.pathname === "/v2/rooms"' in worker_source and 'url.pathname.startsWith("/v2/admin/")' in worker_source, (
+    "The Worker must expose public rooms and protected manual administration routes."
 )
-assert 'id="community-links-form"' in html_source and 'id="community-youtube-url"' in html_source, (
-    "The admin page must include the editable community links form."
+assert "sa_rooms" in manual_source and "sa_room_entries" in manual_source and "ROOM_LIMIT_REACHED" in manual_source, (
+    "Manual room history must support two concurrent rooms and persistent entries."
 )
-assert "TU PERFIL GUARDADO" not in html_source and "INFORMACIÓN DE CADA SALA" not in html_source and 'class="home-actions"' not in html_source, (
-    "The previous lower profile/status panels must be removed from the home page."
+assert "ROOM_FULL" in manual_source and "DUPLICATE_PLAYER" in manual_source, (
+    "Manual registration must block duplicate players and the 49th seat."
 )
-
+assert "whatsapp" in manual_source and "mp_alias" in manual_source and "kills" in manual_source and "amount_ars" in manual_source, (
+    "Admin-only room records must retain player contacts, aliases, kills and calculated payouts."
+)
+assert "ON CONFLICT(free_fire_id) DO UPDATE SET nickname = excluded.nickname" in manual_source, (
+    "A manually registered player must become a reusable admin profile without needing player login."
+)
+assert "ORDER BY finished_at DESC, starts_at DESC LIMIT 1" in manual_source, (
+    "Only the most recently finished room should remain on the public dashboard when no new room is active."
+)
+assert "starts_at > ?" in manual_source and "AND phase = 'published'" in manual_source, (
+    "Manual registrations must stop automatically at the scheduled start time."
+)
+assert "TELEGRAM_CHAT_ID" in manual_source and "TELEGRAM_PUBLIC_CHAT_ID" not in manual_source, (
+    "Manual registration notifications must go only to the administrator's private Telegram chat."
+)
+assert "PLAYER_TOKEN_KEY" not in api_repository_source and "createCheckoutForRoom" not in api_repository_source, (
+    "The player-facing client must not use player sessions or automated checkout."
+)
+assert "sa.local.profile.v1" in client_source and "localStorage.setItem" in client_source and "wa.me/" in client_source, (
+    "Optional player details must stay on the device and populate the WhatsApp request."
+)
+assert "data-add-player" in client_source and "data-update-kills" in client_source and "FINALIZAR Y GUARDAR EN HISTORIAL" in client_source, (
+    "The admin dashboard must support manual registration, kill entry and persistent room finalization."
+)
+assert "LIMIT ? OFFSET ?" in manual_source and "nextOffset" in manual_source and "hasMore" in manual_source, (
+    "Admin history must be paginated so older rooms remain accessible without loading the full database at once."
+)
+youtube_update_source = manual_source.split("async function updateManualRoom(", 1)[1].split("async function getAdminRooms(", 1)[0]
+assert "UPDATE sa_rooms SET youtube_video_id = ?" in youtube_update_source and "phase NOT IN ('finished','cancelled')" in youtube_update_source, (
+    "The administrator must be able to update an active room's YouTube link without editing or removing its players."
+)
+assert "data-edit-youtube" in client_source and "Enlace del directo actualizado." in client_source, (
+    "The admin dashboard must provide a per-room YouTube link editor while a room is active."
+)
+assert "async function loadMoreHistory()" in client_source and 'id="load-more-history"' in html_source, (
+    "The admin dashboard must expose a load-more control for older room history."
+)
+assert client_source.count("function renderHome(){") == 1 and client_source.count("function updateTimers(){") == 1, (
+    "The player application must ship one authoritative room dashboard and countdown implementation."
+)
+assert 'room.phase="playing"' in client_source and "LIVE_SYNC_INTERVAL_MS=120000" in client_source, (
+    "Room status must advance locally at the countdown boundary while background polling remains low."
+)
+assert "AbortSignal.timeout" in api_repository_source and "sessionStorage" in api_repository_source, (
+    "Only the short-lived admin session may be stored by the API client, with bounded requests when supported."
+)
+assert 'id="public-rooms"' in html_source and 'id="local-profile-form"' in html_source and 'id="room-form"' in html_source, (
+    "The simplified page must expose public rooms, an optional local profile and admin room creation."
+)
+config_source = (Path(__file__).resolve().parents[2] / "config.js").read_text(encoding="utf-8")
+public_roster_client = client_source.split("function rosterHtml(", 1)[1].split("function roomCard(", 1)[0]
+assert "ARREPENTIMIENTO" not in html_source and "BAJA DE SERVICIOS" not in html_source, (
+    "The public app must not display the removed repentance or service-cancellation footer links."
+)
+assert 'whatsappNumber: "5492617177417"' in config_source, (
+    "The WhatsApp registration action must use the administrator's confirmed number."
+)
+assert "freeFireId" not in public_roster_client and "whatsapp" not in public_roster_client and "mpAlias" not in public_roster_client, (
+    "The public roster UI must show only player nicknames and seat numbers."
+)
+assert 'id="community-whatsapp"' not in html_source and 'id="community-telegram"' not in html_source and 'id="community-youtube"' not in html_source, (
+    "The home screen must not act as a hub for social network links."
+)
+assert "TELEGRAM_PUBLIC_CHAT_ID" not in telegram_source and "chat_id: env.TELEGRAM_CHAT_ID" in telegram_source, (
+    "All Telegram delivery must be restricted to the private admin chat."
+)
+assert "FEATURE_RETIRED" in worker_source and "pagos se gestionan manualmente" in worker_source, (
+    "Old player authentication and Mercado Pago checkout endpoints must be retired."
+)
+assert 'url.pathname.startsWith("/v1/rooms/active/")' in worker_source and 'url.pathname.startsWith("/v1/payments/")' in worker_source, (
+    "Every legacy active-room player endpoint and Mercado Pago route must be retired."
+)
+assert "UPDATE sa_rooms SET phase = 'playing'" in worker_source and "starts_at <= ?" in worker_source, (
+    "Published rooms must automatically advance to playing after their scheduled start."
+)
 pwa_source = (Path(__file__).resolve().parents[2] / "pwa.js").read_text(encoding="utf-8")
-assert "isInstagramBrowser" in pwa_source and "Instagram" in pwa_source, (
-    "The PWA entry gate must recognize Instagram's embedded browser."
+assert 'import("./app.js?v=salas-app-manual-20261230-v5")' in pwa_source and "pwa-install-required" not in pwa_source, (
+    "The web application must open without forcing installation."
 )
-assert "pwa-external-guide" in (Path(__file__).resolve().parents[2] / "index.html").read_text(encoding="utf-8"), (
-    "The Instagram external-browser guide must be present in the entry page."
-)
-room_html_source = (Path(__file__).resolve().parents[2] / "index.html").read_text(encoding="utf-8")
-assert "credentials-pending" not in client_source and "credentials-policy-note" not in client_source, (
-    "The player room view must not show verbose credential availability explanations."
-)
-assert "data-copy-credential" in room_html_source and "credentials-pending-message" not in room_html_source, (
-    "Published credentials must remain copyable without the long explanatory message."
-)
-assert "MUY PRONTO SE VIENEN SALAS" in client_source and "SE VIENEN NUEVAS SALAS" in room_html_source, (
-    "The empty-room view must clearly announce upcoming rooms."
+manifest_source = (Path(__file__).resolve().parents[2] / "manifest.webmanifest").read_text(encoding="utf-8")
+assert '"launch_handler"' in manifest_source and '"navigate-existing"' in manifest_source, (
+    "The installed PWA should reuse its existing application window where the platform supports link capture."
 )
 
 rate_limit_source = worker_source.split("async function consumeRateLimit(", 1)[1].split("function constantTimeEqual(", 1)[0]
@@ -539,21 +612,71 @@ remaining_payment_intents = connection.execute(
     "SELECT COUNT(*) FROM sa_payment_intents"
 ).fetchone()[0]
 
-assert remaining_registrations == 0, "Closing the room must cascade-delete its registrations."
-assert remaining_profiles == 53, "Closing the room must preserve player profiles."
-assert remaining_sessions == 2, "Closing the room must preserve all player device sessions."
-assert remaining_payment_intents == 0, "Closing the room must cascade-delete payment intents."
+assert remaining_registrations == 0, "The retired v1 active-room row must be empty after legacy cleanup."
+assert remaining_profiles == 53, "Legacy player profiles must remain preserved."
+assert remaining_sessions == 2, "Legacy player sessions must remain preserved."
+assert remaining_payment_intents == 0, "Legacy payment intents must remain scoped to the retired v1 room."
+
+# V2 room and player history is independent and survives the legacy active-room cleanup.
+preserved_v2_entries = connection.execute(
+    "SELECT COUNT(*) FROM sa_room_entries WHERE room_id = 'room-one'"
+).fetchone()[0]
+assert preserved_v2_entries == 2, "Historical v2 registrations must survive deletion of the old active-room row."
+
+connection.execute(
+    "INSERT INTO sa_rooms (room_id, room_name, starts_at, phase, entry_fee_ars, reward_per_kill_ars) "
+    "VALUES ('room-two', 'Sala de prueba 2', '2099-12-21T18:00:00Z', 'published', 1300, 1000)"
+)
+try:
+    connection.execute(
+        "INSERT INTO sa_rooms (room_id, room_name, starts_at, phase) "
+        "VALUES ('room-three-over-limit', 'Sala de prueba 3', '2099-12-22T18:00:00Z', 'published')"
+    )
+    raise AssertionError("A third open room was accepted.")
+except sqlite3.IntegrityError as error:
+    assert "ROOM_LIMIT_REACHED" in str(error)
+connection.execute("UPDATE sa_rooms SET phase = 'finished', finished_at = '2026-12-30T12:00:00Z' WHERE room_id = 'room-one'")
+connection.execute(
+    "INSERT INTO sa_rooms (room_id, room_name, starts_at, phase) "
+    "VALUES ('room-three', 'Sala de prueba 3', '2099-12-22T18:00:00Z', 'published')"
+)
+
+for seat_number in range(1, 49):
+    connection.execute(
+        "INSERT INTO sa_room_entries "
+        "(entry_id, room_id, free_fire_id, nickname, whatsapp, mp_alias, seat_number, entry_fee_ars) "
+        "VALUES (?, 'room-two', ?, ?, '2611234567', 'jugador.mp', ?, 1300)",
+        (f"manual-entry-{seat_number}", f"manual-{seat_number}", f"Jugador {seat_number}", seat_number)
+    )
+try:
+    connection.execute(
+        "INSERT INTO sa_room_entries "
+        "(entry_id, room_id, free_fire_id, nickname, whatsapp, mp_alias, seat_number) "
+        "VALUES ('manual-entry-49', 'room-two', 'manual-49', 'Jugador 49', '2611234567', 'jugador.mp', 1)"
+    )
+    raise AssertionError("The 49th manual player was accepted.")
+except sqlite3.IntegrityError as error:
+    assert "ROOM_FULL" in str(error)
+
+connection.execute(
+    "UPDATE sa_room_entries SET kills = 15, amount_ars = 15000 WHERE entry_id = 'manual-entry-1'"
+)
+manual_result = connection.execute(
+    "SELECT kills, amount_ars FROM sa_room_entries WHERE entry_id = 'manual-entry-1'"
+).fetchone()
+assert manual_result == (15, 15000), "Manual kill results and the calculated ARS payout must persist."
+
 
 print("OK: legacy data preserved; duplicate and 49th registration blocked.")
 print("OK: existing registrations backfilled; seats 01-48 assigned uniquely and in order.")
-print("OK: only one active room; closing it removes registrations but preserves profiles.")
+print("OK: legacy profiles remain intact while v2 room registrations survive in history.")
 print("OK: invalid seat numbers rejected.")
 print("OK: rate-limit counters increment within a window and reset in the next window.")
 print("OK: player PIN columns exist and concurrent device sessions are preserved.")
 print("OK: an already registered player cannot reserve a second seat during a concurrent payment race.")
 print("OK: payment reservations open immediately when the room is published and stop at the scheduled start.")
-print("OK: WhatsApp, Telegram and YouTube links persist globally and require valid HTTPS platform URLs.")
+print("OK: legacy community-link settings remain isolated from the new player flow.")
 print("OK: Free Fire IDs are unique and an existing player's alias/PIN cannot be replaced by a second registration.")
 print("OK: new player keys accept 8-64 characters while legacy six-digit sign-in remains supported.")
-print("OK: simple Telegram registration confirmations and sequential, retryable result announcements are guarded.")
-print("OK: earnings announcements reject duplicates and amounts below $1.000 ARS; room closure waits for pending sends.")
+print("OK: Telegram notifications use the private admin chat only.")
+print("OK: two open rooms maximum, 48 manual entries per room, and kill-based payouts persist.")
