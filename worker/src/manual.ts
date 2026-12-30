@@ -457,7 +457,7 @@ export async function handleManualPublicWithRoster(
     players: (result.results ?? []).map((entry,index) => ({
       rank:index+1,
       nickname:entry.nickname,
-      whatsappUrl:/^\\d{10}$/.test(entry.whatsapp ?? "") ? "https://wa.me/549"+entry.whatsapp : null,
+      whatsappUrl:/^\d{10}$/.test(entry.whatsapp ?? "") ? "https://wa.me/549"+entry.whatsapp : null,
       kills:Number(entry.kills),
       amountArs:Number(entry.amount_ars)
     }))
