@@ -3,5 +3,5 @@ export const APP_CONFIG = Object.freeze({
   mode: "api",
   apiBaseUrl: "https://freefire-rooms-api-production.barbervip.workers.dev",
   maxPlayersPerRoom: 48,
-  whatsappNumber: "5492617529885"
+  whatsappNumber: "5492617177417"
 });
