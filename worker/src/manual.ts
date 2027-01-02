@@ -66,6 +66,15 @@ async function manualBody(request: Request): Promise<Record<string, unknown> | n
 
 function manualRoomPhase(room: ManualRoomRow): string { return room.phase; }
 
+function parseFreeFireNickname(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const length = Array.from(value).length;
+  // Preserve Unicode exactly, including symbols, combining marks and invisible format characters.
+  // Reject only line/control characters that could break forms or administrator notifications.
+  if (length < 1 || length > 80 || /[\u0000-\u001F\u007F-\u009F\u2028\u2029]/u.test(value)) return null;
+  return value;
+}
+
 function parseInstagramUsername(value: unknown): string | null | false {
   if (value === null || value === undefined) return null;
   if (typeof value !== "string") return false;
@@ -213,13 +222,13 @@ async function addManualEntry(
   const roomId = url.pathname.split("/")[4] ?? "";
   const body = await manualBody(request);
   if (!body) return manualFail("INVALID_BODY", "Revisá los datos del jugador.", 400, cors);
-  const nickname = typeof body.nickname === "string" ? body.nickname.trim() : "";
+  const nickname = parseFreeFireNickname(body.nickname);
   const freeFireId = typeof body.freeFireId === "string" ? body.freeFireId.trim() : "";
   const whatsapp = typeof body.whatsapp === "string" ? body.whatsapp.replace(/\D/g, "") : "";
   const mpAlias = typeof body.mpAlias === "string" ? body.mpAlias.trim() : "";
   const instagramUsername = parseInstagramUsername(body.instagramUsername);
   if (instagramUsername === false) return manualFail("INVALID_INSTAGRAM", "Ingresá un usuario de Instagram válido, sin @ repetidos, espacios ni enlaces (máximo 30 caracteres).", 400, cors);
-  if (!nickname || nickname.length > 80) return manualFail("INVALID_NICKNAME", "Ingresá un nickname de hasta 80 caracteres.", 400, cors);
+  if (nickname === null) return manualFail("INVALID_NICKNAME", "El nickname debe tener entre 1 y 80 caracteres Unicode. Se admiten símbolos, emojis y caracteres invisibles.", 400, cors);
   if (!/^[0-9]{1,32}$/.test(freeFireId)) return manualFail("INVALID_FREE_FIRE_ID", "El ID de Free Fire debe contener entre 1 y 32 números.", 400, cors);
   if (!/^\d{10}$/.test(whatsapp)) return manualFail("INVALID_WHATSAPP", "El WhatsApp debe tener 10 dígitos, sin prefijo.", 400, cors);
   if (!mpAlias || mpAlias.length > 80) return manualFail("INVALID_MP_ALIAS", "Ingresá un alias de Mercado Pago válido.", 400, cors);
@@ -428,14 +437,14 @@ async function savePublicProfile(request:Request,env:ManualEnv,cors:Headers):Pro
  const body=await manualBody(request);
  if(!body)return manualFail("INVALID_BODY","Revisá los datos e intentá otra vez.",400,cors);
 
- const nickname=typeof body.nickname==="string"?body.nickname.trim():"";
+ const nickname=parseFreeFireNickname(body.nickname);
  const id=typeof body.freeFireId==="string"?body.freeFireId.trim():"";
  const whatsapp=typeof body.whatsapp==="string"?body.whatsapp.replace(/\D/g,""):"";
  const alias=typeof body.mpAlias==="string"?body.mpAlias.trim():"";
  const instagramUsername=parseInstagramUsername(body.instagramUsername);
 
  if(instagramUsername===false)return manualFail("INVALID_INSTAGRAM","Ingresá un usuario de Instagram válido: letras, números, puntos o guion bajo, hasta 30 caracteres. Podés escribirlo con o sin @.",400,cors);
- if(!nickname||nickname.length>80)return manualFail("INVALID_NICKNAME","Ingresá un nickname válido.",400,cors);
+ if(nickname===null)return manualFail("INVALID_NICKNAME","El nickname debe tener entre 1 y 80 caracteres Unicode. Se admiten símbolos, emojis y caracteres invisibles.",400,cors);
  if(!/^\d{1,32}$/.test(id))return manualFail("INVALID_FREE_FIRE_ID","La ID debe contener entre 1 y 32 números.",400,cors);
  if(!/^\d{10}$/.test(whatsapp))return manualFail("INVALID_WHATSAPP","El WhatsApp debe tener exactamente 10 dígitos, sin prefijo.",400,cors);
  if(!alias||alias.length>80)return manualFail("INVALID_MP_ALIAS","Ingresá un alias de Mercado Pago válido.",400,cors);
