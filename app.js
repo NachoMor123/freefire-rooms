@@ -22,6 +22,11 @@ function esc(value){
  return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
 function digits(value){return String(value??"").replace(/\D/g,"");}
+function validFreeFireNickname(value){
+ if(typeof value!=="string")return false;
+ const length=Array.from(value).length;
+ return length>=1&&length<=80&&!/[\u0000-\u001F\u007F-\u009F\u2028\u2029]/u.test(value);
+}
 function normalizeInstagramUsername(value){
  const raw=String(value??"").trim();
  if(!raw)return "";
@@ -40,10 +45,10 @@ function readLocalProfile(){
   if(!raw)return memoryProfile;
   const value=JSON.parse(raw);
   if(!value||typeof value!=="object")return memoryProfile;
-  return {nickname:String(value.nickname||"").trim(),freeFireId:String(value.freeFireId||"").trim(),whatsapp:digits(value.whatsapp),instagramUsername:normalizeInstagramUsername(value.instagramUsername||value.instagram||""),mpAlias:String(value.mpAlias||"").trim()};
+  return {nickname:String(value.nickname??""),freeFireId:String(value.freeFireId||"").trim(),whatsapp:digits(value.whatsapp),instagramUsername:normalizeInstagramUsername(value.instagramUsername||value.instagram||""),mpAlias:String(value.mpAlias||"").trim()};
  }catch{return memoryProfile;}
 }
-function profileComplete(p){return !!p&&p.nickname.length>0&&/^\d{1,32}$/.test(p.freeFireId)&&/^\d{10}$/.test(p.whatsapp)&&p.mpAlias.length>0;}
+function profileComplete(p){return !!p&&validFreeFireNickname(p.nickname)&&/^\d{1,32}$/.test(p.freeFireId)&&/^\d{10}$/.test(p.whatsapp)&&p.mpAlias.length>0;}
 function showToast(message,duration=3200){
  const node=$("toast");if(!node)return;
  node.textContent=message;node.classList.add("show");clearTimeout(toastTimer);
@@ -75,7 +80,7 @@ function greeting(){
  const profile=readLocalProfile(),nameNode=$("welcome-player-name"),nameWrap=$("welcome-player-marquee");
  if(nameNode){
   const nickname=profile?.nickname||"";
-  nameNode.textContent=nickname?"JUGADOR · "+nickname.toLocaleUpperCase("es-AR"):"";
+  nameNode.textContent=nickname?"JUGADOR · "+nickname:"";
   if(nameWrap)nameWrap.hidden=!nickname;
  }
 }
@@ -270,9 +275,16 @@ function showProfile(){
 }
 async function saveProfile(event){
   event.preventDefault();
-  const profile={nickname:$("local-nickname").value.trim(),freeFireId:$("local-player-id").value.trim(),whatsapp:digits($("local-whatsapp").value),instagramUsername:normalizeInstagramUsername($("local-instagram").value),mpAlias:$("local-mp-alias").value.trim()};
+  const profile={nickname:$("local-nickname").value,freeFireId:$("local-player-id").value.trim(),whatsapp:digits($("local-whatsapp").value),instagramUsername:normalizeInstagramUsername($("local-instagram").value),mpAlias:$("local-mp-alias").value.trim()};
   if(profile.instagramUsername&&!validInstagramUsername(profile.instagramUsername)){$("profile-status").textContent="Ingresá un usuario de Instagram válido: letras, números, puntos o guion bajo, hasta 30 caracteres. Podés escribirlo con o sin @.";$("local-instagram").setAttribute("aria-invalid","true");$("local-instagram").focus();return;}
   $("local-instagram").removeAttribute("aria-invalid");
+  if(!validFreeFireNickname(profile.nickname)){
+   $("profile-status").textContent="El nickname debe tener entre 1 y 80 caracteres Unicode. Se admiten símbolos, emojis y caracteres invisibles.";
+   $("local-nickname").setAttribute("aria-invalid","true");
+   $("local-nickname").focus();
+   return;
+  }
+  $("local-nickname").removeAttribute("aria-invalid");
   if(!profileComplete(profile)){
    $("profile-status").textContent="Revisá tus datos. El WhatsApp tiene que tener exactamente 10 dígitos, por ejemplo 2617177417.";
    $("local-whatsapp").setAttribute("aria-invalid",String(!/^\d{10}$/.test(profile.whatsapp)));
@@ -320,7 +332,7 @@ function renderAdminRoom(room){
  const canAdd=!["finished","cancelled"].includes(room.phase)&&Number(room.registeredCount)<48;
  const search=canAdd?
   '<form class="player-search-form" data-search-player data-room-id="'+esc(room.id)+'"><label>BUSCAR JUGADOR · ID O WHATSAPP<input name="q" inputmode="numeric" autocomplete="off" minlength="3" placeholder="Escribí la ID o WhatsApp" required></label><button class="load-more" type="submit">BUSCAR ↗</button></form><div class="player-search-results">'+searchResultsHtml(room.id,searchResults)+'</div>'+
-  '<details class="admin-add-player" data-admin-detail="add-player"><summary>CARGAR JUGADOR NUEVO</summary><form class="manual-entry-form" data-add-player data-room-id="'+esc(room.id)+'"><div class="manual-entry-fields"><label>NICKNAME<input name="nickname" maxlength="80" required placeholder="Nickname"></label><label>ID FREE FIRE<input name="freeFireId" inputmode="numeric" maxlength="32" required placeholder="ID numérica"></label><label>WHATSAPP<input name="whatsapp" inputmode="numeric" maxlength="10" required placeholder="10 dígitos"></label><label>INSTAGRAM (OPCIONAL)<input name="instagramUsername" maxlength="31" placeholder="@usuario"></label><label>ALIAS MERCADO PAGO<input name="mpAlias" maxlength="80" required placeholder="alias.mp"></label></div><button class="primary-button wide" type="submit">AGREGAR JUGADOR <span>+</span></button></form></details>'
+  '<details class="admin-add-player" data-admin-detail="add-player"><summary>CARGAR JUGADOR NUEVO</summary><form class="manual-entry-form" data-add-player data-room-id="'+esc(room.id)+'"><div class="manual-entry-fields"><label>NICKNAME<input name="nickname" maxlength="160" required placeholder="Nickname (símbolos y caracteres invisibles permitidos)"></label><label>ID FREE FIRE<input name="freeFireId" inputmode="numeric" maxlength="32" required placeholder="ID numérica"></label><label>WHATSAPP<input name="whatsapp" inputmode="numeric" maxlength="10" required placeholder="10 dígitos"></label><label>INSTAGRAM (OPCIONAL)<input name="instagramUsername" maxlength="31" placeholder="@usuario"></label><label>ALIAS MERCADO PAGO<input name="mpAlias" maxlength="80" required placeholder="alias.mp"></label></div><button class="primary-button wide" type="submit">AGREGAR JUGADOR <span>+</span></button></form></details>'
   :'<p class="admin-room-help">ESTA SALA YA NO ADMITE NUEVOS JUGADORES.</p>';
  const expanded=expandedAdminPlayerLists.has(room.id);
  return '<article class="admin-room-card" data-admin-room="'+esc(room.id)+'">'+
@@ -449,7 +461,8 @@ function bindAdminRoomEvents(){
   const add=event.target.closest("[data-add-player]");
   if(add){
    event.preventDefault();const d=new FormData(add),button=add.querySelector('button[type="submit"]');
-   const player={nickname:String(d.get("nickname")||"").trim(),freeFireId:digits(d.get("freeFireId")),whatsapp:digits(d.get("whatsapp")),instagramUsername:normalizeInstagramUsername(d.get("instagramUsername")),mpAlias:String(d.get("mpAlias")||"").trim()};
+   const player={nickname:String(d.get("nickname")||""),freeFireId:digits(d.get("freeFireId")),whatsapp:digits(d.get("whatsapp")),instagramUsername:normalizeInstagramUsername(d.get("instagramUsername")),mpAlias:String(d.get("mpAlias")||"").trim()};
+   if(!validFreeFireNickname(player.nickname)){showToast("El nickname debe tener entre 1 y 80 caracteres Unicode. Se admiten símbolos, emojis y caracteres invisibles.",5000);add.elements.namedItem("nickname").focus();return;}
    if(!/^\d{10}$/.test(player.whatsapp)){showToast("El WhatsApp del jugador debe tener exactamente 10 dígitos.",5000);add.elements.namedItem("whatsapp").focus();return;}
    if(player.instagramUsername&&!validInstagramUsername(player.instagramUsername)){showToast("El Instagram debe ser un usuario válido, sin espacios ni enlaces.",5000);add.elements.namedItem("instagramUsername").focus();return;}
    await adminAction(button,()=>repository.addPlayer(add.dataset.roomId,player),"Jugador agregado a la sala.");
