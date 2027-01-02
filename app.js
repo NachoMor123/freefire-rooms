@@ -3,6 +3,7 @@ import {repository} from "./repository.js?v=sa-hotfix-20261230-v1";
 
 const $=id=>document.getElementById(id);
 const PROFILE_KEY="sa.local.profile.v1";
+let memoryProfile=null;
 const LIVE_SYNC_INTERVAL_MS=18000; // Frequent sync without rebuilding unchanged admin cards.
 const TIME_ZONE="America/Argentina/Mendoza";
 let rooms=[];
@@ -21,17 +22,31 @@ function esc(value){
  return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
 function digits(value){return String(value??"").replace(/\D/g,"");}
-function normalizeInstagramUsername(value){return String(value??"").trim().replace(/^@+/,"");}
-function validInstagramUsername(value){return /^[A-Za-z0-9._]{1,30}$/.test(normalizeInstagramUsername(value));}
-function instagramProfileUrl(value){const username=normalizeInstagramUsername(value);return validInstagramUsername(username)?"https://www.instagram.com/"+username+"/":"";}
+function normalizeInstagramUsername(value){
+ const raw=String(value??"").trim();
+ if(!raw)return "";
+ return (raw.startsWith("@")?raw.slice(1):raw).toLowerCase();
+}
+function validInstagramUsername(value){
+ const username=normalizeInstagramUsername(value);
+ return /^[a-z0-9._]{1,30}$/.test(username);
+}
+function instagramProfileUrl(value){
+ const username=normalizeInstagramUsername(value);
+ return validInstagramUsername(username)?"https://www.instagram.com/"+username+"/":"";
+}
+
 function money(value){return Number(value||0).toLocaleString("es-AR");}
 function readLocalProfile(){
  try{
-  const value=JSON.parse(localStorage.getItem(PROFILE_KEY)||"null");
-  if(!value||typeof value!=="object")return null;
+  const raw=localStorage.getItem(PROFILE_KEY);
+  if(!raw)return memoryProfile;
+  const value=JSON.parse(raw);
+  if(!value||typeof value!=="object")return memoryProfile;
   return {nickname:String(value.nickname||"").trim(),freeFireId:String(value.freeFireId||"").trim(),whatsapp:digits(value.whatsapp),instagramUsername:normalizeInstagramUsername(value.instagramUsername||value.instagram||""),mpAlias:String(value.mpAlias||"").trim()};
- }catch{return null;}
+ }catch{return memoryProfile;}
 }
+
 function profileComplete(p){return !!p&&p.nickname.length>0&&/^\d{1,32}$/.test(p.freeFireId)&&/^\d{10}$/.test(p.whatsapp)&&p.mpAlias.length>0;}
 function showToast(message,duration=3200){
  const node=$("toast");if(!node)return;
@@ -234,15 +249,18 @@ function showProfile(){
   $("local-nickname").value=p.nickname||"";
   $("local-player-id").value=p.freeFireId||"";
   $("local-whatsapp").value=p.whatsapp||"";
+  $("local-instagram").value=p.instagramUsername||"";
+  $("local-instagram").removeAttribute("aria-invalid");
   $("local-mp-alias").value=p.mpAlias||"";
   $("profile-status").textContent="";
   panel.scrollIntoView({behavior:"smooth",block:"center"});
  }
 }
+
 async function saveProfile(event){
  event.preventDefault();
  const profile={nickname:$("local-nickname").value.trim(),freeFireId:$("local-player-id").value.trim(),whatsapp:digits($("local-whatsapp").value),instagramUsername:normalizeInstagramUsername($("local-instagram").value),mpAlias:$("local-mp-alias").value.trim()};
- if(profile.instagramUsername&&!validInstagramUsername(profile.instagramUsername)){$("profile-status").textContent="El Instagram debe ser un usuario válido, sin espacios ni enlaces (máximo 30 caracteres).";$("local-instagram").setAttribute("aria-invalid","true");$("local-instagram").focus();return;}
+ if(profile.instagramUsername&&!validInstagramUsername(profile.instagramUsername)){$("profile-status").textContent="Ingresá un usuario de Instagram válido: letras, números, puntos o guion bajo, hasta 30 caracteres. Podés escribirlo con o sin @.";$("local-instagram").setAttribute("aria-invalid","true");$("local-instagram").focus();return;}
  $("local-instagram").removeAttribute("aria-invalid");
  if(!profileComplete(profile)){
   $("profile-status").textContent="Revisá tus datos. El WhatsApp tiene que tener exactamente 10 dígitos, por ejemplo 2617177417.";
@@ -253,16 +271,23 @@ async function saveProfile(event){
  const button=$("save-profile");
  button.disabled=true;button.textContent="GUARDANDO...";
  try{
-  await repository.savePublicProfile(profile);
-  localStorage.setItem(PROFILE_KEY,JSON.stringify(profile));
-  $("profile-status").textContent="DATOS GUARDADOS. YA PODÉS APARECER EN LA BÚSQUEDA DE ADMINISTRACIÓN.";
-  showToast("Perfil guardado correctamente.");
+  const result=await repository.savePublicProfile(profile);
+  memoryProfile=profile;
+  let localCopySaved=true;
+  try{localStorage.setItem(PROFILE_KEY,JSON.stringify(profile));}catch{localCopySaved=false;}
+  const updatedEntries=Number(result?.updatedEntries||0);
+  const status=updatedEntries>0
+   ?"DATOS GUARDADOS Y ACTUALIZADOS EN "+updatedEntries+" INSCRIPCIÓN"+(updatedEntries===1?"":"ES")+" DE SALAS PRÓXIMAS."
+   :"PERFIL GUARDADO CORRECTAMENTE.";
+  $("profile-status").textContent=status+(localCopySaved?"":" No se pudo guardar una copia en este dispositivo.");
+  showToast(updatedEntries>0?"Perfil guardado y sala actualizada.":"Perfil guardado correctamente.");
   greeting();
  }catch(error){
-  console.error(error);
+  console.error("No se pudo guardar el perfil:",error);
   $("profile-status").textContent=error.message||"No pudimos guardar el perfil. Revisá los datos e intentá otra vez.";
  }finally{button.disabled=false;button.innerHTML='GUARDAR DATOS <span>✓</span>';}
 }
+
 function renderAdminEntry(entry,room){
  const phone=digits(entry.whatsapp),phoneLink=/^\d{10}$/.test(phone)?'<a class="player-whatsapp-link" href="https://wa.me/549'+esc(phone)+'" target="_blank" rel="noopener noreferrer">WHATSAPP ↗</a>':'<span class="admin-entry-invalid">WHATSAPP NO VÁLIDO</span>';
  const instagram=instagramProfileUrl(entry.instagramUsername);
@@ -498,7 +523,7 @@ function bindUi(){
  $("open-profile").addEventListener("click",showProfile);
  $("close-profile").addEventListener("click",()=>$("profile-panel").hidden=true);
  $("local-profile-form").addEventListener("submit",saveProfile);
- $("clear-profile").addEventListener("click",()=>{try{localStorage.removeItem(PROFILE_KEY);}catch{}$("local-profile-form").reset();$("profile-status").textContent="DATOS BORRADOS DE ESTE DISPOSITIVO.";greeting();showToast("Datos locales borrados.");});
+ $("clear-profile").addEventListener("click",()=>{memoryProfile=null;try{localStorage.removeItem(PROFILE_KEY);}catch{}$("local-profile-form").reset();$("profile-status").textContent="DATOS BORRADOS DE ESTE DISPOSITIVO.";greeting();showToast("Datos locales borrados.");});
  $("room-form").addEventListener("submit",createRoom);
  $("admin-settings-form").addEventListener("submit",saveAdminSettings);
  $("admin-whatsapp-destination").addEventListener("input",()=>{adminSettingsDirty=true;});
