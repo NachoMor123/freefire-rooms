@@ -38,6 +38,7 @@ function instagramProfileUrl(value){
 
 function money(value){return Number(value||0).toLocaleString("es-AR");}
 function readLocalProfile(){
+ if(memoryProfile)return memoryProfile;
  try{
   const raw=localStorage.getItem(PROFILE_KEY);
   if(!raw)return memoryProfile;
