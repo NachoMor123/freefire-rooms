@@ -410,7 +410,7 @@ assert 'url.pathname.startsWith("/v1/rooms/active/")' in worker_source and 'url.
     "Every legacy active-room player endpoint and Mercado Pago route must be retired."
 )
 pwa_source = (Path(__file__).resolve().parents[2] / "pwa.js").read_text(encoding="utf-8")
-assert 'import("./app.js?v=sa-app-sa-room-state-nickname-unicode-20270102-v1' in pwa_source and "pwa-install-required" not in pwa_source, (
+assert 'import("./app.js?v=sa-app-sa-room-state-nickname-unicode-20270102-v1")' in pwa_source and "pwa-install-required" not in pwa_source, (
     "The web application must open without forcing installation."
 )
 assert "savePublicProfile(profile)" in api_repository_source and "getAdminSettings()" in api_repository_source and "saveAdminSettings(" in api_repository_source, (
@@ -486,7 +486,7 @@ assert "validFreeFireNickname" in client_source and 'maxlength="160"' in html_so
 assert "nickname.toLocaleUpperCase" not in client_source and 'nickname:$(\"local-nickname\").value' in client_source, (
     "The client must preserve and display the exact nickname rather than transforming it."
 )
-special_nickname = "Val\\u3164\\u200b\\u200d✨e\\u0301"
+special_nickname = "Val\u3164\u200b\u200d✨e\u0301"
 connection.execute("UPDATE sa_players SET nickname = ? WHERE free_fire_id = '111111'", (special_nickname,))
 connection.execute("UPDATE sa_room_entries SET nickname = ? WHERE free_fire_id = '111111'", (special_nickname,))
 assert connection.execute("SELECT nickname FROM sa_players WHERE free_fire_id = '111111'").fetchone()[0] == special_nickname
