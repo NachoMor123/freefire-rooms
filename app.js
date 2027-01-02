@@ -278,7 +278,7 @@ async function saveProfile(event){
   const updatedEntries=Number(result?.updatedEntries||0);
   const status=updatedEntries>0
    ?"DATOS GUARDADOS Y ACTUALIZADOS EN "+updatedEntries+" INSCRIPCIÓN"+(updatedEntries===1?"":"ES")+" DE SALAS PRÓXIMAS."
-   :"PERFIL GUARDADO CORRECTAMENTE.";
+   :"PERFIL GUARDADO CORRECTAMENTE. SOLO SE ACTUALIZAN INSCRIPCIONES DE SALAS QUE TODAVÍA NO COMENZARON.";
   $("profile-status").textContent=status+(localCopySaved?"":" No se pudo guardar una copia en este dispositivo.");
   showToast(updatedEntries>0?"Perfil guardado y sala actualizada.":"Perfil guardado correctamente.");
   greeting();
