@@ -410,7 +410,7 @@ assert 'url.pathname.startsWith("/v1/rooms/active/")' in worker_source and 'url.
     "Every legacy active-room player endpoint and Mercado Pago route must be retired."
 )
 pwa_source = (Path(__file__).resolve().parents[2] / "pwa.js").read_text(encoding="utf-8")
-assert 'import("./app.js?v=sa-app-room-state-dopamine-20261230-v1")' in pwa_source and "pwa-install-required" not in pwa_source, (
+assert 'import("./app.js?v=sa-app-room-state-dopamine-instagram-20270102-v1")' in pwa_source and "pwa-install-required" not in pwa_source, (
     "The web application must open without forcing installation."
 )
 assert "savePublicProfile(profile)" in api_repository_source and "getAdminSettings()" in api_repository_source and "saveAdminSettings(" in api_repository_source, (
