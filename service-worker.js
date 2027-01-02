@@ -1,10 +1,10 @@
-const CACHE_NAME = "sa-shell-sa-room-state-dopamine-instagram-20270102-v1";
+const CACHE_NAME = "sa-shell-sa-room-state-nickname-unicode-20270102-v1";
 const SHELL_FILES = [
   "./",
   "./index.html",
   "./styles.css?v=sa-room-state-dopamine-20261230-v1",
-  "./app.js?v=sa-app-room-state-dopamine-instagram-20270102-v1",
-  "./pwa.js?v=sa-pwa-room-state-dopamine-instagram-20270102-v1",
+  "./app.js?v=sa-app-sa-room-state-nickname-unicode-20270102-v1",
+  "./pwa.js?v=sa-pwa-sa-room-state-nickname-unicode-20270102-v1",
   "./config.js?v=sa-room-state-dopamine-20261230-v1",
   "./repository.js?v=sa-room-state-dopamine-20261230-v1",
   "./api-repository.js?v=sa-room-state-dopamine-20261230-v1",
