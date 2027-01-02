@@ -410,7 +410,7 @@ assert 'url.pathname.startsWith("/v1/rooms/active/")' in worker_source and 'url.
     "Every legacy active-room player endpoint and Mercado Pago route must be retired."
 )
 pwa_source = (Path(__file__).resolve().parents[2] / "pwa.js").read_text(encoding="utf-8")
-assert 'import("./app.js?v=sa-app-room-state-dopamine-instagram-20270102-v1")' in pwa_source and "pwa-install-required" not in pwa_source, (
+assert 'import("./app.js?v=sa-app-sa-room-state-nickname-unicode-20270102-v1")' in pwa_source and "pwa-install-required" not in pwa_source, (
     "The web application must open without forcing installation."
 )
 assert "savePublicProfile(profile)" in api_repository_source and "getAdminSettings()" in api_repository_source and "saveAdminSettings(" in api_repository_source, (
@@ -468,6 +468,30 @@ except sqlite3.IntegrityError as error:
     assert "CHECK constraint failed" in str(error)
 assert "instagramUrl:" in public_room_dto and "instagramUsername:" in public_room_dto, (
     "Public and administrative room DTOs must expose only the intended Instagram URL or username."
+)
+assert "function parseFreeFireNickname(value: unknown): string | null" in manual_source and "Array.from(value).length" in manual_source, (
+    "Free Fire nicknames must be validated by Unicode code point count without stripping special or invisible characters."
+)
+manual_add_source = manual_source.split("async function addManualEntry(", 1)[1].split("async function updateManualKills(", 1)[0]
+manual_profile_source = manual_source.split("async function savePublicProfile(", 1)[1].split("async function cancelRoom(", 1)[0]
+assert "parseFreeFireNickname(body.nickname)" in manual_add_source and "parseFreeFireNickname(body.nickname)" in manual_profile_source, (
+    "Both admin registration and player profile saves must use the shared Unicode nickname validator."
+)
+assert "body.nickname.trim()" not in manual_add_source and "body.nickname.trim()" not in manual_profile_source, (
+    "The Worker must not trim or otherwise normalize exact Free Fire nicknames."
+)
+assert "validFreeFireNickname" in client_source and 'maxlength="160"' in html_source and 'maxlength="160"' in client_source, (
+    "Public and admin nickname inputs must allow up to 80 Unicode code points, including supplementary characters."
+)
+assert "nickname.toLocaleUpperCase" not in client_source and 'nickname:$(\"local-nickname\").value' in client_source, (
+    "The client must preserve and display the exact nickname rather than transforming it."
+)
+special_nickname = "Val\u3164\u200b\u200d✨e\u0301"
+connection.execute("UPDATE sa_players SET nickname = ? WHERE free_fire_id = '111111'", (special_nickname,))
+connection.execute("UPDATE sa_room_entries SET nickname = ? WHERE free_fire_id = '111111'", (special_nickname,))
+assert connection.execute("SELECT nickname FROM sa_players WHERE free_fire_id = '111111'").fetchone()[0] == special_nickname
+assert connection.execute("SELECT nickname FROM sa_room_entries WHERE free_fire_id = '111111'").fetchone()[0] == special_nickname, (
+    "The database must preserve invisible format characters, emoji and combining marks exactly."
 )
 assert "parseInstagramUsername" in manual_source and "INVALID_INSTAGRAM" in manual_source, (
     "Instagram usernames must be normalized and validated before they reach D1."

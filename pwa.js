@@ -123,7 +123,7 @@
 
   async function startApplication() {
     try {
-      await import("./app.js?v=sa-app-room-state-dopamine-instagram-20270102-v1");
+      await import("./app.js?v=sa-app-sa-room-state-nickname-unicode-20270102-v1");
     } catch (error) {
       console.error("No se pudo iniciar Salas Argentina:", error);
       const message = document.getElementById("public-error");
