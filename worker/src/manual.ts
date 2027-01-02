@@ -69,14 +69,16 @@ function manualRoomPhase(room: ManualRoomRow): string { return room.phase; }
 function parseInstagramUsername(value: unknown): string | null | false {
   if (value === null || value === undefined) return null;
   if (typeof value !== "string") return false;
-  const username = value.trim().replace(/^@+/, "");
-  if (!username) return null;
-  return username.length <= 30 && /^[A-Za-z0-9._]+$/.test(username) ? username : false;
+  const raw = value.trim();
+  if (!raw) return null;
+  const username = (raw.startsWith("@") ? raw.slice(1) : raw).toLowerCase();
+  return username.length <= 30 && /^[a-z0-9._]+$/.test(username) ? username : false;
 }
 
 function manualInstagramUrl(value: string | null | undefined): string | null {
-  return value && value.length <= 30 && /^[A-Za-z0-9._]+$/.test(value)
-    ? "https://www.instagram.com/" + value + "/"
+  const username = parseInstagramUsername(value);
+  return typeof username === "string" && username
+    ? "https://www.instagram.com/" + username + "/"
     : null;
 }
 
@@ -423,24 +425,95 @@ async function writeAdminSettings(request:Request,env:ManualEnv,cors:Headers):Pr
  return manualJson({registrationWhatsapp:number},200,cors);
 }
 async function savePublicProfile(request:Request,env:ManualEnv,cors:Headers):Promise<Response>{
- const body=await manualBody(request);if(!body)return manualFail("INVALID_BODY","Revisá los datos e intentá otra vez.",400,cors);
- const nickname=typeof body.nickname==="string"?body.nickname.trim():"",id=typeof body.freeFireId==="string"?body.freeFireId.trim():"";
- const whatsapp=typeof body.whatsapp==="string"?body.whatsapp.replace(/\D/g,""):"",alias=typeof body.mpAlias==="string"?body.mpAlias.trim():"";
+ const body=await manualBody(request);
+ if(!body)return manualFail("INVALID_BODY","Revisá los datos e intentá otra vez.",400,cors);
+
+ const nickname=typeof body.nickname==="string"?body.nickname.trim():"";
+ const id=typeof body.freeFireId==="string"?body.freeFireId.trim():"";
+ const whatsapp=typeof body.whatsapp==="string"?body.whatsapp.replace(/\D/g,""):"";
+ const alias=typeof body.mpAlias==="string"?body.mpAlias.trim():"";
  const instagramUsername=parseInstagramUsername(body.instagramUsername);
- if(instagramUsername===false)return manualFail("INVALID_INSTAGRAM","El usuario de Instagram debe ser válido, sin enlaces ni espacios (máximo 30 caracteres).",400,cors);
+
+ if(instagramUsername===false)return manualFail("INVALID_INSTAGRAM","Ingresá un usuario de Instagram válido: letras, números, puntos o guion bajo, hasta 30 caracteres. Podés escribirlo con o sin @.",400,cors);
  if(!nickname||nickname.length>80)return manualFail("INVALID_NICKNAME","Ingresá un nickname válido.",400,cors);
  if(!/^\d{1,32}$/.test(id))return manualFail("INVALID_FREE_FIRE_ID","La ID debe contener entre 1 y 32 números.",400,cors);
  if(!/^\d{10}$/.test(whatsapp))return manualFail("INVALID_WHATSAPP","El WhatsApp debe tener exactamente 10 dígitos, sin prefijo.",400,cors);
  if(!alias||alias.length>80)return manualFail("INVALID_MP_ALIAS","Ingresá un alias de Mercado Pago válido.",400,cors);
- const ip=request.headers.get("CF-Connecting-IP")??"unknown",digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("sa-profile:"+ip));
- const key=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join(""),window=Math.floor(Date.now()/3600000);
- const rate=await env.DB.prepare("INSERT INTO sa_auth_rate_limits(rate_key,window_start,attempts) VALUES(?,?,1) ON CONFLICT(rate_key) DO UPDATE SET attempts=CASE WHEN window_start=excluded.window_start THEN attempts+1 ELSE 1 END,window_start=excluded.window_start RETURNING attempts").bind(key,window).first<{attempts:number}>();
- if(Number(rate?.attempts??0)>12)return manualFail("PROFILE_RATE_LIMIT","Alcanzaste el límite de intentos. Probá más tarde.",429,cors);
- const now=new Date().toISOString();
- const saved=await env.DB.prepare("INSERT INTO sa_players(free_fire_id,nickname,whatsapp,mp_alias,instagram_username,share_contact,updated_at) VALUES(?,?,?,?,?,1,?) ON CONFLICT(free_fire_id) DO UPDATE SET nickname=excluded.nickname,whatsapp=excluded.whatsapp,mp_alias=excluded.mp_alias,instagram_username=excluded.instagram_username,share_contact=1,updated_at=excluded.updated_at WHERE sa_players.auth_pin_hash IS NULL RETURNING free_fire_id").bind(id,nickname,whatsapp,alias,instagramUsername,now).first<{free_fire_id:string}>();
- if(!saved)return manualFail("PROFILE_PROTECTED","Esta ID tiene un perfil protegido. Contactá a administración para actualizarlo.",409,cors);
- return manualJson({saved:true},201,cors);
+
+ try{
+  // Existing profiles are matched by their saved contact details before changing any registered data.
+  const existing=await env.DB.prepare(
+   "SELECT whatsapp,mp_alias,auth_pin_hash FROM sa_players WHERE free_fire_id=? LIMIT 1"
+  ).bind(id).first<{whatsapp:string|null;mp_alias:string|null;auth_pin_hash:string|null}>();
+
+  if(existing?.auth_pin_hash){
+   return manualFail("PROFILE_PROTECTED","Esta ID tiene un perfil protegido. Contactá a administración para actualizarlo.",409,cors);
+  }
+
+  let currentContact=existing;
+  if(!currentContact?.whatsapp||!currentContact?.mp_alias){
+   const roomContact=await env.DB.prepare(
+    "SELECT e.whatsapp,e.mp_alias FROM sa_room_entries e JOIN sa_rooms r ON r.room_id=e.room_id " +
+    "WHERE e.free_fire_id=? AND r.phase='published' ORDER BY r.starts_at ASC LIMIT 1"
+   ).bind(id).first<{whatsapp:string|null;mp_alias:string|null}>();
+
+   if(roomContact){
+    currentContact={
+     whatsapp:currentContact?.whatsapp??roomContact.whatsapp,
+     mp_alias:currentContact?.mp_alias??roomContact.mp_alias,
+     auth_pin_hash:currentContact?.auth_pin_hash??null
+    };
+   }
+  }
+
+  if(currentContact&&(
+   (currentContact.whatsapp&&currentContact.whatsapp!==whatsapp)||
+   (currentContact.mp_alias&&currentContact.mp_alias!==alias)
+  )){
+   return manualFail("PROFILE_DATA_MISMATCH","Esa ID ya tiene datos guardados. Para actualizar el perfil, ingresá el mismo WhatsApp y alias que figuran actualmente. Si alguno cambió, contactá a administración.",409,cors);
+  }
+
+  const ip=request.headers.get("CF-Connecting-IP")??"unknown";
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("sa-profile:"+ip));
+  const key=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join("");
+  const window=Math.floor(Date.now()/3600000);
+  const rate=await env.DB.prepare(
+   "INSERT INTO sa_auth_rate_limits(rate_key,window_start,attempts) VALUES(?,?,1) " +
+   "ON CONFLICT(rate_key) DO UPDATE SET attempts=CASE WHEN window_start=excluded.window_start THEN attempts+1 ELSE 1 END," +
+   "window_start=excluded.window_start RETURNING attempts"
+  ).bind(key,window).first<{attempts:number}>();
+
+  if(Number(rate?.attempts??0)>12){
+   return manualFail("PROFILE_RATE_LIMIT","Alcanzaste el límite de intentos. Probá más tarde.",429,cors);
+  }
+
+  const now=new Date().toISOString();
+  const writes=await env.DB.batch([
+   env.DB.prepare(
+    "INSERT INTO sa_players(free_fire_id,nickname,whatsapp,mp_alias,instagram_username,share_contact,updated_at) " +
+    "VALUES(?,?,?,?,?,1,?) ON CONFLICT(free_fire_id) DO UPDATE SET nickname=excluded.nickname," +
+    "whatsapp=excluded.whatsapp,mp_alias=excluded.mp_alias,instagram_username=excluded.instagram_username," +
+    "share_contact=1,updated_at=excluded.updated_at WHERE sa_players.auth_pin_hash IS NULL"
+   ).bind(id,nickname,whatsapp,alias,instagramUsername,now),
+   env.DB.prepare(
+    "UPDATE sa_room_entries SET nickname=?,whatsapp=?,mp_alias=?,instagram_username=?,updated_at=? " +
+    "WHERE free_fire_id=? AND room_id IN (SELECT room_id FROM sa_rooms WHERE phase='published') " +
+    "AND EXISTS (SELECT 1 FROM sa_players WHERE free_fire_id=? AND auth_pin_hash IS NULL)"
+   ).bind(nickname,whatsapp,alias,instagramUsername,now,id,id)
+  ]);
+
+  if(Number(writes[0]?.meta?.changes??0)!==1){
+   return manualFail("PROFILE_PROTECTED","Esta ID tiene un perfil protegido. Contactá a administración para actualizarlo.",409,cors);
+  }
+
+  const updatedEntries=Number(writes[1]?.meta?.changes??0);
+  return manualJson({saved:true,updatedEntries},200,cors);
+ }catch(error){
+  console.error("No se pudo guardar el perfil del jugador:",error);
+  return manualFail("PROFILE_SAVE_FAILED","No pudimos guardar tus datos. No se modificó la inscripción. Intentá nuevamente.",503,cors);
+ }
 }
+
 async function cancelRoom(id:string,env:ManualEnv,cors:Headers):Promise<Response>{
  const now=new Date().toISOString(),r=await env.DB.prepare("UPDATE sa_rooms SET phase='cancelled',registration_open=0,updated_at=? WHERE room_id=? AND phase<>'cancelled'").bind(now,id).run();
  if(Number(r.meta.changes??0)!==1)return manualFail("ROOM_NOT_FOUND","No encontramos una sala activa para dar de baja.",404,cors);
